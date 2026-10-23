@@ -142,4 +142,43 @@ for my $c (@cases) {
 }
 unlike( ( ent('[{"name":')  )[1], qr/\bline \d+|\bat \//, 'error text has no Perl location' );
 
+# ---- any value round-trips through a chooser line ---------------------------
+# entries() writes the line, split_entry() is what the value chooser reads it
+# with: the value comes back as it was, the description apart from it.
+{
+    require JSON::PP;
+    my @values = (
+        'plain',
+        'two words',
+        'trailing\\',
+        'double\\\\',
+        '\\',
+        'back\\ slash then blank',
+        'a\\ b',
+        "tab\there",
+        ' leading',
+        'trailing ',
+        'mid\\dle',
+        'C:\\dir\\',
+        'x\\\\ y',
+    );
+    my $json = JSON::PP->new->canonical;
+    for my $v (@values) {
+        for my $with_descr ( 0, 1 ) {
+            my $text = $json->encode( [ { name => $v, d => 'the descr' } ] );
+            my ( $l, $err ) = ent( $text, ( $with_descr ? ( descr => 'd' ) : () ) );
+            my ( $name, $descr ) = CCFE::ListJSON::split_entry( $l->[0] );
+            ( my $show = $v ) =~ s/\t/<TAB>/g;
+            is( $name, $v, "round trip: value \"$show\"" . ( $with_descr ? ' with a description' : '' ) );
+            is( $descr // '', $with_descr ? 'the descr' : '', '  and its description' );
+        }
+    }
+}
+
+# split_entry on lines written by hand (unchanged for the old forms)
+is_deeply( [ CCFE::ListJSON::split_entry('First\\ value Descr one') ], [ 'First value', 'Descr one' ], 'split_entry: an escaped blank stays in the value' );
+is_deeply( [ CCFE::ListJSON::split_entry('Val3 Descr3') ], [ 'Val3', 'Descr3' ], '  a plain pair' );
+is_deeply( [ CCFE::ListJSON::split_entry('C:\\dir x') ], [ 'C:\\dir', 'x' ], '  a backslash before a letter is a backslash' );
+is_deeply( [ CCFE::ListJSON::split_entry('only') ], [ 'only', undef ], '  no description' );
+
 done_testing;

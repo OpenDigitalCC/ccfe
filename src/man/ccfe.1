@@ -460,8 +460,8 @@ Looks for the initial menu or form along the \fIobject search path\fR, which is,
 for the name \fIccfe\fR:
 .RS
 .IP \(bu 3
-the system objects directory \fIOBJ_DIR\fR\fB/ccfe\fR, where \fIOBJ_DIR\fR is
-\fI<prefix>/share/ccfe/objects\fR unless \fBCCFE_OBJ_DIR\fR says otherwise (the
+the system objects directory \fBOBJ_DIR_PLACEHOLDER/ccfe\fR (unless
+\fBCCFE_OBJ_DIR\fR says otherwise; the
 output of \fBccfe -c\fR shows it);
 .IP \(bu 3
 the user's \fI$XDG_DATA_HOME/ccfe/ccfe\fR (by default
@@ -566,7 +566,7 @@ forms and all shell scripts required by actions).
 Example of simple plugin: if your \fBccfe\fR main menu is a \fIdynamic menu\fR,
 to add the new function \fItop\fR which call the
 .BR top (1)
-command, you only have to put the file \fIOBJ_DIR\fB/ccfe/ccfe.menu/top.item\fR
+command, you only have to put the file \fBOBJ_DIR_PLACEHOLDER/ccfe/ccfe.menu/top.item\fR
 with the following content:
 
 .EX
@@ -617,7 +617,7 @@ Configuration files (\fI<prefix>/etc\fR).
 Message files (\fI<prefix>/msg\fR).
 .TP
 .B CCFE_OBJ_DIR
-Menus and forms (\fI<prefix>/share/ccfe/objects\fR). The search path holds
+Menus and forms (\fBOBJ_DIR_PLACEHOLDER\fR). The search path holds
 \fICCFE_OBJ_DIR\fB/\fICALLNAME\fR, not the directory itself; to search one
 directory as it is, use \fB-l\fR.
 .TP
@@ -681,12 +681,12 @@ User global and instance preferences (\fI~/.config/ccfe\fR by default).
 \fI~/.ccfe/ccfe.conf\fR and \fI~/.ccfe/CALLNAME.conf\fR are read too.
 
 .TP
-\fIOBJ_DIR\fB/ccfe/\fR
+\fBOBJ_DIR_PLACEHOLDER/ccfe/\fR
 CCFE forms, menus and objects used by them, when CCFE is invoked as \fBccfe\fP
-(\fIOBJ_DIR\fR is \fI<prefix>/share/ccfe/objects\fR; see \fBccfe -c\fR).
+(see \fBccfe -c\fR).
 
 .TP
-\fIOBJ_DIR\fB/foo/\fR, \fIOBJ_DIR\fB/bar/\fR
+\fBOBJ_DIR_PLACEHOLDER/foo/\fR, \fBOBJ_DIR_PLACEHOLDER/bar/\fR
 Instance objects: forms, menus and objects used by them when CCFE is invoked as
 \fBfoo\fP or \fBbar\fP.
 

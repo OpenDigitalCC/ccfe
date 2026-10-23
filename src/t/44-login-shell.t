@@ -31,7 +31,7 @@ plan skip_all => "install failed: $log" unless $? == 0 && -x "$prefix/bin/ccfe";
 my $login = "$prefix/bin/ccfe-login";
 plan skip_all => 'ccfe-login not installed' unless -x $login;
 
-plan tests => 11;
+plan tests => 22;
 
 sub slurp {
     my ($path) = @_;
@@ -74,6 +74,51 @@ unlike( slurp($prof), qr/CCFE login \(managed/,
 # Refusals: a restricted session, and a non-root system install.
 system(qq{$env CCFE_RESTRICTED=1 "$login" install-user >/dev/null 2>&1});
 isnt( $? >> 8, 0, 'install is refused in a restricted session' );
+
+
+# --- usage text -------------------------------------------------------------
+for my $flag (qw( -h --help )) {
+    my $out = `$env "$login" $flag 2>&1`;
+    is( $? >> 8, 0, "ccfe-login $flag exits 0" );
+    like( $out, qr/Usage:.*install-user.*uninstall-system/s,
+        "  $flag prints the commands" );
+    like( $out, qr/not a security boundary.*README/si,
+        "  $flag says it is not a security boundary and points at the README" );
+}
+
+# The usage text needs no ccfe binary.
+{
+    # A PATH holding only cat: no ccfe can be found on it.
+    my $bin = tempdir( CLEANUP => 1 );
+    my $cat = -x "/usr/bin/cat" ? "/usr/bin/cat" : "/bin/cat";
+    symlink( $cat, "$bin/cat" ) or die "symlink: $!";
+    my $out = `PATH="$bin" CCFE_BIN_DIR=/nonexistent HOME="$home" /bin/sh "$login" --help 2>&1`;
+    like( $out, qr/Usage:/, "--help works with no ccfe binary to be found" );
+}
+
+# --- a profile bash reads first, with no hook -------------------------------
+{
+    my $h = tempdir( CLEANUP => 1 );
+    my $e = qq{CCFE_BIN_DIR="$prefix/bin" HOME="$h"};
+    open( my $pf, '>', "$h/.profile" ) or die "write: $!";
+    close($pf);
+    system(qq{$e "$login" install-user >/dev/null 2>&1});
+    unlike( scalar(`$e "$login" status 2>&1`), qr/warning/i,
+        'status: one hooked profile, no warning' );
+
+    open( my $bp, '>', "$h/.bash_profile" ) or die "write: $!";
+    print {$bp} "# the user's own\n";
+    close($bp);
+    my $st = `$e "$login" status 2>&1`;
+    like( $st, qr/warning:.*\.profile.*\.bash_profile/i,
+        'status: a .bash_profile with no hook shadows the hooked .profile' );
+
+    my $inst = `$e "$login" install-user 2>&1`;
+    unlike( $inst, qr/warning/i,
+        'install-user hooks the file bash reads first: no warning' );
+    like( slurp("$h/.bash_profile"), qr/CCFE login \(managed/,
+        '  and the hook is in .bash_profile' );
+}
 
 # --- the -R flag actually activates restricted mode (pty) -----------------
 my $objs = "$prefix/share/ccfe/objects/ccfe";

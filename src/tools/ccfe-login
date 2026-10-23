@@ -16,6 +16,7 @@
 #   ccfe-login uninstall-user               # remove from this user's profile
 #   ccfe-login install-system [-r] [-x|-X]  # all users (/etc/profile.d/ccfe.sh, needs root)
 #   ccfe-login uninstall-system             # remove the system-wide hook
+#   ccfe-login -h | --help                  # this usage text
 # Flags:
 #   -r / --restricted   launch the kiosk (ccfe -R); implies -x unless -X given
 #   -x / --logout       leave-the-menu logs out (exec ccfe)
@@ -38,6 +39,38 @@ END='# <<< CCFE login <<<'
 SYS_FILE=/etc/profile.d/ccfe.sh
 
 die() { echo "ccfe-login: $*" >&2; exit 1; }
+
+usage() {
+  cat <<'EOF'
+Usage: ccfe-login COMMAND [OPTIONS]
+
+Commands:
+  status                        what is currently enabled
+  install-user   [-r] [-x|-X]   hook this user's profile
+                                (~/.bash_profile, ~/.bash_login or ~/.profile)
+  uninstall-user                remove the hook from this user's profile
+  install-system [-r] [-x|-X]   hook every user (/etc/profile.d/ccfe.sh; root)
+  uninstall-system              remove the system-wide hook
+
+Options:
+  -r, --restricted    launch the kiosk (ccfe -R); implies -x unless -X is given
+  -x, --logout        leaving the menu logs out (the hook execs ccfe)
+  -X, --no-logout     leaving the menu drops to the shell
+  -h, --help          show this text
+
+The hook starts the CCFE menu on an interactive login shell only, so scp, sftp,
+rsync and 'ssh host command' are unaffected.
+
+ccfe-login is not a security boundary. The hook lives in a file the user owns
+and runs only when a login shell reads it, so the user can bypass it. For a
+kiosk, make sshd run ccfe itself (ForceCommand "ccfe -R"); see "Launching CCFE
+at login" in the README.
+EOF
+}
+
+case "${1:-}" in
+  -h|--help) usage; exit 0 ;;
+esac
 
 # Resolve an absolute path to the ccfe binary (login runs with a minimal PATH).
 ccfe="${CCFE_BIN_DIR:-}/ccfe"
@@ -94,6 +127,7 @@ do_exec=auto
 parse_flags() {
   while [ $# -gt 0 ]; do
     case "$1" in
+      -h|--help)       usage; exit 0 ;;
       -r|--restricted) restricted=1 ;;
       -x|--logout)     do_exec=1 ;;
       -X|--no-logout)  do_exec=0 ;;
@@ -107,8 +141,27 @@ parse_flags() {
   [ "$do_exec" = auto ] && do_exec=$restricted
 }
 
+# warn_shadow -- bash reads the first of ~/.bash_profile, ~/.bash_login and
+# ~/.profile that exists and no other.  A hooked file behind one that exists
+# without the hook is never read by a bash login.
+warn_shadow() {
+  _first=''
+  for f in "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile"; do
+    [ -f "$f" ] || continue
+    if grep -qF "$BEGIN" "$f" 2>/dev/null; then
+      if [ -n "$_first" ]; then
+        echo "warning: $f has the CCFE login menu, but bash reads $_first first" \
+             "(it has no hook), so a bash login never reaches it." \
+             "Run: ccfe-login install-user"
+      fi
+    elif [ -z "$_first" ]; then
+      _first=$f
+    fi
+  done
+}
+
 cmd=${1:-}
-[ -n "$cmd" ] || die "no command (try: status, install-user, uninstall-user, install-system, uninstall-system)"
+[ -n "$cmd" ] || die "no command (try: ccfe-login --help)"
 shift
 
 # A restricted (kiosk) CCFE session must not be able to reconfigure the login
@@ -131,6 +184,7 @@ case "$cmd" in
       echo "system login: ENABLED in $SYS_FILE"; any=1
     fi
     [ "$any" = 1 ] || echo "user login  : not enabled"
+    warn_shadow
     if command -v getent >/dev/null 2>&1; then
       sh=$(getent passwd "$(id -un)" | cut -d: -f7)
       echo "login shell : $sh"
@@ -149,6 +203,7 @@ case "$cmd" in
     emit_block "$restricted" "$do_exec" >> "$target"
     echo "Enabled the CCFE login menu in $target"
     [ "$restricted" = 1 ] && echo "  (restricted kiosk; leaving the menu logs out)"
+    warn_shadow
     echo "Takes effect on your next login.  Undo with: ccfe-login uninstall-user"
     ;;
 

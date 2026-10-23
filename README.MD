@@ -287,11 +287,16 @@ ccfe-login install-user   -r      # kiosk menu for me on next login
 ccfe-login install-system -r      # kiosk for every user (needs root)
 ccfe-login status                 # what is enabled
 ccfe-login uninstall-user         # undo
+ccfe-login --help                 # usage
 ```
 
 The block it writes is marker-delimited and idempotent, so it is safe to
 re-apply or remove. A restricted CCFE session refuses these reconfiguration
 commands.
+
+Bash reads only the first of `~/.bash_profile`, `~/.bash_login` and `~/.profile`
+that exists. `ccfe-login status` and `install-user` warn when a hooked file
+sits behind one of those that has no hook, since a bash login never reaches it.
 
 **This is not a security boundary on its own.** The hook lives in a file the
 user owns and runs only when a login shell reads it. A user can bypass it with

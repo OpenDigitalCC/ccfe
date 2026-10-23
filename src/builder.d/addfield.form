@@ -28,7 +28,7 @@ field {
   len     = 10
   type    = UCSTRING
   default = const: STRING
-  list_cmd = const:single-val:"STRING","UCSTRING","NUMERIC","BOOLEAN"
+  list_cmd = const:single-val:"STRING","UCSTRING","NUMERIC","INTEGER","BOOLEAN"
   label   = Type (F2 for a list)
 }
 action { run:

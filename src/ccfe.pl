@@ -175,6 +175,9 @@ our (
 );
 ## END-OUR
 
+# The INTEGER field type constant (see %type_vals).
+our $INTEGER;
+
 # Output-browser filter / save messages (see load_msgs).
 our (
     $FILTER_FAILED_MSG,        $KEY_VIEW_LABEL,
@@ -305,6 +308,7 @@ $ES_CANCEL     = 254;
 $ES_EXIT       = 255;
 
 $NUMERIC     = 1;
+$INTEGER     = 32;
 $BOOLEAN     = 2;
 $NULLBOOLEAN = 6;
 $STRING      = 8;
@@ -388,6 +392,7 @@ set_search_paths();
 );
 %type_vals = (
     numeric     => $NUMERIC,
+    integer     => $INTEGER,
     boolean     => $BOOLEAN,
     nullboolean => $NULLBOOLEAN,
     string      => $STRING,
@@ -3972,9 +3977,8 @@ sub do_list {
     undef(@items);
     foreach $i ( 0 .. $#$ilist_ref ) {
         if ( $type ne 'display' ) {
-            ( $items[$i]{name}, $items[$i]{descr} ) = split /(?<!\\) /,
-              $$ilist_ref[$i], 2;
-            $items[$i]{name} =~ s/\\ / /g;
+            ( $items[$i]{name}, $items[$i]{descr} ) =
+              CCFE::ListJSON::split_entry( $$ilist_ref[$i] );
             $items[$i]{name} = ' ' if $items[$i]{name} eq '';
         }
         else {
@@ -4446,8 +4450,10 @@ sub build_form_fields {
             set_field_buffer(
                 $field, 0,
                 sprintf( "%s%s",
-                    $form->{fields}[$i]{list_cmd}             ? '+' : ' ',
-                    ( $form->{fields}[$i]{type} == $NUMERIC ) ? '#' : ' ' )
+                    $form->{fields}[$i]{list_cmd} ? '+' : ' ',
+                    ( $form->{fields}[$i]{type} & ( $NUMERIC | $INTEGER ) )
+                    ? '#'
+                    : ' ' )
             );
             field_opts_off( $field, O_ACTIVE );
             set_field_fore( $field, $ctx->{cfg}{labelFg} )
@@ -4547,7 +4553,9 @@ sub build_form_fields {
             set_field_buffer( $field, 0, $val );
             set_field_buffer( $field, 1, $val );
             $form->{fields}[$i]{value} = $val;
-            if ( $ctx->{cfg}{LAYOUT} == $NORMAL and $type == $NUMERIC ) {
+            if ( $ctx->{cfg}{LAYOUT} == $NORMAL
+                and ( $type & ( $NUMERIC | $INTEGER ) ) )
+            {
                 set_field_just( $field, JUSTIFY_RIGHT );
             }
 
@@ -5484,6 +5492,7 @@ sub do_form {
         my $ch_boolean = '';
         my $ch_string  = '[[:ascii:]]';
         my $ch_numeric = '[0-9\-\+,\.]';
+        my $ch_integer = '[0-9\-]';
         my $ch_set;
 
         $mwinr =
@@ -5609,6 +5618,10 @@ sub do_form {
                 }
                 if ( $ftype & $NUMERIC ) {
                     $ch_set = $ch_numeric;
+                    last SWITCH;
+                }
+                if ( $ftype & $INTEGER ) {
+                    $ch_set = $ch_integer;
                     last SWITCH;
                 }
             }
@@ -5791,7 +5804,20 @@ sub do_form {
             elsif ( $ch =~ /$ch_set/ ) {
                 form_driver( $cform, REQ_VALIDATION );
                 my $ci = int( field_index( current_field($cform) ) / 7 );
-                if ( $form{fields}[$ci]{type} == $UCSTRING ) {
+                if (    $form{fields}[$ci]{type} == $INTEGER
+                    and $ch eq '-' )
+                {
+                    # The sign leads the digits: it is taken only into an
+                    # empty field.
+                    my $cur = field_buffer( current_field($cform), 0 ) // '';
+                    if ( $cur =~ /\S/ ) {
+                        beep();
+                    }
+                    else {
+                        form_driver( $cform, ord($ch) );
+                    }
+                }
+                elsif ( $form{fields}[$ci]{type} == $UCSTRING ) {
                     form_driver( $cform, ord( uc($ch) ) );
                 }
                 else {
@@ -6808,6 +6834,7 @@ sub field_type_name {
     return 'ucstring'  if $t == $UCSTRING;
     return 'string'    if $t == $STRING;
     return 'numeric'   if $t == $NUMERIC;
+    return 'integer'   if $t == $INTEGER;
     return 'boolean'   if $t & $BOOLEAN;     # also NULLBOOLEAN (6)
     return "type$t";
 }

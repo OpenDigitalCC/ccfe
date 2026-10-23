@@ -84,7 +84,7 @@ with file and line, and the log gets the same warning when the form loads.
 
 A field that may be empty and must then add no argument needs an `option`
 (an empty value adds nothing) or `${CCFE_FIELD_ID:+"$CCFE_FIELD_ID"}`; a bare
-`%{ID}` gives an empty argument `''`. A NUMERIC field can use `%r{ID}` safely.
+`%{ID}` gives an empty argument `''`. A NUMERIC or INTEGER field can use `%r{ID}` safely.
 
 ## Restricted mode
 
@@ -201,6 +201,37 @@ A field that may be empty and must then add no argument needs an `option`
   instance, `uninstall-instance NAME` takes it away, and `check-trusted PATH`
   applies the restricted-mode trust rule to a path (see *Running a menu tree as
   its own instance* in the README).
+
+## Field types and generated forms
+
+- A new field type `INTEGER` takes an optional leading `-` and digits and
+  nothing else (`NUMERIC` also takes `+`, `,` and `.`). `ccfe -k` and the form
+  builder know it.
+- `ccfe-gen` writes a schema `integer` as an `INTEGER` field (it was
+  `NUMERIC`); a `number` stays `NUMERIC`. A `minimum` or `maximum` is stated
+  under the field; the field does not check it.
+- `ccfe-gen` writes a repeated argument (an array) whose item schema allows a
+  blank in a value as a comma-separated field (`list_sep = ","`), so one value
+  can hold a blank; it was always blank-separated. An item schema whose `enum`
+  or anchored `pattern` rules a blank out stays blank-separated. The field
+  help says which.
+
+## ccfe-login
+
+- `ccfe-login -h` (or `--help`) prints the usage, including that the hook is not
+  a security boundary.
+- `ccfe-login status` and `install-user` warn when a profile bash reads before
+  the hooked one exists without the hook (for example a later-created
+  `~/.bash_profile` hides a hooked `~/.profile`).
+
+## List values
+
+- In a list line (the output of a list command, or a `const:` list entry), `\\`
+  in the value now stands for one backslash, as `\ ` stands for a blank, so a
+  value can end in a backslash. A backslash before any other character is
+  unchanged. A `json(...)` list value is written this way, so any value
+  (trailing backslash, blanks, tabs) comes back unchanged. A hand-written list
+  that holds two backslashes in a row in a value needs four.
 
 ## Checking menus and forms
 
