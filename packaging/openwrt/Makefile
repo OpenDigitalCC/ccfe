@@ -78,6 +78,7 @@ define Package/ccfe/install
 	$(LN) ../lib/ccfe/bin/ccfe $(1)/usr/bin/ccfe
 	$(LN) ../lib/ccfe/bin/ccfe-build $(1)/usr/bin/ccfe-build
 	$(LN) ../lib/ccfe/bin/ccfe-login $(1)/usr/bin/ccfe-login
+	$(LN) ../lib/ccfe/bin/ccfe-gen $(1)/usr/bin/ccfe-gen
 	$(INSTALL_DIR) $(1)/etc/ccfe
 	mv $(1)/usr/lib/ccfe/etc/ccfe.conf $(1)/etc/ccfe/ccfe.conf
 	$(LN) /etc/ccfe/ccfe.conf $(1)/usr/lib/ccfe/etc/ccfe.conf

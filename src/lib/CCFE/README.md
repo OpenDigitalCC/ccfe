@@ -42,6 +42,8 @@ constrain the style of freshly written code.
 | `Filter.pm`   | Pure output filter for `run:` actions: the built-in `json` (table / `key: value` lines) and external commands run without a shell, with a restricted-mode resolver hook. | `run_browse` |
 | `SaveFile.pm` | Pure symlink-safe save: O_EXCL and O_NOFOLLOW, mode 0600, overwrite by temp file + rename, restricted file-name rules and the fixed saved directory. | `browser_save` |
 | `Restrict.pm` | Pure restricted-/kiosk-mode policy: which verbs and the shell escape are refused, command resolution against the allowlist, which files and directories are trusted, env hardening and shell quoting. | the `restricted_*` helpers |
+| `Generate.pm` | Pure writer for menu and form text from a plain data description (the inverse of `MenuFile` and `FormFile`); refuses a value that could start a new line or block. | `ccfe-gen` |
+| `Generate/CtrlExec.pm` | Pure mapping of `ctrl-exec-cli discovery --json` output to a menu and one form per script (flags, enums, repeat arrays, defaults, confirm). | `ccfe-gen ctrl-exec` |
 | `Messages.pm` | Pure parser for message files (`ID = "text"` data lines; nothing is evaluated). | `load_msgs` |
 | `Theme.pm`    | Optional colour: pre-creates `COLOR_PAIR(n)` over the default background so `*_attr` config can reference colour. The one effectful piece (`init_pair`) runs after `start_color()`. | colour set-up at startup |
 

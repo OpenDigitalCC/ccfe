@@ -1,0 +1,662 @@
+{
+   "hosts" : {
+      "db-01" : {
+         "scripts" : [
+            {
+               "executable" : true,
+               "name" : "nagios-check",
+               "path" : "/opt/ctrl-exec-scripts/nagios-check.pl",
+               "schema" : {
+                  "arguments" : {
+                     "properties" : {
+                        "all" : {
+                           "description" : "Run every check configured on this host.",
+                           "type" : "boolean"
+                        },
+                        "check_config" : {
+                           "description" : "Path of a config file to parse with the same rules as the real one, running nothing: returns its checks (name, plugin, available) and settings; exit 0 if it parses (a missing plugin shows available false), 3 with an error naming the line if it does not. Used as the validate command when the config is deployed.",
+                           "type" : "string"
+                        },
+                        "checks" : {
+                           "description" : "Names of the checks to run, as configured on the agent (see list). Run in the order given.",
+                           "items" : {
+                              "pattern" : "^[A-Za-z0-9_-]+$",
+                              "type" : "string"
+                           },
+                           "minItems" : 1,
+                           "type" : "array"
+                        },
+                        "list" : {
+                           "description" : "List the checks this host offers, each with the plugin name and whether that plugin is available (available, and a reason when not), instead of running any. Exits 3 when any plugin is not available.",
+                           "type" : "boolean"
+                        }
+                     },
+                     "type" : "object"
+                  },
+                  "argv" : [
+                     {
+                        "arg" : "list",
+                        "flag" : "--list"
+                     },
+                     {
+                        "arg" : "check_config",
+                        "flag" : "--check-config"
+                     },
+                     {
+                        "arg" : "all",
+                        "flag" : "--all"
+                     },
+                     {
+                        "arg" : "checks",
+                        "repeat" : true
+                     }
+                  ],
+                  "description" : "Run named Nagios plugins on this host and return one JSON document: per check the state, summary, parsed performance data and long output, and the worst state overall. The caller names the checks; this host's checks.conf (/etc/nagios-checks/checks.conf) says which plugin and arguments each name runs, so no plugin arguments are accepted. Checks run one after another within a run budget (default 50 s), each check capped at its timeout (default 10 s); a check the budget cannot cover is UNKNOWN \"not run\", and a \"warning\" field appears when the timeouts add up to more than the budget. Exit code is the overall state: 0 OK, 1 WARNING, 2 CRITICAL, 3 UNKNOWN (also any wrapper error). Makes no changes of its own. check_config parses a given config file and runs nothing.",
+                  "idempotent" : true,
+                  "read_only" : true,
+                  "version" : "1"
+               },
+               "schema_version" : "1"
+            },
+            {
+               "executable" : true,
+               "name" : "linux-audit",
+               "path" : "/opt/ctrl-exec-scripts/linux-audit.sh",
+               "schema" : {
+                  "arguments" : {
+                     "properties" : {
+                        "subcommand" : {
+                           "description" : "Which audit to run.",
+                           "enum" : [
+                              "logins",
+                              "auth-failures",
+                              "ports",
+                              "services",
+                              "disk",
+                              "memory",
+                              "open-files",
+                              "all"
+                           ],
+                           "type" : "string"
+                        }
+                     },
+                     "required" : [
+                        "subcommand"
+                     ],
+                     "type" : "object"
+                  },
+                  "argv" : [
+                     {
+                        "arg" : "subcommand"
+                     }
+                  ],
+                  "description" : "Read-only Linux system audit: recent logins, authentication failures, listening ports, service status, disk usage, memory/swap, and open file-descriptor counts. Makes no changes.",
+                  "idempotent" : true,
+                  "read_only" : true,
+                  "version" : "1"
+               },
+               "schema_version" : "1"
+            },
+            {
+               "executable" : true,
+               "name" : "config-deploy",
+               "path" : "/opt/ctrl-exec-scripts/agent-config-deploy.pl",
+               "schema" : {
+                  "arguments" : {
+                     "properties" : {
+                        "list" : {
+                           "description" : "List the names this host offers, each with path, whether the file exists, sha256, size, owner, mode and whether a validate command is set. Changes nothing; the name and input are not used.",
+                           "type" : "boolean"
+                        },
+                        "name" : {
+                           "description" : "The config name, as listed in the agent's config-deploy.conf (see list).",
+                           "pattern" : "^[A-Za-z0-9_-]+$",
+                           "type" : "string"
+                        },
+                        "test" : {
+                           "default" : false,
+                           "description" : "Stage and validate the contents but do not install them; reports would_change. Needs the input field content.",
+                           "type" : "boolean"
+                        }
+                     },
+                     "type" : "object"
+                  },
+                  "argv" : [
+                     {
+                        "arg" : "list",
+                        "flag" : "--list"
+                     },
+                     {
+                        "arg" : "test",
+                        "flag" : "--test"
+                     },
+                     {
+                        "arg" : "name"
+                     }
+                  ],
+                  "description" : "Write a config file on this host from contents sent in the call. The caller sends a name and the contents (run input field content, so the script is declared input=fields in scripts.conf); this host's config-deploy.conf says which names exist, the absolute path, owner and mode each is written with, and the command that checks the new contents first. The caller cannot choose a path, owner or mode. Contents equal to the installed file change nothing (changed false). A write is staged beside the target, checked by the validate command if the map gives one, the old file is kept as <path>.prev, and the new one is renamed into place. Contents are limited to 1 MiB. Set test to true to do everything except the final rename and report would_change. Set list to true to list the names this host offers with the path, sha256, size, owner and mode of what is installed. Scripts are not a supported target.",
+                  "destructive" : true,
+                  "idempotent" : true,
+                  "input" : {
+                     "fields" : {
+                        "content" : {
+                           "description" : "The full text of the file to install, at most 1 MiB. Not used when list is true."
+                        }
+                     },
+                     "mode" : "fields",
+                     "required" : [
+                        "content"
+                     ]
+                  },
+                  "read_only" : false,
+                  "version" : "2"
+               },
+               "schema_version" : "2"
+            },
+            {
+               "executable" : true,
+               "name" : "cert-check",
+               "path" : "/opt/ctrl-exec-scripts/agent-cert-check.sh",
+               "schema" : {
+                  "arguments" : {
+                     "properties" : {
+                        "ca_file" : {
+                           "description" : "CA file on the agent to verify against instead of the system store.",
+                           "type" : "string"
+                        },
+                        "crit_days" : {
+                           "description" : "CRITICAL when fewer days than this remain. Default 7.",
+                           "minimum" : 0,
+                           "type" : "integer"
+                        },
+                        "fingerprint" : {
+                           "description" : "CRITICAL unless the served certificate has this SHA-256 fingerprint (hex, colons optional).",
+                           "type" : "string"
+                        },
+                        "host" : {
+                           "description" : "Host or address to connect to. Default localhost.",
+                           "type" : "string"
+                        },
+                        "name" : {
+                           "description" : "Host name the certificate must cover. Also sent as SNI.",
+                           "type" : "string"
+                        },
+                        "port" : {
+                           "description" : "Port to connect to.",
+                           "maximum" : 65535,
+                           "minimum" : 1,
+                           "type" : "integer"
+                        },
+                        "starttls" : {
+                           "description" : "STARTTLS protocol as openssl s_client -starttls takes it (xmpp, smtp, imap, pop3, ftp ...). Omit for direct TLS.",
+                           "type" : "string"
+                        },
+                        "timeout" : {
+                           "description" : "Connection timeout in seconds. Default 10.",
+                           "minimum" : 1,
+                           "type" : "integer"
+                        },
+                        "warn_days" : {
+                           "description" : "WARNING when fewer days than this remain. Default 30.",
+                           "minimum" : 0,
+                           "type" : "integer"
+                        }
+                     },
+                     "required" : [
+                        "port",
+                        "name"
+                     ],
+                     "type" : "object"
+                  },
+                  "argv" : [
+                     {
+                        "arg" : "port",
+                        "flag" : "-p"
+                     },
+                     {
+                        "arg" : "name",
+                        "flag" : "-n"
+                     },
+                     {
+                        "arg" : "host",
+                        "flag" : "-H"
+                     },
+                     {
+                        "arg" : "starttls",
+                        "flag" : "-P"
+                     },
+                     {
+                        "arg" : "warn_days",
+                        "flag" : "-w"
+                     },
+                     {
+                        "arg" : "crit_days",
+                        "flag" : "-c"
+                     },
+                     {
+                        "arg" : "fingerprint",
+                        "flag" : "-f"
+                     },
+                     {
+                        "arg" : "ca_file",
+                        "flag" : "-C"
+                     },
+                     {
+                        "arg" : "timeout",
+                        "flag" : "-t"
+                     }
+                  ],
+                  "description" : "Check the TLS certificate a service is serving, in the style of a Nagios check_ssl plugin: the name is covered, days to expiry, the chain verifies, and optionally the SHA-256 fingerprint matches. One status line with performance data. Exit 0 OK, 1 WARNING, 2 CRITICAL, 3 UNKNOWN. Makes no changes and reads no files on the host.",
+                  "idempotent" : true,
+                  "read_only" : true,
+                  "version" : "1"
+               },
+               "schema_version" : "1"
+            },
+            {
+               "executable" : true,
+               "name" : "file-receive",
+               "path" : "/opt/ctrl-exec-scripts/agent-file-receive.sh",
+               "schema" : {
+                  "arguments" : {
+                     "properties" : {
+                        "output" : {
+                           "description" : "Output path for the received archive on this host (both calls: the status file lives in its directory).",
+                           "type" : "string"
+                        },
+                        "port" : {
+                           "description" : "TCP port to listen on (receive call).",
+                           "maximum" : 65535,
+                           "minimum" : 1,
+                           "type" : "integer"
+                        },
+                        "status" : {
+                           "description" : "Transfer id returned by an earlier receive call; makes this a status call.",
+                           "type" : "string"
+                        },
+                        "timeout" : {
+                           "description" : "Seconds the listener waits for the connection and transfer (receive call, default 300).",
+                           "type" : "integer"
+                        }
+                     },
+                     "required" : [
+                        "output"
+                     ],
+                     "type" : "object"
+                  },
+                  "argv" : [
+                     {
+                        "arg" : "port",
+                        "flag" : "--port"
+                     },
+                     {
+                        "arg" : "output",
+                        "flag" : "--output"
+                     },
+                     {
+                        "arg" : "timeout",
+                        "flag" : "--timeout"
+                     },
+                     {
+                        "arg" : "status",
+                        "flag" : "--status"
+                     }
+                  ],
+                  "description" : "Receive a file archive over a one-shot throwaway-TLS listener and write it to a path on this host. With port and output it starts a detached listener and returns at once with the listener cert fingerprint and a transfer id. With status (a transfer id) and the same output it reports pending, received (byte count and sha256), failed or timedout.",
+                  "destructive" : true,
+                  "version" : "2"
+               },
+               "schema_version" : "2"
+            }
+         ],
+         "status" : "ok",
+         "version" : "0.14.0"
+      },
+      "gone-01" : {
+         "error" : "connection timed out",
+         "status" : "error"
+      },
+      "web-01" : {
+         "scripts" : [
+            {
+               "executable" : true,
+               "name" : "nagios-check",
+               "path" : "/opt/ctrl-exec-scripts/nagios-check.pl",
+               "schema" : {
+                  "arguments" : {
+                     "properties" : {
+                        "all" : {
+                           "description" : "Run every check configured on this host.",
+                           "type" : "boolean"
+                        },
+                        "check_config" : {
+                           "description" : "Path of a config file to parse with the same rules as the real one, running nothing: returns its checks (name, plugin, available) and settings; exit 0 if it parses (a missing plugin shows available false), 3 with an error naming the line if it does not. Used as the validate command when the config is deployed.",
+                           "type" : "string"
+                        },
+                        "checks" : {
+                           "description" : "Names of the checks to run, as configured on the agent (see list). Run in the order given.",
+                           "items" : {
+                              "pattern" : "^[A-Za-z0-9_-]+$",
+                              "type" : "string"
+                           },
+                           "minItems" : 1,
+                           "type" : "array"
+                        },
+                        "list" : {
+                           "description" : "List the checks this host offers, each with the plugin name and whether that plugin is available (available, and a reason when not), instead of running any. Exits 3 when any plugin is not available.",
+                           "type" : "boolean"
+                        }
+                     },
+                     "type" : "object"
+                  },
+                  "argv" : [
+                     {
+                        "arg" : "list",
+                        "flag" : "--list"
+                     },
+                     {
+                        "arg" : "check_config",
+                        "flag" : "--check-config"
+                     },
+                     {
+                        "arg" : "all",
+                        "flag" : "--all"
+                     },
+                     {
+                        "arg" : "checks",
+                        "repeat" : true
+                     }
+                  ],
+                  "description" : "Run named Nagios plugins on this host and return one JSON document: per check the state, summary, parsed performance data and long output, and the worst state overall. The caller names the checks; this host's checks.conf (/etc/nagios-checks/checks.conf) says which plugin and arguments each name runs, so no plugin arguments are accepted. Checks run one after another within a run budget (default 50 s), each check capped at its timeout (default 10 s); a check the budget cannot cover is UNKNOWN \"not run\", and a \"warning\" field appears when the timeouts add up to more than the budget. Exit code is the overall state: 0 OK, 1 WARNING, 2 CRITICAL, 3 UNKNOWN (also any wrapper error). Makes no changes of its own. check_config parses a given config file and runs nothing.",
+                  "idempotent" : true,
+                  "read_only" : true,
+                  "version" : "1"
+               },
+               "schema_version" : "1"
+            },
+            {
+               "executable" : true,
+               "name" : "linux-audit",
+               "path" : "/opt/ctrl-exec-scripts/linux-audit.sh",
+               "schema" : {
+                  "arguments" : {
+                     "properties" : {
+                        "subcommand" : {
+                           "description" : "Which audit to run.",
+                           "enum" : [
+                              "logins",
+                              "auth-failures",
+                              "ports",
+                              "services",
+                              "disk",
+                              "memory",
+                              "open-files",
+                              "all"
+                           ],
+                           "type" : "string"
+                        }
+                     },
+                     "required" : [
+                        "subcommand"
+                     ],
+                     "type" : "object"
+                  },
+                  "argv" : [
+                     {
+                        "arg" : "subcommand"
+                     }
+                  ],
+                  "description" : "Read-only Linux system audit: recent logins, authentication failures, listening ports, service status, disk usage, memory/swap, and open file-descriptor counts. Makes no changes.",
+                  "idempotent" : true,
+                  "read_only" : true,
+                  "version" : "1"
+               },
+               "schema_version" : "1"
+            },
+            {
+               "executable" : true,
+               "name" : "cert-check",
+               "path" : "/opt/ctrl-exec-scripts/agent-cert-check.sh",
+               "schema" : {
+                  "arguments" : {
+                     "properties" : {
+                        "ca_file" : {
+                           "description" : "CA file on the agent to verify against instead of the system store.",
+                           "type" : "string"
+                        },
+                        "crit_days" : {
+                           "description" : "CRITICAL when fewer days than this remain. Default 7.",
+                           "minimum" : 0,
+                           "type" : "integer"
+                        },
+                        "fingerprint" : {
+                           "description" : "CRITICAL unless the served certificate has this SHA-256 fingerprint (hex, colons optional).",
+                           "type" : "string"
+                        },
+                        "host" : {
+                           "description" : "Host or address to connect to. Default localhost.",
+                           "type" : "string"
+                        },
+                        "name" : {
+                           "description" : "Host name the certificate must cover. Also sent as SNI.",
+                           "type" : "string"
+                        },
+                        "port" : {
+                           "description" : "Port to connect to.",
+                           "maximum" : 65535,
+                           "minimum" : 1,
+                           "type" : "integer"
+                        },
+                        "starttls" : {
+                           "description" : "STARTTLS protocol as openssl s_client -starttls takes it (xmpp, smtp, imap, pop3, ftp ...). Omit for direct TLS.",
+                           "type" : "string"
+                        },
+                        "timeout" : {
+                           "description" : "Connection timeout in seconds. Default 10.",
+                           "minimum" : 1,
+                           "type" : "integer"
+                        },
+                        "warn_days" : {
+                           "description" : "WARNING when fewer days than this remain. Default 30.",
+                           "minimum" : 0,
+                           "type" : "integer"
+                        }
+                     },
+                     "required" : [
+                        "port",
+                        "name"
+                     ],
+                     "type" : "object"
+                  },
+                  "argv" : [
+                     {
+                        "arg" : "port",
+                        "flag" : "-p"
+                     },
+                     {
+                        "arg" : "name",
+                        "flag" : "-n"
+                     },
+                     {
+                        "arg" : "host",
+                        "flag" : "-H"
+                     },
+                     {
+                        "arg" : "starttls",
+                        "flag" : "-P"
+                     },
+                     {
+                        "arg" : "warn_days",
+                        "flag" : "-w"
+                     },
+                     {
+                        "arg" : "crit_days",
+                        "flag" : "-c"
+                     },
+                     {
+                        "arg" : "fingerprint",
+                        "flag" : "-f"
+                     },
+                     {
+                        "arg" : "ca_file",
+                        "flag" : "-C"
+                     },
+                     {
+                        "arg" : "timeout",
+                        "flag" : "-t"
+                     }
+                  ],
+                  "description" : "Check the TLS certificate a service is serving, in the style of a Nagios check_ssl plugin: the name is covered, days to expiry, the chain verifies, and optionally the SHA-256 fingerprint matches. One status line with performance data. Exit 0 OK, 1 WARNING, 2 CRITICAL, 3 UNKNOWN. Makes no changes and reads no files on the host.",
+                  "idempotent" : true,
+                  "read_only" : true,
+                  "version" : "1"
+               },
+               "schema_version" : "1"
+            },
+            {
+               "executable" : true,
+               "name" : "cert-deploy",
+               "path" : "/opt/ctrl-exec-scripts/agent-cert-deploy.sh",
+               "schema" : {
+                  "arguments" : {
+                     "properties" : {
+                        "basename" : {
+                           "description" : "File name stem, usually the domain (example.com). Used by the 'named' layout; ignored in file names by 'pem'.",
+                           "type" : "string"
+                        },
+                        "group" : {
+                           "description" : "Group (name or numeric gid) to own the folder and files, so a service in that group can read the key. '-' leaves the group unchanged. For a container, the gid of the service user inside the container.",
+                           "type" : "string"
+                        },
+                        "layout" : {
+                           "default" : "named",
+                           "description" : "File layout to write.",
+                           "enum" : [
+                              "named",
+                              "pem"
+                           ],
+                           "type" : "string"
+                        },
+                        "target_dir" : {
+                           "description" : "Absolute path of the folder to write into. Created if missing. Must not contain '..'.",
+                           "type" : "string"
+                        },
+                        "test" : {
+                           "default" : false,
+                           "description" : "Check that a deploy would work and change nothing. When true, the input fields are not used.",
+                           "type" : "boolean"
+                        }
+                     },
+                     "required" : [
+                        "target_dir",
+                        "basename",
+                        "group"
+                     ],
+                     "type" : "object"
+                  },
+                  "argv" : [
+                     {
+                        "arg" : "test",
+                        "flag" : "--test"
+                     },
+                     {
+                        "arg" : "target_dir"
+                     },
+                     {
+                        "arg" : "basename"
+                     },
+                     {
+                        "arg" : "group"
+                     },
+                     {
+                        "arg" : "layout"
+                     }
+                  ],
+                  "description" : "Write a certificate, private key and CA chain into a folder on this host, in the 'named' layout (<basename>.crt/.key/.ca/.fullchain.crt) or the 'pem' layout (fullchain.pem + privkey.pem). Files are mode 640, the folder 750, optionally group-owned. Overwrites existing files in place. Set test to true to check that a deploy would work, changing nothing. The certificate, key and CA are not arguments: they are run input fields cert, key and ca (the script is declared input=fields in scripts.conf). The key field is a PRIVATE KEY.",
+                  "idempotent" : true,
+                  "input" : {
+                     "fields" : {
+                        "ca" : {
+                           "description" : "PEM text of the CA chain. Required unless test is true."
+                        },
+                        "cert" : {
+                           "description" : "PEM text of the certificate (fullchain). Required unless test is true."
+                        },
+                        "key" : {
+                           "description" : "SECRET: PEM text of the PRIVATE KEY. Required unless test is true.",
+                           "secret" : true
+                        }
+                     },
+                     "mode" : "fields",
+                     "required" : [
+                        "cert",
+                        "key",
+                        "ca"
+                     ]
+                  },
+                  "read_only" : false,
+                  "version" : "2"
+               },
+               "schema_version" : "2"
+            },
+            {
+               "executable" : true,
+               "name" : "service-restart",
+               "path" : "/opt/ctrl-exec-scripts/agent-service-restart.sh",
+               "schema" : {
+                  "arguments" : {
+                     "properties" : {
+                        "compose_file" : {
+                           "description" : "Absolute path of the compose file. A stack split over several files is given as one value joined with ':' (as in COMPOSE_FILE); each is passed with its own -f, in order.",
+                           "type" : "string"
+                        },
+                        "services" : {
+                           "description" : "Service names to restart. Omit to restart the whole stack.",
+                           "items" : {
+                              "type" : "string"
+                           },
+                           "type" : "array"
+                        },
+                        "test" : {
+                           "default" : false,
+                           "description" : "Check docker access, the compose file and the services, and run the restart with --dry-run. Restarts nothing.",
+                           "type" : "boolean"
+                        }
+                     },
+                     "required" : [
+                        "compose_file"
+                     ],
+                     "type" : "object"
+                  },
+                  "argv" : [
+                     {
+                        "arg" : "test",
+                        "flag" : "--test"
+                     },
+                     {
+                        "arg" : "compose_file"
+                     },
+                     {
+                        "arg" : "services",
+                        "repeat" : true
+                     }
+                  ],
+                  "description" : "Restart docker compose services (docker compose -f <file> restart [service ...]), for example so they pick up a newly deployed certificate. With no services, the whole stack is restarted. Set test to true to check that the restart would work, changing nothing (uses docker compose --dry-run).",
+                  "idempotent" : true,
+                  "read_only" : false,
+                  "version" : "1"
+               },
+               "schema_version" : "1"
+            },
+            {
+               "executable" : true,
+               "name" : "legacy-tool",
+               "path" : "/opt/ctrl-exec-scripts/legacy"
+            }
+         ],
+         "status" : "ok",
+         "version" : "0.14.0"
+      }
+   },
+   "ok" : 1
+}

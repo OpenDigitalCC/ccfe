@@ -12,7 +12,7 @@ optional extra for exact wide-character layout.
 
 Every package follows the same layout:
 
-- `/usr/lib/ccfe` holds the program tree; `ccfe`, `ccfe-build` and `ccfe-login`
+- `/usr/lib/ccfe` holds the program tree; `ccfe`, `ccfe-build`, `ccfe-gen` and `ccfe-login`
   are symlinked into `/usr/bin`, and the man pages are on the `MANPATH`.
 - The system config is a real config file at **`/etc/ccfe/ccfe.conf`**, which
   the package manager preserves across upgrades (deb conffile, rpm
