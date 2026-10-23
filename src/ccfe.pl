@@ -61,6 +61,7 @@ use CCFE::MenuFile ();    # pure .menu/.item parser (see load_menu)
 use CCFE::FormFile ();    # pure .form parser (see load_form)
 use CCFE::Config   ();    # pure .conf section tokenizer (see load_config)
 use CCFE::Action   ();    # pure action-string parser (see do_menu/do_form)
+use CCFE::ListJSON ();    # the json(...) list_cmd source (see form_value_list)
 use CCFE::Subst    ();    # the one %{...} substitution engine (see do_form)
 use CCFE::Layout   ();    # pure form value-column/page geometry (see do_form)
 use CCFE::Context  ();    # explicit run-state container (M7 de-globalisation)
@@ -4568,6 +4569,24 @@ sub form_value_list {
         my $multi_val_sep = $form->{fields}[$ci]{list_sep};
         my ( $action, $type, $args ) = split /:/,
           $form->{fields}[$ci]{list_cmd}, 3;
+        my $json_spec;
+        if ( CCFE::ListJSON::is_json( $form->{fields}[$ci]{list_cmd} ) ) {
+
+            # json(...):[LIST-TYPE:]COMMAND runs like a command: source; its
+            # output is turned into list entries below.
+            my $jerr;
+            ( $json_spec, $jerr ) =
+              CCFE::ListJSON::parse_head( $form->{fields}[$ci]{list_cmd} );
+            if ($json_spec) {
+                ( $action, $type, $args ) =
+                  ( 'command', $json_spec->{type}, $json_spec->{command} );
+            }
+            else {
+                trace( $jerr, $LOG_LIST_CMD );
+                ($es) = do_list( $win, 'Error', 'display', [$jerr], undef );
+                $action = 'json-error';
+            }
+        }
         if ( lc($action) eq 'command' ) {
             my ( $wpan, $wwin ) = open_wait_msg;
             trace( "raw list_cmd: \"$args\"", $LOG_LIST_CMD );
@@ -4610,7 +4629,23 @@ sub form_value_list {
                 }
                 @list = ();
             }
+            elsif ($json_spec) {
+                my ( $entries, $jerr ) =
+                  CCFE::ListJSON::entries( join( "\n", @list ), $json_spec );
+                if ($entries) {
+                    @list = @$entries;
+                }
+                else {
+                    trace( $jerr, $LOG_LIST_CMD );
+                    ($es) = do_list( $win, 'Error', 'display', [$jerr], undef );
+                    @list = ();
+                }
+            }
             close_wait_msg( $wpan, $wwin, $win );
+        }
+        elsif ( lc($action) eq 'json-error' ) {
+
+            # already reported above
         }
         elsif ( lc($action) eq 'const' ) {
             $args =~ s/^ *"//;
