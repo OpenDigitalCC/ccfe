@@ -474,7 +474,9 @@ full text is the *CALLING AN EXTERNAL CLI* section of `man ccfe_form`.
   `filter = json` (menu item) or `filter { json }` (form) shows JSON output as
   a table; `json(value=KEY,descr=KEY,path=a.b):COMMAND` fills a pick-list from
   JSON, and the command can use other fields, so a list can depend on one above
-  it. An empty or failing list leaves the field's value unchanged.
+  it. An empty or failing list leaves the field's value unchanged. A list command that
+  exits non-zero is an error (shown with its exit status, its output discarded):
+  write `grep ... || true` where an empty result is normal.
 - `run(confirm):` asks Yes/No (default No). `log` writes a form action's command
   to the log, with hidden values as `****`.
 - Under `-R` the program must be in `restricted_allow` and the action must be a

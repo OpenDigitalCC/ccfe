@@ -637,6 +637,11 @@ Where:
 .TP
 .B command
 \fIlist-type-arguments\fR is the stdout produced by a shell command.
+A command that exits with a non-zero status (128 plus the signal number after
+death by a signal) has failed: an error pop-up shows its standard error, if
+any, and its exit status, and the lines it wrote are discarded.
+A command whose empty result is normal must exit 0; for example
+\fBgrep pattern file || true\fR.  The same rule applies to \fBjson()\fR sources.
 .TP
 .BI json( options )
 \fIlist-type-arguments\fR is a command, run exactly like a \fBcommand\fR

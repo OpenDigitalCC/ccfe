@@ -1222,7 +1222,10 @@ sub exec_command {
 
     close(CATCHOUT);
     close(CATCHERR);
-    return (@$stderr_ref) ? $FALSE : $TRUE;
+
+    # A command fails when it exits non-zero (128+N after signal N), whatever
+    # it wrote to stderr; the callers read the status from child_es.
+    return $ctx->{state}{child_es} ? $FALSE : $TRUE;
 }
 
 sub init_title {
@@ -5038,15 +5041,12 @@ sub form_value_list {
                 $reported = $TRUE;
                 trace( "error generating list:",             $LOG_LIST_CMD );
                 trace( "\"" . join( "\"\n\"", @err ) . "\"", $LOG_LIST_CMD );
-                if (@err) {
-                    ($es) = do_list( $win, 'Error', 'display', \@err, undef );
-                }
-                else {
-                    # issue #1: a failed list_cmd that wrote
-                    # nothing to stderr must not be handed to
-                    # do_list as an empty list.
-                    disp_msg( $win, $LIST_CMD_ERR_MSG, $LIST_CMD_ERR_TITLE );
-                }
+
+                # The error popup names the exit status, after the command's
+                # stderr lines (or the generic message when it wrote none).
+                my @shown = @err ? @err : ($LIST_CMD_ERR_MSG);
+                push @shown, "Exit status $ctx->{state}{child_es}";
+                ($es) = do_list( $win, 'Error', 'display', \@shown, undef );
                 @list = ();
             }
             elsif ($json_spec) {

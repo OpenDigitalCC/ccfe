@@ -86,6 +86,18 @@ A field that may be empty and must then add no argument needs an `option`
 (an empty value adds nothing) or `${CCFE_FIELD_ID:+"$CCFE_FIELD_ID"}`; a bare
 `%{ID}` gives an empty argument `''`. A NUMERIC or INTEGER field can use `%r{ID}` safely.
 
+## Pick-list commands and exit status
+
+- A `command:` or `json(...)` pick-list whose command exits non-zero is now an
+  error: the pop-up shows its standard error (if any) and its exit status, and
+  no entries are listed from that run. Before, only output on standard error
+  made a list fail, so a command such as `grep pattern file` that matched
+  nothing gave an empty list. Add `|| true` (`grep pattern file || true`) where
+  an empty result is normal.
+- A `default = command:` that exits non-zero leaves the field as `ERROR!`,
+  whatever it printed; a command that exits 0 is used even if it also wrote to
+  standard error.
+
 ## Restricted mode
 
 - A bare name in `restricted_allow` (for example `less`) now matches only a
