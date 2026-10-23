@@ -100,7 +100,12 @@ purpose-built menu without touching the default `ccfe` one.
 
 An instance opens `<name>.menu` (or `<name>.form`) from its object path when
 there is one, and `ccfe.menu` otherwise. Its messages come from the default
-set unless a `msg/<lang>/<name>` file exists.
+set unless a `msg/<lang>/<name>` file exists. `theme = NAME` in an instance's
+config finds `<name>.conf.NAME` in the themes directory first and then the
+shipped `ccfe.conf.NAME`, so an instance can use `smit-color` without a copy;
+the theme switcher lists both. `load_user_objects = no` in the instance's
+system config keeps its menu tree to the system copy (the per-user object
+directories are not searched, and a user config cannot turn them back on).
 
 ### Running a menu tree as its own instance
 

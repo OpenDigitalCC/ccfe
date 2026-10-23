@@ -145,6 +145,17 @@ value
 .B default
 (or an empty value) selects no theme.
 .PP
+When \fBccfe\fR runs under another name (an instance, see
+.BR ccfe (1)),
+the theme is looked up as
+\fITHEME_DIR_PLACEHOLDER/INSTANCE.conf.NAME\fR first and, if that is not
+there, as the shipped \fITHEME_DIR_PLACEHOLDER/ccfe.conf.NAME\fR; the first
+file found is used. An instance can therefore name any shipped theme, and
+override one by installing a theme of the same name under its own name. The
+theme switcher lists both sets, the instance's themes first, each name once.
+Under \fBrestricted\fR mode the theme file must be trusted like any other
+configuration file.
+.PP
 This is what the runtime theme switcher writes to your personal configuration:
 choosing
 .RB \(dq "Select colour theme" \(dq
@@ -228,12 +239,13 @@ The shell called when user presses
 .B <shell_escape key>
 key.
 If \fBuser_shell\fR is not present in configuration file, then the user's shell
-in \fC/etc/passwd\fR system file will be used. Else, if it is present 
-but it is not valid (that is, not listed in \fC/etc/shells\fR system
-file), then the message with ID \fBBAD_SHELL_MSG\fR (see the \fBMULTILINGUAL SUPPORT\fR
+in \fC/etc/passwd\fR system file will be used. The shell must be listed in
+\fC/etc/shells\fR (the path is compared as written, not as a pattern).
+Else, if it is not valid, the key does nothing but display the message with ID
+\fBBAD_SHELL_MSG\fR (see the \fBMULTILINGUAL SUPPORT\fR
 section in
 .BR ccfe (1)
-manpage) will be displayed in a pop-up window.
+manpage) in a pop-up window.
 So, if you want to disable the user escape shell, you simply have to set an invalid
 value to \fBuser_shell\fR parameter. For example
 .LP
@@ -245,6 +257,9 @@ user_shell = DISABLED
 .PD
 .RE
 .PP
+A disabled shell escape (and the shell escape under \fBrestricted\fR mode) is
+also left off the key bars of the menu, form and output screens, at start-up and
+after a configuration reload.
 
 .SS log_level
 Define the verbosity of the log file.
@@ -325,11 +340,22 @@ Required: No
 
 .SS load_user_objects
 .PP
-Define if $HOME/.ccfe directory has to be scanned when load \fBccfe\fR configuration,
-forms and menus.
+Define if the per-user object directories are searched for menus and forms
+(the \fBccfe\fR or instance name under \fC$XDG_DATA_HOME/ccfe\fR, by default
+\fC~/.local/share/ccfe\fR, and under \fC~/.ccfe\fR). The default is \fBYES\fR:
+after the system objects the user's own are searched.
+.PP
+With \fBNO\fR those directories are left off the search path, so an operator
+console can run on the system copy of its menu tree alone, without
+\fBrestricted\fR mode. A \fBNO\fR in a system configuration file is final:
+a user configuration file (under \fC~/.config/ccfe\fR or \fC~/.ccfe\fR)
+cannot set it back to \fBYES\fR. A user configuration file may set \fBNO\fR
+for itself. A configuration reload applies the same rule. The key concerns
+menus and forms only; the user configuration files are still read (use
+\fBrestricted\fR mode to ignore them).
 .PP
 Values:
-.BR NO | YES
+.BR YES | NO
 .br
 Required: No
 
