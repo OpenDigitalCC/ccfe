@@ -4,8 +4,9 @@
 #   make check       THE GATE: test + critic + tidy-check + shellcheck.  CI runs
 #                    exactly this, so a green `make check` is a green CI (bar
 #                    perltidy version drift, see tidy-check below).  It sets
-#                    CCFE_REQUIRE_PTY=1, so a test that would skip for lack of a
-#                    pty fails instead: a green gate never means "skipped quietly".
+#                    CCFE_REQUIRE_PTY=1, so a test that would skip (no pty, no
+#                    Curses, no installer, failed install, root) fails instead:
+#                    a green gate never means "skipped quietly".
 #   make test        run the test suite only, four files at a time (a missing
 #                    pty skips, not fails; each test file has its own temp HOME)
 #   make critic      Perl::Critic: modules + test helpers + ccfe-gen (sev 3), ccfe.pl
@@ -19,8 +20,8 @@
 #   make rpm         build the .rpm (needs rpmbuild) and store it under dist/
 #
 # Environment:
-#   CCFE_REQUIRE_PTY=1   a test that needs a pseudo-terminal fails, not skips,
-#                        when none is available (set by `make check`)
+#   CCFE_REQUIRE_PTY=1   strict mode: a test that would skip fails instead
+#                        (a run-time optional module excepted); set by `make check`
 
 SRC = src
 

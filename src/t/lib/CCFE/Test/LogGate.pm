@@ -37,36 +37,10 @@ my @PATTERNS  = (
 # Warnings ccfe.pl is known to emit that nobody has fixed yet, keyed on the
 # message with perl's "at FILE line N" suffix removed, so an edit that shifts
 # line numbers does not un-know it.  A warning listed here is ignored by the
-# gate; ANYTHING ELSE fails.  When one is fixed in ccfe.pl, delete its entry
-# so it cannot come back.
-my %KNOWN = (
-    'Use of uninitialized value in numeric lt (<)' =>
-      'END_MARKER centring measures length($out) with $out unset',
-    'Use of uninitialized value $ch in ord' =>
-      'menu exit tests the key code of a $ch that holds no key',
-    'Use of uninitialized value $ch in numeric eq (==)' =>
-      'menu exit tests the key code of a $ch that holds no key',
-    'Use of uninitialized value $es in numeric ne (!=)' =>
-      'an exit status compared before it is set on some paths',
-    'Use of uninitialized value $es in numeric eq (==)' =>
-      'an exit status compared before it is set on some paths',
-    'Use of uninitialized value in subroutine entry' =>
-      'new_item / set_field_buffer called with an undefined description or value',
-    'Use of uninitialized value $args in substitution (s///)' =>
-      'form: call with no arguments leaves $args undefined',
-    'Use of uninitialized value $args in split' =>
-      'form: call with no arguments leaves $args undefined',
-    'Use of uninitialized value $args in concatenation (.) or string' =>
-      'form: call with no arguments leaves $args undefined',
-    'Use of uninitialized value in split' =>
-      'BOOLEAN field with no option list',
-    'Use of uninitialized value $yes_opt in concatenation (.) or string' =>
-      'BOOLEAN field with no option list',
-    'Use of uninitialized value $s in concatenation (.) or string' =>
-      'a run-output line logged before it is read',
-    'Use of uninitialized value $prev_wdir in concatenation (.) or string' =>
-      'CWD-change trace when there was no previous directory',
-);
+# gate; ANYTHING ELSE fails.  The list is EMPTY and must stay empty: fix the
+# warning in ccfe.pl instead (t/45 fails when an entry is added).  The hash is a
+# package variable only so t/45 can exercise the mechanism with a local entry.
+our %KNOWN = ();    ## no critic (Variables::ProhibitPackageVars)
 
 # A log line without perl's location suffix, for matching against %KNOWN.
 sub _bare {

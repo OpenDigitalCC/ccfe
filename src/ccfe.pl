@@ -80,97 +80,97 @@ use FindBin ();    # to locate the program at runtime (see the path block below)
 # onto lexicals and $ctx; what remains global is genuinely program-wide.
 ## BEGIN-OUR (formatted; scalars, then arrays, then hashes)
 our (
-    $ALL_FIELDS_IDS_TAG,     $ASKS_FIELD_PAD,       $ASKS_FIELD_SIZE,
-    $ASKS_WIN_COLS,          $ASKS_WIN_FTR_ROWS,    $ASKS_WIN_ROWS,
-    $BAD_SHELL_MSG,          $BAD_SHELL_TITLE,      $BFIELD_DEFAULT,
-    $BFIELD_NO,              $BFIELD_NO_DESCR,      $BFIELD_NULL,
-    $BFIELD_NULL_DESCR,      $BFIELD_YES,           $BFIELD_YES_DESCR,
-    $BIG_OUTPUT_MSG,         $BIG_OUTPUT_TITLE,     $BINDIR,
-    $BOOLEAN,                $BOOLEAN_FIELD_SIZE,   $CALLNAME,
-    $CALL_SHELL_MSG,         $CALL_SYS_ES_MSG,      $CALL_SYS_MSG,
-    $CONFIRM_DESCR_NO,       $CONFIRM_DESCR_YES,    $CONFIRM_TITLE,
-    $CURSES_ACTIVE,          $DEBUG,                $DESCR,
-    $DMENU_DEF_FNAME,        $EMPTY_LIST_MSG,       $EMPTY_LIST_TITLE,
-    $EXEC_NOTFOUND_MSG,      $EXEC_NOTFOUND_TITLE,  $ERR_EMPTY_FIELD_MSG,
-    $ERR_EMPTY_FIELD_TITLE,  $ERR_LOAD_INITIAL_OBJ, $ES_CANCEL,
-    $ES_EXIT,                $ES_FOPEN_ERR,         $ES_FOPEN_ERR_MSG,
-    $ES_NOT_FOUND,           $ES_NOT_FOUND_MSG,     $ES_NO_ERR,
-    $ES_NO_ERR_MSG,          $ES_NO_ITEMS,          $ES_NO_ITEMS_MSG,
-    $ES_SYNTAX_ERR,          $ES_SYNTAX_ERR_MSG,    $ES_USER_REQ,
-    $ETCDIR,                 $FALSE,                $FIELD_LMARGIN,
-    $FIELD_RMARGIN,          $FIELD_VALUE_GAP,      $FORMEXT,
-    $FORM_ARGV_ID,           $FORM_ERR_TITLE,       $FOUND_NONE_MSG,
-    $FOUND_NONE_TITLE,       $FSEP_ID_PRFX,         $FS_BOTTOM_ROWS,
-    $FS_HEADER_ROWS,         $FS_TOP_ROWS,          $HAS_COLOR,
-    $HOSTNAME,               $HTAB_COLS,            $INIT_DISABLE_FIELDS,
-    $INIT_ENABLE_FIELDS,     $INIT_FORM_ERR_MSG,    $INIT_REMOVE_FIELDS,
-    $KEY_ENTER_LABEL,        $KEY_F10_LABEL,        $KEY_F1_LABEL,
-    $KEY_F2_LABEL,           $KEY_F3_LABEL,         $KEY_F4_LABEL,
-    $KEY_F5_LABEL,           $KEY_F6_LABEL,         $KEY_F7_LABEL,
-    $KEY_F8_LABEL,           $KEY_F9_LABEL,         $KEY_FIND_LABEL,
-    $KEY_FNEXT_LABEL,        $KEY_INTR_LABEL,       $KEY_RELOAD_LABEL,
-    $KEY_SELALL_LABEL,       $KEY_UNSELALL_LABEL,   $LANG_ID,
-    $LEGACY_DIR,             $LIBDIR,               $LIST_CMD_ERR_MSG,
-    $LIST_CMD_ERR_TITLE,     $LOAD_FORM_ERR_MSG,    $LOAD_MENU_ERR_MSG,
-    $LOGDIR,                 $LOG_ACTION_CMD,       $LOG_ACTION_OUT,
-    $LOG_DATE,               $LOG_DEFAULT_CMD,      $LOG_FIELDS_VAL,
-    $LOG_INITFORM_OUT,       $LOG_LIST_CMD,         $LOG_MENU_CHOICE,
-    $LOG_NORMAL,             $LOG_REQUESTED,        $LOG_SCAN_PATHS,
-    $LOG_SYSCALL_ENV,        $LOG_WRITE_ERROR_MSG,  $LOG_WRITE_ERROR_TITLE,
-    $LW_COLS,                $LW_FOOTER_ROWS,       $LW_PAD_COLS,
-    $LW_ROW0,                $MAIN_PATH,            $MARK_PRIV_SHCUTS,
-    $MENUEXT,                $MENU_ERR_TITLE,       $MIN_ITEMS_FOR_FIND,
-    $MOUSE_ON,               $MSGDIR,               $MSG_WIN_BMSG,
-    $MSG_WIN_ROWS,           $MSG_WIN_TITLE,        $MS_BOTTOM_ROWS,
-    $MS_HEADER_ROWS,         $MS_TOP_ROWS,          $NO,
-    $NORMAL,                 $NULLBOOLEAN,          $NULL_FACTION_MSG,
-    $NULL_FACTION_TITLE,     $NULL_LIST_MSG,        $NULL_LIST_TITLE,
-    $NUMERIC,                $OBJDIR,               $OFF,
-    $ON,                     $PERS_DIR,             $PERS_WRITE_ERROR_MSG,
-    $PERS_WRITE_ERROR_TITLE, $PREFIX,               $PRIV_DIR,
-    $RB_FAILED_MSG,          $RB_LINES_MSG,         $RB_OK_MSG,
-    $RB_SIGNAL_MSG,          $RB_RUNNING_MSG,       $RB_TIME_MSG,
-    $RB_TITLE,               $REALNAME,             $RELOAD_MSG,
-    $RELOAD_TITLE,           $THEME_PICK_TITLE,     $THEME_SET_MSG,
-    $THEME_TITLE,            $NO_THEMES_MSG,        $KEYMAP_PICK_TITLE,
-    $KEYMAP_SET_MSG,         $KEYMAP_TITLE,         $NO_KEYMAPS_MSG,
-    $KEY_SEARCH_LABEL,       $SEARCH_OBJ_TITLE,     $SEARCH_OBJ_PROMPT,
-    $SEARCH_RESULTS_TITLE,   $NOTIFY_TITLE,         $RESTRICTED_MSG,
-    $RESTRICTED_TITLE,       $RS_BOTTOM_ROWS,       $RS_HEADER_ROWS,
-    $RS_INFO_ID,             $RS_STDERR_ID,         $RS_STDOUT_ID,
-    $RS_TOP_ROWS,            $SAVE_DETAILED,        $SAVE_DETAILED_DESCR,
-    $SAVE_ERROR_MSG,         $SAVE_ERROR_TITLE,     $SAVE_FIELDVAL_MSG,
-    $SAVE_FIELDVAL_TITLE,    $SAVE_FNAME_PROMPT,    $SAVE_FNAME_TITLE,
-    $SAVE_SCRIPT,            $SAVE_SCRIPT_DESCR,    $SAVE_SIMPLE,
-    $SAVE_SIMPLE_DESCR,      $SAVE_TYPE_TITLE,      $SEARCH_PTRN_PROMPT,
-    $SEARCH_PTRN_TITLE,      $SEPARATOR,            $SEP_LINE,
-    $SEP_LINE_DOUBLE,        $SEP_TEXT,             $SEP_TEXT_CENTER,
-    $SHOW_ACTION_TITLE,      $SIMPLE,               $SR_BUFF_SIZE,
-    $SYNTH_KEY_BASE,         $STRING,               $THEMEDIR,
-    $KEYMAPDIR,              $TRUE,                 $UCSTRING,
-    $USERNAME,               $USR_CFG,              $USR_OBJ,
-    $VERSION,                $VERSION_DATE,         $VERSION_YEAR,
-    $WAIT_MSG_MSG,           $WRKDIR,               $YES,
-    $attrk,                  $attrv,                $called_form,
-    $ch,                     $choice,               $cpid,
-    $descr,                  $es,                   $exec_hh,
-    $exec_mm,                $exec_ss,              $i,
-    $id,                     $lflags_size,          $mlmargin,
-    $mwin,                   $mwinr,                $opt,
-    $out,                    $ovl_mode,             $p,
-    $pad_lines,              $path,                 $pid,
-    $prev_wdir,              $res,                  $rflags_size,
-    $s,                      $scan,                 $search_string,
-    $shcut_type,             $text,                 $tmpfh,
-    $twin,                   @CONFIRM_ITEMS,        @ERR_LITTLE_SCREEN,
-    @ERR_WRONG_FPATH,        @FORM_TOP_MSG,         @FSKeys,
-    @LW_DISPLAY_TOP_MSG,     @LW_MULTIVAL_TOP_MSG,  @LW_SINGLEVAL_TOP_MSG,
-    @MENU_TOP_MSG,           @MSKeys,               @RSKeys,
-    @cnf_path,               @cnf_path_base,        @es_str,
-    @flist,                  @fn_key_functions,     @lines,
-    @mf_path,                @mf_path_base,         %FN_LABEL,
-    %bool_vals,              %layout_vals,          %options,
-    %sep_type_vals,          %type_vals,
+    $ASKS_FIELD_PAD,       $ASKS_FIELD_SIZE,       $ASKS_WIN_COLS,
+    $ASKS_WIN_FTR_ROWS,    $ASKS_WIN_ROWS,         $BAD_SHELL_MSG,
+    $BAD_SHELL_TITLE,      $BFIELD_DEFAULT,        $BFIELD_NO,
+    $BFIELD_NO_DESCR,      $BFIELD_NULL,           $BFIELD_NULL_DESCR,
+    $BFIELD_YES,           $BFIELD_YES_DESCR,      $BIG_OUTPUT_MSG,
+    $BIG_OUTPUT_TITLE,     $BINDIR,                $BOOLEAN,
+    $BOOLEAN_FIELD_SIZE,   $CALLNAME,              $CALL_SHELL_MSG,
+    $CALL_SYS_ES_MSG,      $CALL_SYS_MSG,          $CONFIRM_DESCR_NO,
+    $CONFIRM_DESCR_YES,    $CONFIRM_TITLE,         $CURSES_ACTIVE,
+    $DEBUG,                $DESCR,                 $DMENU_DEF_FNAME,
+    $EMPTY_LIST_MSG,       $EMPTY_LIST_TITLE,      $EXEC_NOTFOUND_MSG,
+    $EXEC_NOTFOUND_TITLE,  $ERR_EMPTY_FIELD_MSG,   $ERR_EMPTY_FIELD_TITLE,
+    $ERR_LOAD_INITIAL_OBJ, $ES_CANCEL,             $ES_EXIT,
+    $ES_FOPEN_ERR,         $ES_FOPEN_ERR_MSG,      $ES_NOT_FOUND,
+    $ES_NOT_FOUND_MSG,     $ES_NO_ERR,             $ES_NO_ERR_MSG,
+    $ES_NO_ITEMS,          $ES_NO_ITEMS_MSG,       $ES_SYNTAX_ERR,
+    $ES_SYNTAX_ERR_MSG,    $ES_USER_REQ,           $ETCDIR,
+    $FALSE,                $FIELD_LMARGIN,         $FIELD_RMARGIN,
+    $FIELD_VALUE_GAP,      $FORMEXT,               $FORM_ARGV_ID,
+    $FORM_ERR_TITLE,       $FOUND_NONE_MSG,        $FOUND_NONE_TITLE,
+    $FSEP_ID_PRFX,         $FS_BOTTOM_ROWS,        $FS_HEADER_ROWS,
+    $FS_TOP_ROWS,          $HAS_COLOR,             $HOSTNAME,
+    $HTAB_COLS,            $INIT_DISABLE_FIELDS,   $INIT_ENABLE_FIELDS,
+    $INIT_FORM_ERR_MSG,    $INIT_REMOVE_FIELDS,    $KEY_ENTER_LABEL,
+    $KEY_F10_LABEL,        $KEY_F1_LABEL,          $KEY_F2_LABEL,
+    $KEY_F3_LABEL,         $KEY_F4_LABEL,          $KEY_F5_LABEL,
+    $KEY_F6_LABEL,         $KEY_F7_LABEL,          $KEY_F8_LABEL,
+    $KEY_F9_LABEL,         $KEY_FIND_LABEL,        $KEY_FNEXT_LABEL,
+    $KEY_INTR_LABEL,       $KEY_RELOAD_LABEL,      $KEY_SELALL_LABEL,
+    $KEY_UNSELALL_LABEL,   $LANG_ID,               $LEGACY_DIR,
+    $LIBDIR,               $LIST_CMD_ERR_MSG,      $LIST_CMD_ERR_TITLE,
+    $LOAD_FORM_ERR_MSG,    $LOAD_MENU_ERR_MSG,     $LOGDIR,
+    $LOG_ACTION_CMD,       $LOG_ACTION_OUT,        $LOG_DATE,
+    $LOG_DEFAULT_CMD,      $LOG_FIELDS_VAL,        $LOG_INITFORM_OUT,
+    $LOG_LIST_CMD,         $LOG_MENU_CHOICE,       $LOG_NORMAL,
+    $LOG_REQUESTED,        $LOG_SCAN_PATHS,        $LOG_SYSCALL_ENV,
+    $LOG_WRITE_ERROR_MSG,  $LOG_WRITE_ERROR_TITLE, $LW_COLS,
+    $LW_FOOTER_ROWS,       $LW_PAD_COLS,           $LW_ROW0,
+    $MAIN_PATH,            $MARK_PRIV_SHCUTS,      $MENUEXT,
+    $MENU_ERR_TITLE,       $MIN_ITEMS_FOR_FIND,    $MOUSE_ON,
+    $MSGDIR,               $MSG_WIN_BMSG,          $MSG_WIN_ROWS,
+    $MSG_WIN_TITLE,        $MS_BOTTOM_ROWS,        $MS_HEADER_ROWS,
+    $MS_TOP_ROWS,          $NO,                    $NORMAL,
+    $NULLBOOLEAN,          $NULL_FACTION_MSG,      $NULL_FACTION_TITLE,
+    $NULL_LIST_MSG,        $NULL_LIST_TITLE,       $NUMERIC,
+    $OBJDIR,               $OFF,                   $ON,
+    $PERS_DIR,             $PERS_WRITE_ERROR_MSG,  $PERS_WRITE_ERROR_TITLE,
+    $PREFIX,               $PRIV_DIR,              $RB_FAILED_MSG,
+    $RB_LINES_MSG,         $RB_OK_MSG,             $RB_SIGNAL_MSG,
+    $RB_RUNNING_MSG,       $RB_TIME_MSG,           $RB_TITLE,
+    $REALNAME,             $RELOAD_MSG,            $RELOAD_TITLE,
+    $THEME_PICK_TITLE,     $THEME_SET_MSG,         $THEME_TITLE,
+    $NO_THEMES_MSG,        $KEYMAP_PICK_TITLE,     $KEYMAP_SET_MSG,
+    $KEYMAP_TITLE,         $NO_KEYMAPS_MSG,        $KEY_SEARCH_LABEL,
+    $SEARCH_OBJ_TITLE,     $SEARCH_OBJ_PROMPT,     $SEARCH_RESULTS_TITLE,
+    $NOTIFY_TITLE,         $RESTRICTED_MSG,        $RESTRICTED_TITLE,
+    $RS_BOTTOM_ROWS,       $RS_HEADER_ROWS,        $RS_INFO_ID,
+    $RS_STDERR_ID,         $RS_STDOUT_ID,          $RS_TOP_ROWS,
+    $SAVE_DETAILED,        $SAVE_DETAILED_DESCR,   $SAVE_ERROR_MSG,
+    $SAVE_ERROR_TITLE,     $SAVE_FIELDVAL_MSG,     $SAVE_FIELDVAL_TITLE,
+    $SAVE_FNAME_PROMPT,    $SAVE_FNAME_TITLE,      $SAVE_SCRIPT,
+    $SAVE_SCRIPT_DESCR,    $SAVE_SIMPLE,           $SAVE_SIMPLE_DESCR,
+    $SAVE_TYPE_TITLE,      $SEARCH_PTRN_PROMPT,    $SEARCH_PTRN_TITLE,
+    $SEPARATOR,            $SEP_LINE,              $SEP_LINE_DOUBLE,
+    $SEP_TEXT,             $SEP_TEXT_CENTER,       $SHOW_ACTION_TITLE,
+    $SIMPLE,               $SR_BUFF_SIZE,          $SYNTH_KEY_BASE,
+    $STRING,               $THEMEDIR,              $KEYMAPDIR,
+    $TRUE,                 $UCSTRING,              $USERNAME,
+    $USR_CFG,              $USR_OBJ,               $VERSION,
+    $VERSION_DATE,         $VERSION_YEAR,          $WAIT_MSG_MSG,
+    $WRKDIR,               $YES,                   $attrk,
+    $attrv,                $called_form,           $ch,
+    $choice,               $cpid,                  $descr,
+    $es,                   $exec_hh,               $exec_mm,
+    $exec_ss,              $i,                     $id,
+    $lflags_size,          $mlmargin,              $mwin,
+    $mwinr,                $opt,                   $out,
+    $ovl_mode,             $p,                     $pad_lines,
+    $path,                 $pid,                   $prev_wdir,
+    $res,                  $rflags_size,           $s,
+    $scan,                 $search_string,         $shcut_type,
+    $text,                 $tmpfh,                 $twin,
+    @CONFIRM_ITEMS,        @ERR_LITTLE_SCREEN,     @ERR_WRONG_FPATH,
+    @FORM_TOP_MSG,         @FSKeys,                @LW_DISPLAY_TOP_MSG,
+    @LW_MULTIVAL_TOP_MSG,  @LW_SINGLEVAL_TOP_MSG,  @MENU_TOP_MSG,
+    @MSKeys,               @RSKeys,                @cnf_path,
+    @cnf_path_base,        @es_str,                @flist,
+    @fn_key_functions,     @lines,                 @mf_path,
+    @mf_path_base,         %FN_LABEL,              %bool_vals,
+    %layout_vals,          %options,               %sep_type_vals,
+    %type_vals,
 );
 ## END-OUR
 
@@ -334,8 +334,7 @@ $INIT_DISABLE_FIELDS = 'CCFE_DISABLE_FIELDS';
 
 $FORM_ARGV_ID = 'ARGV';
 
-$ALL_FIELDS_IDS_TAG = '\*';
-$FSEP_ID_PRFX       = 'CCFEFSEP';
+$FSEP_ID_PRFX = 'CCFEFSEP';
 
 $NORMAL      = 0;
 $SIMPLE      = 1;
@@ -622,7 +621,7 @@ sub valid_shell {
 
     my $shells = '/etc/shells';
     my $found  = $NO;
-    open( SHELLS, $shells ) || die("Error opening $shells:\n$!");
+    open( SHELLS, '<', $shells ) || die("Error opening $shells:\n$!");
     while (<SHELLS>) {
         chop;
         $found = $YES if /^$shell$/;
@@ -846,8 +845,8 @@ sub default_log_fname {
     # Values of hidden fields are masked.  Shared by trace() and the
     # $SIG{__WARN__} handler.
     sub _log_write {
-        my ($str) = @_;
-        if ($hold) { push @held, $str; return }
+        my ( $str, $debug_only ) = @_;
+        if ($hold) { push @held, [ $str, $debug_only ]; return }
         my $fh = _log_handle() or return;
         print {$fh} _log_mask($str);
         return;
@@ -855,9 +854,16 @@ sub default_log_fname {
 
     # Start-up lines are held back until the configuration has been read, so a
     # configured log path is the only file ever created.
+    #
+    # A held line that was logged only because -d asked for every trace is
+    # dropped when the configuration then refused debugging (PERMIT_DEBUG,
+    # or restricted mode), so a refused -d leaves no debug trace behind.
     sub log_release {
         $hold = 0;
-        _log_write($_) for splice @held;
+        for my $h ( splice @held ) {
+            next if $h->[1] and !$DEBUG;
+            _log_write( $h->[0] );
+        }
         return;
     }
 }
@@ -907,6 +913,7 @@ sub trace {
             $log_it = $NO if !$LOG_REQUESTED;
         }
     }
+    my $debug_only = !$log_it && $DEBUG;
     $log_it = $YES if $DEBUG;
     return unless $log_it;
 
@@ -927,7 +934,7 @@ sub trace {
           $DEBUG ? ' ' : "\n";
     }
 
-    _log_write( sprintf "%s%s%s\n", $now, $caller, $msg );
+    _log_write( sprintf( "%s%s%s\n", $now, $caller, $msg ), $debug_only );
     return;
 }
 
@@ -1504,7 +1511,8 @@ sub close_wait_msg {
 sub ask_string {
     my ( $title, $prompt, $default ) = @_;
     my ( $panel, $win,    $ch, $width, $height );
-    my ( $field, $cform,  $x0, $y0,    $swin, $es, $strbuff );
+    my ( $field, $cform,  $x0, $y0,    $swin, $strbuff );
+    my $es = $ES_NO_ERR;
     my @fp;
     my @fset;
 
@@ -1707,7 +1715,7 @@ sub load_menu {
             $res = $ES_NO_ERR;
 
             foreach my $fname (@flist) {
-                if ( open( INF, $fname ) ) {
+                if ( open( INF, '<', $fname ) ) {
                     push @lines, $_ while (<INF>);
                     close(INF);
                 }
@@ -1888,7 +1896,7 @@ sub load_form {
             %form = ();
             undef %form;
             $res = $ES_NO_ERR;
-            if ( open( INF, $fname ) ) {
+            if ( open( INF, '<', $fname ) ) {
                 while (<INF>) {
                     next if /^\s*#/;
                     push @lines, $_;
@@ -2120,7 +2128,7 @@ sub load_config {
             $found = $YES;
             trace("load $fname");
             $res = $ES_NO_ERR;
-            if ( open( INF, $fname ) ) {
+            if ( open( INF, '<', $fname ) ) {
                 while (<INF>) {
                     next if /^\s*#/;
                     push @lines, $_;
@@ -2475,13 +2483,11 @@ sub load_config {
                                                     )
                                                 ) / 2
                                             );
-                                            $ctx->{cfg}{END_MARKER} =
-                                              "$filler$ctx->{cfg}{END_MARKER}$filler"
-                                              . (
-                                                length($out) < $COLS
-                                                ? ' '
-                                                : ''
-                                              );
+                                            my $centred =
+                                              "$filler$ctx->{cfg}{END_MARKER}$filler";
+                                            $centred .= ' '
+                                              if length($centred) < $COLS;
+                                            $ctx->{cfg}{END_MARKER} = $centred;
                                         }
                                         last ASWITCH;
                                     }
@@ -3060,7 +3066,7 @@ sub apply_action_opts {
             my $val;
             ( $es, $val ) =
               do_list( $win, $title, 'single-val', \@CONFIRM_ITEMS, undef );
-            $aborted = $YES if $val ne $BFIELD_YES;
+            $aborted = $YES if ( $val // '' ) ne $BFIELD_YES;
         }
         elsif ( $opt eq 'log' )      { $LOG_REQUESTED = $YES }
         elsif ( $opt eq 'wait_key' ) { $wait_key = $YES }
@@ -3883,7 +3889,7 @@ sub do_list {
             $items[$i]{name}  = $$ilist_ref[$i];
             $items[$i]{descr} = '';
         }
-        $item = new_item( $items[$i]{name}, $items[$i]{descr} );
+        $item = new_item( $items[$i]{name}, $items[$i]{descr} // '' );
         if ( $item eq '' ) {
             fatal(
                 "new_item('$items[$i]{name}','$items[$i]{descr}') failed: $item"
@@ -4107,7 +4113,7 @@ sub do_list {
     map { free_item($_) } @il;
     refresh($pwin);
     @selected = ()
-      if ( $ch == $ctx->{cfg}{keys}{back}{code} or ord($ch) == 27 );
+      if ( ( $es // 0 ) == $ES_CANCEL );
     return $es, @selected;
 }
 
@@ -4769,6 +4775,7 @@ sub form_tab_cycle {
     $actval =~ s/\s+$//;
     $actval =~ s/^\s+//;
     my ( $action, $type, $args ) = split /:/, $form->{fields}[$fi]{list_cmd}, 3;
+    $args //= '';
 
     if ( lc($action) eq 'const' and lc($type) eq 'single-val' ) {
         $args =~ s/^ *"//;
@@ -4825,6 +4832,7 @@ sub form_value_list {
         my $multi_val_sep = $form->{fields}[$ci]{list_sep};
         my ( $action, $type, $args ) = split /:/,
           $form->{fields}[$ci]{list_cmd}, 3;
+        $args //= '';
         my $json_spec;
         if ( CCFE::ListJSON::is_json( $form->{fields}[$ci]{list_cmd} ) ) {
 
@@ -4932,10 +4940,10 @@ sub form_value_list {
             trace( "empty list by list_cmd", $LOG_LIST_CMD );
             disp_msg( $win, $EMPTY_LIST_MSG, $EMPTY_LIST_TITLE );
         }
-        if ( $form->{fields}[$ci]{type} & $BOOLEAN ) {
+        if ( defined $val and $form->{fields}[$ci]{type} & $BOOLEAN ) {
             $val = ralign( $val, $BOOLEAN_FIELD_SIZE );
         }
-        if ( $es != $ES_CANCEL and $es != $ES_EXIT ) {
+        if ( defined $val and $es != $ES_CANCEL and $es != $ES_EXIT ) {
             set_field_buffer( current_field($cform), 0, $val );
             $check_val_changes->();
             form_driver( $cform, REQ_END_FIELD );
@@ -5294,7 +5302,7 @@ sub do_form {
 
         foreach my $sd ( $PRIV_DIR, $PERS_DIR ) {
             unless ( -e $sd and -d $sd ) {
-                if ( mkdir "$sd", 0700 ) {
+                if ( _log_mkdir($sd) ) {    # also creates missing parents
                     trace("Created subdir $sd");
                 }
                 else {
@@ -5308,18 +5316,27 @@ sub do_form {
         }
 
         eval {
-            open( OUTF, ">$fname" ) or die("$!\n");
-            print OUTF "# $ctx->{state}{SCREEN_DIR}/$formname$FORMEXT\n";
-            foreach my $i ( 0 .. $#{ $form{fields} } ) {
-                if ( $form{fields}[$i]{persist} ) {
-                    $id  = $form{fields}[$i]{id};
-                    $val = $form{fields}[$i]{value};
-                    print OUTF "$id=$val\n";
-                }
-                $i++;
-            }
-            close(OUTF) or die("$!");
-            chmod 0600, $fname;
+
+            # Never through a symlink planted in the per-user directory: the
+            # file is created O_EXCL|O_NOFOLLOW, mode 0600, and an existing
+            # one is replaced by a rename, not written through.
+            my $saved = CCFE::SaveFile::save(
+                $fname,
+                oct(600),
+                sub {
+                    my ($fh) = @_;
+                    print {$fh}
+                      "# $ctx->{state}{SCREEN_DIR}/$formname$FORMEXT\n";
+                    foreach my $i ( 0 .. $#{ $form{fields} } ) {
+                        next unless $form{fields}[$i]{persist};
+                        $id  = $form{fields}[$i]{id};
+                        $val = $form{fields}[$i]{value};
+                        print {$fh} "$id=$val\n";
+                    }
+                },
+                sub { 1 }
+            );
+            die("$saved->{error}\n") if $saved->{status} ne 'saved';
         };
         if ($@) {
             chop($@);
@@ -5341,7 +5358,7 @@ sub do_form {
         $hash  = md5_hex("$ctx->{state}{SCREEN_DIR}/$formname$FORMEXT");
         $fname = "$PERS_DIR/$hash";
         eval {
-            open( INF, "$fname" ) or die("$!\n");
+            open( INF, '<', $fname ) or die("$!\n");
             @res = <INF>;
             close(INF) or die("$!\n");
         };
@@ -6178,12 +6195,13 @@ sub run_browse {
     my ( $title, $cmd, $save_fname, $extra_path, $argv_wanted, $filter ) = @_;
 
     local ($search_string);
-    my ( $out_lines,  $err_lines );
-    my ( $npages,     $pg );
-    my ( $py,         $c,              $pan, $ch, $win, $hwin );
-    my ( $es,         $status_fg_attr, $status_bg_attr );
-    my ( $start_time, $end_time,       $exec_time );
-    my ( $prev_path,  $prev_wdir );
+    my ( $out_lines,      $err_lines );
+    my ( $npages,         $pg );
+    my ( $py,             $c, $pan, $ch, $win, $hwin );
+    my ( $status_fg_attr, $status_bg_attr );
+    my $es = $ES_NO_ERR;
+    my ( $start_time, $end_time, $exec_time );
+    my ( $prev_path, $prev_wdir );
     local ( $exec_ss, $exec_mm, $exec_hh );
     local ( $p, $mwin, $twin, $mwinr );
     my $cmd_descr = $title;
@@ -6886,7 +6904,7 @@ sub list_shortcuts {
 
     foreach $s (@unique) {
         @lines = ();
-        if ( open( INF, $s ) ) {
+        if ( open( INF, '<', $s ) ) {
             while (<INF>) {
                 next if /^\s*#/;
                 push @lines, $_;
@@ -7214,7 +7232,24 @@ if ( $res = load_config ) {
     trace("$es_str[$res] loading configuration file");
 }
 
+# -d is honoured only where the configuration permits it, and restricted mode
+# says no unless PERMIT_DEBUG is set.  Decided here, before the held start-up
+# lines are written, so a refused -d leaves no debug trace in the log.
+my $debug_refused = 0;
+if (
+    $DEBUG
+    and !(
+        $ctx->{cfg}{PERMIT_DEBUG}
+        // ( ( $ctx->{cfg}{RESTRICTED} or defined $options{R} ) ? $NO : $YES )
+    )
+  )
+{
+    $DEBUG         = $NO;
+    $debug_refused = 1;
+}
+
 log_release();
+_log_write("debugging disabled by configuration!\n") if $debug_refused;
 
 # `-R` can only tighten: whatever the configuration files said, restricted mode
 # stays on.
@@ -7293,12 +7328,6 @@ if ( has_colors() and !$ENV{NO_COLOR} and $ctx->{cfg}{LAYOUT} != $SIMPLE ) {
     my $dyn = CCFE::Theme::init_dynamic_pairs();
     $HAS_COLOR = $YES;
     trace("colour enabled (standard pairs + $dyn fg/bg pair(s) created)");
-}
-if (
-    !( $ctx->{cfg}{PERMIT_DEBUG} // ( $ctx->{cfg}{RESTRICTED} ? $NO : $YES ) ) )
-{
-    trace('debugging disabled by configuration!');
-    $DEBUG = $NO;
 }
 
 # Mouse (opt-in via `mouse = YES`): grab single and double left-clicks so a
@@ -7386,8 +7415,9 @@ if ( $shcut_type = get_shortcut($shcut) ) {
     system("clear") if $es == $ES_NO_ERR or $es >= $ES_USER_REQ;
     if ( defined( $ctx->{state}{exec_args} ) ) {
         my $exec_args = $ctx->{state}{exec_args};
+        my $from_wdir = getcwd();
         chdir "$ctx->{state}{SCREEN_DIR}";
-        trace( "Changed CWD from $prev_wdir to " . getcwd() );
+        trace( "Changed CWD from $from_wdir to " . getcwd() );
         trace("exec \"$exec_args\"");
         if ( $ctx->{cfg}{RESTRICTED} ) {
 

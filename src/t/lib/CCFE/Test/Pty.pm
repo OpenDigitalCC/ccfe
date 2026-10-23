@@ -36,19 +36,11 @@ use constant {    ## no critic (ValuesAndExpressions::ProhibitConstantPragma)
     TIOCSWINSZ => 0x5414,        # set window size
 };
 
-# Hermetic home.  Loading this helper points HOME and the XDG base directories
-# at a private temp tree for the rest of the test process, so the program under
-# test never reads the developer's real ~/.config/ccfe or writes to
-# ~/.local/share/ccfe, and tests running side by side (prove -j) cannot share
-# per-user state.  A test that wants its own HOME just sets $ENV{HOME} after
-# loading this module.  CCFE_TEST_REAL_HOME=1 turns this off.
-our $HOME;
-unless ( $ENV{CCFE_TEST_REAL_HOME} ) {
-    $HOME = tempdir( 'ccfe-test-home-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
-    @ENV{qw(HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME)} =    ## no critic (Variables::RequireLocalizedPunctuationVars)
-      ( $HOME, "$HOME/.config", "$HOME/.local/share", "$HOME/.cache",
-        "$HOME/.local/state" );
-}
+# Hermetic home and strict mode live in CCFE::Test::Env (also used by the tests
+# that run ccfe without a pty): loading this helper points HOME and the XDG base
+# directories at a private temp tree.  CCFE_TEST_REAL_HOME=1 turns that off.
+use CCFE::Test::Env ();
+our $HOME = $CCFE::Test::Env::HOME;
 
 # The TERM the child sees.  Fixed (never inherited from the caller's
 # environment: a developer's screen.xterm-256color or tmux-256color changes
@@ -72,10 +64,11 @@ sub unavailable_reason {
     return 'no Linux pseudo-terminal';
 }
 
-# Strict mode: CCFE_REQUIRE_PTY=1 (set by `make check`) turns every skip for
-# lack of a pty into a failure, so a green gate never means "skipped quietly".
+# Strict mode: CCFE_REQUIRE_PTY=1 (set by `make check`) turns every skip into a
+# failure, a missing pty included, so a green gate never means "skipped quietly"
+# (see CCFE::Test::Env for the rest).
 sub strict {
-    return ( $ENV{CCFE_REQUIRE_PTY} // '' ) =~ /^(?:1|yes|true)$/i ? 1 : 0;
+    return CCFE::Test::Env::strict();
 }
 
 # The one place that decides what "no pty" means.  Call it at the top of a
