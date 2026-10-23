@@ -216,6 +216,14 @@ A field that may be empty and must then add no argument needs an `option`
   or anchored `pattern` rules a blank out stays blank-separated. The field
   help says which.
 
+## ccfe-login
+
+- `ccfe-login -h` (or `--help`) prints the usage, including that the hook is not
+  a security boundary.
+- `ccfe-login status` and `install-user` warn when a profile bash reads before
+  the hooked one exists without the hook (for example a later-created
+  `~/.bash_profile` hides a hooked `~/.profile`).
+
 ## Checking menus and forms
 
 `ccfe -k NAME` now exits 1 for an item or form with no action, an item with no
