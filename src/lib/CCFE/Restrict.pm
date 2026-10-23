@@ -38,6 +38,30 @@ sub parse_argv ( $cmd = '' ) {
     return grep { defined } @argv;
 }
 
+# True if a command string uses shell syntax outside single quotes: a command
+# separator or control operator (; | & newline), a redirection (< >), a command
+# substitution (a backtick, or $( ), or a subshell/group parenthesis.  Such a
+# string was written for a shell; restricted mode refuses it rather than run
+# its first word with the rest as odd arguments.  Single-quoted text and
+# backslash-escaped characters are data.
+sub needs_shell ( $cmd = '' ) {
+    my $in_single = 0;
+    my $in_double = 0;
+    my @c         = split //, $cmd // '';
+    for ( my $i = 0; $i < @c; $i++ ) {
+        my $ch = $c[$i];
+        if ($in_single)    { $in_single = 0 if $ch eq q{'}; next }
+        if ( $ch eq '\\' ) { $i++;                          next }
+        if ( $ch eq q{'} && !$in_double ) { $in_single = 1;           next }
+        if ( $ch eq '"' )                 { $in_double = !$in_double; next }
+        return 1 if $ch eq '`';
+        return 1 if $ch eq '$' and ( $c[ $i + 1 ] // '' ) eq '(';
+        next     if $in_double;
+        return 1 if $ch =~ /[;|&<>()\n]/;
+    }
+    return 0;
+}
+
 # Drop the entries of a colon-separated PATH a restricted session must not
 # search: empty and relative entries (".") and anything at or under $home
 # (user-writable).  Returns the filtered PATH, de-duplicated, order kept.
@@ -324,6 +348,15 @@ gated here. Returns false when not restricted.
     my @argv = CCFE::Restrict::parse_argv($cmd);
 
 The single word splitter used to decide and to execute. Empty on unbalanced input.
+
+=head2 needs_shell
+
+    my $bool = CCFE::Restrict::needs_shell($cmd);
+
+True if the command string uses shell syntax outside single quotes: C<;>, C<|>,
+C<&>, a newline, a redirection, a parenthesis, a backtick or C<$(>. Inside double
+quotes only the substitution forms count. Restricted mode refuses such a
+C<run:> command instead of running its first word with the rest as arguments.
 
 =head2 safe_path
 

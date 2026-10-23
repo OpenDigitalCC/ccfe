@@ -1219,6 +1219,18 @@ Not valid for \fIaction-type\fR\fB=system\fR.
 .B wait_key
 Valid only for \fIaction-type\fR\fB=system\fR: when action is completed, wait for
 continuing until the user presses a key.
+
+.TP
+.B argv
+Valid only for \fIaction-type\fR\fB=run\fR: run the program named by the first
+word of \fIaction-args\fR directly, with the remaining words as its arguments,
+instead of through a command shell. The words are split as in a shell
+(quotes and backslashes group and escape), but nothing else is interpreted:
+\fB;\fR, \fB|\fR, \fB$(\fR, \fB*\fR and \fB$HOME\fR are plain text. The
+output browser works as for any \fBrun\fR. A program that is not found, or a
+command with an unbalanced quote, is reported in the browser with status 127.
+Use it whenever field values are part of the command. Under restricted mode
+every \fBrun\fR is executed this way (see \fBccfe.conf\fR(5)).
 .RE
 
 \fIitem_idX\fP are item \fBid\fR's defined in the calling menu.

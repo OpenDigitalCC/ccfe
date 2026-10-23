@@ -383,7 +383,16 @@ match the entry \fIls\fR). The program is executed from the resolved path, by
 argv, never through a shell; an empty, unparsable or missing command is an
 error with status 127. Children of a restricted session get \fBLESSSECURE=1\fR
 and \fBSHELL\fR, \fBEDITOR\fR, \fBVISUAL\fR and \fBPAGER\fR set to
-\fB/bin/false\fR, \fB/bin/false\fR, \fB/bin/false\fR and \fBcat\fR. A pager
+\fB/bin/false\fR, \fB/bin/false\fR, \fB/bin/false\fR and \fBcat\fR.
+A \fBrun\fR action and a \fBcommand\fR pick-list (\fBlist_cmd\fR) are executed
+the same way, by argv from the allowlist, never through a shell, with the
+restricted \fBPATH\fR (plus the object's own directories only when they are
+owned by root and not group/world-writable). A \fBrun\fR command that uses
+shell syntax (\fB;\fR, \fB|\fR, \fB&\fR, redirections, \fB$(\fR,
+backticks, parentheses) outside single quotes is refused, as is one whose
+program is not allowlisted. Restricted menus must therefore use simple
+commands, or a wrapper script that is itself allowlisted. With the \fBargv\fR
+option the words are taken literally, so a \fB;\fR is an ordinary argument. A pager
 or editor with a shell escape should not be allowlisted. Has no effect unless
 \fBrestricted = YES\fR. May be given more than once; the entries accumulate.
 .PP
