@@ -125,7 +125,7 @@ $pty->pump(0.6);
 
 $pty->send("\e[15~");    # F5 = show action
 $pty->pump(0.8);
-like( $pty->screen, qr/AGENT=db-01 CHK=disk-db-01/,
+like( $pty->screen, qr/AGENT='db-01' CHK='disk-db-01'/,
     'the chosen values (without descriptions) reach the action' );
 $pty->send("\r");
 $pty->pump(0.4);
@@ -143,7 +143,7 @@ $pty->pump(0.4);
 # still alive: the form answers a key
 $pty->send("\e[15~");
 $pty->pump(0.6);
-like( $pty->screen, qr/AGENT=db-01 CHK=disk-db-01/, 'ccfe keeps running after the error' );
+like( $pty->screen, qr/AGENT='db-01' CHK='disk-db-01'/, 'ccfe keeps running after the error' );
 $pty->send("\r");
 $pty->pump(0.3);
 $pty->send("\e");

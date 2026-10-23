@@ -4903,7 +4903,7 @@ sub form_action_value {
             ignore_unchgd => $fld->{ignore_unchgd},
             yes           => $BFIELD_YES,
             no            => $BFIELD_NO,
-            multi         => field_multi_sep($fld),
+            multi         => scalar( field_multi_sep($fld) ),
         },
         quote => $quote ? 1 : 0
     );

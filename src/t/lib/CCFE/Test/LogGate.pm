@@ -23,11 +23,15 @@ use Test::More ();
 
 # A warning is either a well-known runtime category or perl's standard
 # "... at FILE line N." location suffix.
-my @PATTERNS = (
+# (Under /x a literal space is ignored, so the location suffix spells its
+# spaces as [ ]; written with plain spaces it matched nothing.)
+my $AT_LINE   = qr/[ ]at[ ]\S+[ ]line[ ]\d+/x;
+my $INPUT_POS = qr/,[ ]<\S+>[ ](?:line|chunk)[ ]\d+/x;
+my @PATTERNS  = (
     qr/^Use of uninitialized value/,
     qr/^Use of .* in /,
     qr/ isn't numeric in /,
-    qr/ at \S+ line \d+ (?: , \s <\S+> \s (?:line|chunk) \s \d+ )? \. \s* $/x,
+    qr/ $AT_LINE (?: $INPUT_POS )? \. \s* $/x,
 );
 
 # Warnings ccfe.pl is known to emit that nobody has fixed yet, keyed on the
@@ -88,12 +92,14 @@ sub log_file {
     return "$state/ccfe/ccfe.log";
 }
 
-# Every log line that looks like a Perl warning, in order.  A log that was
-# never created has no warnings.
+# Every log line that looks like a Perl warning, in order.  A missing log is
+# itself reported: a test that ran ccfe must find the log it wrote, or the
+# check would pass without reading anything.
 sub warnings_in {
     my ( $class, $where ) = @_;
     my $file = $class->log_file($where);
-    open( my $fh, '<', $file ) or return ();
+    open( my $fh, '<', $file )
+      or return ("LogGate: no ccfe log at $file ($!)");
     my $text = do { local $/ = undef; <$fh> };
     close($fh);
     return $class->warnings_in_text($text);

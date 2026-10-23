@@ -97,7 +97,7 @@ sub leave {
     is( sprintf( '%04o', ( stat "$state/ccfe" )[2] & 07777 ), '0700',
         '  in a 0700 directory' );
     my $text = slurp($logf);
-    like( $text, qr/GOT-alice-\*\*\*\*/, 'the hidden value is logged as ****' );
+    like( $text, qr/GOT-'alice'-'\*\*\*\*'/, 'the hidden value is logged as ****' );
     unlike( $text, qr/s3cr3tpw/, '  and the real value appears nowhere in the log' );
     ok( !-e "$prefix/log", 'the installer made no shared log directory' );
     CCFE::Test::LogGate->no_warnings( $logf, 'no Perl warnings in the log' );
@@ -152,7 +152,7 @@ sub leave {
     $pty->send("\r");
     $pty->pump(1.5);
     leave($pty);
-    like( slurp($custom), qr/GOT-bob/, 'a configured log path is used' );
+    like( slurp($custom), qr/GOT-'bob'/, 'a configured log path is used' );
     ok( !-e "$state/ccfe/ccfe.log", '  and the default is not created' );
 
     open( $cf, '>', $conf ) or die $!;

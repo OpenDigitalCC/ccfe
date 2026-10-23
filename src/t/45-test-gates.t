@@ -10,7 +10,7 @@ use warnings;
 use FindBin qw($Bin);
 use lib "$Bin/lib";
 use File::Temp qw(tempdir);
-use Test::More tests => 17;
+use Test::More tests => 18;
 
 use CCFE::Test::LogGate;
 use CCFE::Test::Pty;
@@ -88,8 +88,9 @@ mkdir $logdir     or die $!;
 my $user = ( getpwuid($>) )[0];
 my $logf = "$logdir/$user.log";
 
-is_deeply( [ CCFE::Test::LogGate->warnings_in("$dir/inst") ],
-    [], 'no log file: no warnings' );
+my @nolog = CCFE::Test::LogGate->warnings_in("$dir/inst");
+ok( @nolog == 1 && $nolog[0] =~ /no ccfe log at/,
+    'no log file: reported, so the check cannot pass without reading a log' );
 
 open( my $fh, '>', $logf ) or die $!;
 print {$fh} "menu choice: OPEN\nstarted action true\n";
@@ -112,6 +113,13 @@ print {$fh} "Use of uninitialized value \$prev_wdir in concatenation (.) or stri
 close($fh);
 is( scalar( () = CCFE::Test::LogGate->warnings_in($logf) ),
     2, 'a known, listed warning is not reported (the unlisted ones still are)' );
+
+# A warning with no known prefix is found by perl's location suffix alone.
+open( $fh, '>>', $logf ) or die $!;
+print {$fh} "Odd number of elements in anonymous hash at /x/ccfe.pl line 4904.\n";
+close($fh);
+is( scalar( () = CCFE::Test::LogGate->warnings_in($logf) ),
+    3, 'a warning recognised only by its "at FILE line N." suffix is found' );
 
 # Loading the helper moves HOME and the XDG dirs into a private temp tree.
 like( $ENV{HOME}, qr{/ccfe-test-home-}, 'the pty helper isolates HOME' );
