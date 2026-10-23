@@ -103,11 +103,20 @@ stage_begin() {
   mkdir "$stage"
 }
 
-# stage_commit NAME EXT -- validate "$stage/NAME.EXT"; on success move it over
-# $objdir/NAME.EXT.  On failure the checker's message is shown and the original
-# is left as it was.
+# stage_commit NAME EXT [draft] -- validate "$stage/NAME.EXT"; on success move
+# it over $objdir/NAME.EXT.  On failure the checker's message is shown and the
+# original is left as it was.  A form that is still being built has no action
+# yet, which `ccfe -k` rejects: with "draft" such a form is checked with a
+# placeholder action added to a copy, and moved without it.
 stage_commit() {
-  if "$ccfe" -k "$1" -l "$stage"; then
+  chk=$stage
+  if [ "${3:-}" = draft ] && ! grep -q '^[[:space:]]*action[[:space:]]*{' "$stage/$1$2"; then
+    mkdir "$stage/draft"
+    cp "$stage/$1$2" "$stage/draft/$1$2"
+    printf 'action { run:true }\n' >> "$stage/draft/$1$2"
+    chk=$stage/draft
+  fi
+  if "$ccfe" -k "$1" -l "$chk"; then
     mv -f "$stage/$1$2" "$objdir/$1$2"
     chmod 0644 "$objdir/$1$2"
   else
@@ -513,7 +522,7 @@ case "$cmd" in
     [ -e "$f" ] && die "form already exists: $f"
     stage_begin
     printf 'title {\n  %s\n}\n' "$title" > "$stage/$name.form"
-    stage_commit "$name" .form
+    stage_commit "$name" .form draft
     echo "Created form: $f  (add fields, then set-action)"
     ;;
 
@@ -528,7 +537,7 @@ case "$cmd" in
     cp "$f" "$stage/$name.form"
     printf 'field {\n  id    = %s\n  len   = 20\n  type  = %s\n  label = %s\n}\n' \
       "$id" "$type" "$label" >> "$stage/$name.form"
-    stage_commit "$name" .form
+    stage_commit "$name" .form draft
     echo "Added field \"$id\" ($type) to form \"$name\""
     ;;
 
