@@ -104,7 +104,7 @@ my $code = slurp("$src/ccfe.pl");
 like( $code, qr/\bRESTRICTED\b/, 'RESTRICTED is a recognised config parameter' );
 like(
     $code,
-    qr/grep\s*\{\s*\$_\s*ne\s*'shell_escape'\s*\}\s*\@MSKeys/,
+    qr/\$off\{shell_escape\}\s*=\s*1\s+if\s+\$ctx->\{cfg\}\{RESTRICTED\}.*?grep\s*\{\s*!\$off\{\$_\}\s*\}\s*\@MSKeys_all/s,
     'shell_escape is stripped from the menu key bar under RESTRICTED'
 );
 like(
