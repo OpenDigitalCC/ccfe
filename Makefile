@@ -1,9 +1,11 @@
-# CCFE developer tasks.  Standard Debian packages only:
-#   perl libcurses-perl ncurses-base libperl-critic-perl perltidy shellcheck
+# CCFE developer tasks.  Standard Debian/Ubuntu packages only, listed in
+# docker/ci/packages.txt (the same list CI installs).
 #
 #   make check       THE GATE: test + critic + tidy-check + shellcheck.  CI runs
-#                    exactly this, so a green `make check` is a green CI (bar
-#                    perltidy version drift, see tidy-check below).  It sets
+#                    exactly this.  A different perlcritic/PPI/perltidy can
+#                    still disagree with the local one: ./scripts/ci-local runs
+#                    the gate on CI's toolchain (an ubuntu:latest image, no
+#                    network) before you push.  It sets
 #                    CCFE_REQUIRE_PTY=1, so a test that would skip (no pty, no
 #                    Curses, no installer, failed install, root) fails instead:
 #                    a green gate never means "skipped quietly".
@@ -14,7 +16,8 @@
 #   make tidy        reformat the modules and ccfe.pl in place (keeps .bak)
 #   make tidy-check  fail if the modules or ccfe.pl are not tidy (same file list
 #                    as `make tidy`)
-#   make shellcheck  shellcheck src/tools/* (POSIX sh; ccfe-gen is Perl and left out)
+#   make shellcheck  shellcheck src/tools/* (POSIX sh; ccfe-gen is Perl and left
+#                    out), scripts/* and the CI image's entry point
 #   make deb         build the .deb and store it (with .buildinfo/.changes)
 #                    under dist/, which is tracked in git
 #   make rpm         build the .rpm (needs rpmbuild) and store it under dist/
@@ -60,7 +63,8 @@ tidy-check:
 
 # ccfe-gen is Perl, checked by critic and tidy-check.
 shellcheck:
-	shellcheck $(filter-out $(SRC)/tools/ccfe-gen,$(wildcard $(SRC)/tools/*))
+	shellcheck $(filter-out $(SRC)/tools/ccfe-gen,$(wildcard $(SRC)/tools/*)) \
+	  $(wildcard scripts/*) docker/ci/ci-run
 
 check: test critic tidy-check shellcheck
 

@@ -6,22 +6,19 @@ on:
 
 jobs:
   test:
+    # The gate runs in the same image a developer runs with ./scripts/ci-local
+    # (docker/ci, FROM ubuntu:latest), so CI and a local run use one
+    # toolchain.  The runner's own Ubuntu (ubuntu-latest) does not have to
+    # match Docker's ubuntu:latest, and while GitHub migrates it does not.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - name: Install dependencies (standard Ubuntu packages only)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            make perl libcurses-perl ncurses-base ncurses-term \
-            libperl-critic-perl perltidy shellcheck
+      - name: Build the CI image
+        run: docker build -t ccfe-ci docker/ci
 
-      # The Makefile is the single definition of the gate: tests (with
-      # CCFE_REQUIRE_PTY=1, so nothing that needs a pty is skipped quietly),
-      # perlcritic, perltidy and shellcheck.  Do not re-implement its steps
-      # here.  The runner's perltidy can be a different version from a
-      # developer's; if only CI reports "Not tidy", the two versions format
-      # differently.
-      - name: Gate (make check)
-        run: make check
+      # The Makefile is the single definition of the gate (make check: tests
+      # with CCFE_REQUIRE_PTY=1, perlcritic, perltidy, shellcheck); ci-local
+      # runs it in the image as an unprivileged user, with no network.
+      - name: Gate (make check in the CI image)
+        run: ./scripts/ci-local

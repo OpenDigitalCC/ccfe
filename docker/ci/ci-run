@@ -1,0 +1,14 @@
+#!/bin/sh
+# Entry point of the ccfe-ci image: create a user with the caller's uid/gid
+# (CI_UID/CI_GID) and run the gate in /src as that user. POSIX sh.
+set -eu
+uid=${CI_UID:?CI_UID not set}
+gid=${CI_GID:?CI_GID not set}
+if ! getent group "$gid" >/dev/null; then
+    groupadd -g "$gid" ci
+fi
+if ! getent passwd "$uid" >/dev/null; then
+    useradd -u "$uid" -g "$gid" -m -s /bin/sh ci
+fi
+user=$(getent passwd "$uid" | cut -d: -f1)
+exec runuser -u "$user" -- make -C /src "$@"

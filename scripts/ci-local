@@ -1,0 +1,39 @@
+#!/bin/bash
+# Run the gate (make check) in the ccfe-ci image: the GitHub CI toolchain,
+# locally and with no network. It checks the working tree as it is now
+# (tracked and untracked files, not ignored ones), copied into a temporary
+# directory, so the tree itself is never written to.
+#
+# Build or refresh the image first (needs the network, so it is not done here):
+#   docker build -t ccfe-ci docker/ci
+#
+# Usage: ./scripts/ci-local [make-target...]   (default: check)
+set -euo pipefail
+
+repo=$(cd "$(dirname "$0")/.." && pwd)
+image=${CCFE_CI_IMAGE:-ccfe-ci}
+
+if ! docker image inspect "$image" >/dev/null 2>&1; then
+    echo "ci-local: no image '$image'; build it with:" >&2
+    echo "  docker build -t $image $repo/docker/ci" >&2
+    exit 2
+fi
+
+work=/tmp/ccfe-ci-$$
+mkdir -p "$work"
+trap 'rm -rf "$work"' EXIT
+
+# git ls-files lists what a clone would hold plus new, not-ignored files.
+git -C "$repo" ls-files -z --cached --others --exclude-standard \
+    | tar -C "$repo" --null -T - -cf - \
+    | tar -C "$work" -xf -
+
+targets=("$@")
+if [ "${#targets[@]}" -eq 0 ]; then
+    targets=(check)
+fi
+
+docker run --rm --network none \
+    -e CI_UID="$(id -u)" -e CI_GID="$(id -g)" \
+    -v "$work:/src" \
+    "$image" "${targets[@]}"
