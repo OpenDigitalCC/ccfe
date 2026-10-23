@@ -453,10 +453,10 @@ full text is the *CALLING AN EXTERNAL CLI* section of `man ccfe_form`.
 - `run(argv):PROG ARGS` runs without a shell, so a value cannot add an argument
   or a command. `run:` uses the shell; `system:` hands the terminal to the
   command.
-- The command of a `run:` action has no terminal: its standard input is a pipe
-  ccfe never writes to or closes, so a prompting program waits until Ctrl-C.
-  Pass answers as arguments, or use `system:`. Pick-list, default and `init`
-  commands read an empty standard input.
+- The command of a `run:` action has no terminal: its standard input is
+  empty (end of file at once), so a prompting program sees no answer. Pass a
+  non-interactive flag (`--yes` or similar) as an argument, or use `system:`.
+  Pick-list, default and `init` commands also read an empty standard input.
 - Commands get ccfe's own `PATH` (`/usr/bin:/bin:/usr/local/bin:/sbin:/usr/sbin`,
   the `path` of `ccfe.conf`, the form's folder): add the program's directory to
   `path`, or write its absolute name.
