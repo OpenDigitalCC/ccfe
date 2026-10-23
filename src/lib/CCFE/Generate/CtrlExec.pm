@@ -597,75 +597,71 @@ sub _ws_range ( $lo, $hi ) {
     return scalar grep { $lo <= $_->[1] && $hi >= $_->[0] } @WS;
 }
 
+# The code point of an atom of a character class, or undef for a class escape
+# (\d, \w) that is no single character; -1 when the atom is not understood.
+sub _class_atom ( $esc, $lit ) {
+    if ( defined $esc ) {
+        return undef if $esc =~ /\A[dw]\z/;    ## no critic (Subroutines::ProhibitExplicitReturnUndef)
+        return -1 if $esc =~ /\A[A-Za-z0-9]\z/ || $esc =~ /\s/;
+        return ord $esc;
+    }
+    return ord $lit;
+}
+
+# Can a character class (the text between the brackets) match a blank?
+sub _class_no_blank ($body) {
+    return 0 if $body =~ /\A\^/;
+    while ( $body =~ /\G(?:\\(.)|(.))(?:-(?:\\(.)|(.)))?/gcs ) {
+        my ( $lo, $hi ) = ( _class_atom( $1, $2 ), undef );
+        if ( defined $3 || defined $4 ) {
+            $hi = _class_atom( $3, $4 );
+            return 0 if !defined $lo || !defined $hi;
+        }
+        else {
+            $hi = $lo;
+        }
+        next     if !defined $lo;
+        return 0 if $lo < 0 || $hi < 0 || _ws_range( $lo, $hi );
+    }
+    return 1;
+}
+
+# Can this pattern match a blank?  False only for an anchored pattern made of
+# literal characters, \d \w \S, character classes without a blank, groups and
+# alternation inside them; everything else counts as "can".
 sub _pattern_no_blank ($pat) {
     return 0 unless _scalar($pat) && length $pat;
     return 0 unless $pat =~ s/\A(?:\^|\\A)//;
     return 0 unless $pat =~ s/(?<!\\)(?:\$|\\z|\\Z)\z//;
-    my ( $i, $n, $depth ) = ( 0, length $pat, 0 );
-    while ( $i < $n ) {
-        my $c = substr $pat, $i++, 1;
-        if ( $c eq '\\' ) {
-            return 0 if $i >= $n;
-            my $e = substr $pat, $i++, 1;
-            return 0 if $e =~ /[A-Za-z0-9]/ && $e !~ /[dwS]/;
-            return 0 if $e =~ /\s/;
-        }
-        elsif ( $c eq '[' ) {
-            return 0 if substr( $pat, $i, 1 ) eq '^';
-            my $first = 1;
-            my @prev;
-            while (1) {
-                return 0 if $i >= $n;
-                my $k = substr $pat, $i++, 1;
-                last if $k eq ']' && !$first;
-                $first = 0;
-                my $cp;
-                if ( $k eq '\\' ) {
-                    return 0 if $i >= $n;
-                    my $e = substr $pat, $i++, 1;
-                    return 0 if $e =~ /[A-Za-z0-9]/ && $e !~ /[dw]/;
-                    if ( $e =~ /[dw]/ ) { @prev = (); next }
-                    $k = $e;
-                }
-                if ( $k eq '-' && @prev && substr( $pat, $i, 1 ) ne ']' ) {
-                    my $h = substr $pat, $i++, 1;
-                    if ( $h eq '\\' ) {
-                        return 0 if $i >= $n;
-                        $h = substr $pat, $i++, 1;
-                        return 0 if $h =~ /[A-Za-z0-9]/;
-                    }
-                    return 0 if _ws_range( $prev[0], ord $h );
-                    @prev = ();
-                    next;
-                }
-                return 0 if _ws_range( ord $k, ord $k );
-                @prev = ( ord $k );
-            }
-        }
-        elsif ( $c eq '(' ) {
-            if ( substr( $pat, $i, 1 ) eq '?' ) {
-                return 0 unless substr( $pat, $i, 2 ) eq '?:';
-                $i += 2;
-            }
+    while ( $pat =~ s/\[((?:\\.|[^\]\\])+)\]/\x01/s ) {
+        return 0 unless _class_no_blank($1);
+    }
+    my $depth = 0;
+    while ( length $pat ) {
+        next
+          if $pat =~ s/\A(?:\\[dwS]|\\[^A-Za-z0-9\s]|\x01|[^\s.^\$\\\[\]()|])//;
+        if ( $pat =~ s/\A\((?:\?:|(?!\?))// ) {    ## no critic (ControlStructures::ProhibitCascadingIfElse)
             $depth++;
         }
-        elsif ( $c eq ')' ) {
-            return 0 if --$depth < 0;
-        }
-        elsif ( $c eq '|' ) {
-            return 0 if $depth == 0;
-        }
-        elsif ( $c eq '.' || $c eq '^' || $c eq '$' ) {
-            return 0;
-        }
-        elsif ( $c =~ /\s/ ) {
-            return 0;
-        }
+        elsif ( $pat =~ s/\A\)// ) { return 0 if --$depth < 0 }
+        elsif ( $pat =~ s/\A\|// ) { return 0 if $depth == 0 }
+        else                       { return 0 }
     }
     return $depth == 0 ? 1 : 0;
 }
 
+# A repeated input: one value per word, unless a value can hold a blank, and
+# then the values are told apart by commas.  Sets list_sep on the field and
+# returns the note for its help line, or ''.
+sub _repeat_separator ( $f, $prop ) {
+    my $item = ref $prop->{items} eq 'HASH' ? $prop->{items} : $prop;
+    return '' if _item_no_blank($item);
+    $f->{list_sep} = ',';
+    return 'Separate the values with commas.';
+}
+
 # The note about the range of a number, or ''.
+
 sub _range_note ($prop) {
     my %n;
     for my $k (qw(minimum maximum)) {
@@ -729,16 +725,7 @@ sub _arg_field ( $id, $arg, $prop, $el, $required, $warn, $key ) {
         delete $f{hscroll};
         $note = _range_note($prop);
     }
-    if ($repeat) {
-
-        # One value per word, unless a value can hold a blank: then the
-        # values are told apart by commas.
-        my $item = ref $prop->{items} eq 'HASH' ? $prop->{items} : $prop;
-        if ( !_item_no_blank($item) ) {
-            $f{list_sep} = ',';
-            $note = 'Separate the values with commas.';
-        }
-    }
+    $note = _repeat_separator( \%f, $prop ) if $repeat;
     my $has_default = defined $dtext && length $dtext;
     $f{default} = "const:$dtext" if $has_default;
 

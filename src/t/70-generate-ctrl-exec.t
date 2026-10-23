@@ -507,6 +507,8 @@ for my $name ( sort keys %{$forms} ) {
         'a pattern with a space in it'    => [ { type => 'string', pattern => '^[a-z ]+$' },                 ',' ],
         'a pattern with \\s'              => [ { type => 'string', pattern => '^[a-z\\s]+$' },               ',' ],
         'a pattern of the printable set'  => [ { type => 'string', pattern => '^[ -~]+$' },                  ',' ],
+        'a lookahead group'               => [ { type => 'string', pattern => '^(?=a)b$' },                  ',' ],
+        'a non-capturing group of words'  => [ { type => 'string', pattern => '^(?:web|db)-[0-9]{1,2}$' },   undef ],
         'an enum with no blank'           => [ { type => 'string', enum => [qw(alpha beta)] },               undef ],
         'an enum with a blank'            => [ { type => 'string', enum => [ 'alpha one', 'beta' ] },        ',' ],
     );
