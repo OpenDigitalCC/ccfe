@@ -35,7 +35,8 @@ constrain the style of freshly written code.
 | `FormFile.pm` | Pure parser: `.form` text → form/fields data structure. | `load_form` |
 | `Action.pm`   | Pure parser for an action string `VERB[(opts)]:ARGS`. | `do_menu` / `do_form` dispatch |
 | `Layout.pm`   | Pure form geometry: value-column placement and page-break arithmetic. | `do_form` initial layout and `resize_form` |
-| `Restrict.pm` | Pure restricted-/kiosk-mode policy: which verbs and the shell escape are refused, plus env hardening and shell quoting. | the `restricted_denies_*` helpers |
+| `Restrict.pm` | Pure restricted-/kiosk-mode policy: which verbs and the shell escape are refused, which files and directories are trusted, env hardening and shell quoting. | the `restricted_denies_*` helpers |
+| `Messages.pm` | Pure parser for message files (`ID = "text"` data lines; nothing is evaluated). | `load_msgs` |
 | `Theme.pm`    | Optional colour: pre-creates `COLOR_PAIR(n)` over the default background so `*_attr` config can reference colour. The one effectful piece (`init_pair`) runs after `start_color()`. | colour set-up at startup |
 
 Each module carries full POD — `perldoc CCFE::FormFile` (etc.) for the
