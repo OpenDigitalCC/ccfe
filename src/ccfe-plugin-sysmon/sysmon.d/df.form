@@ -45,5 +45,5 @@ field {
   vtab     = 1
 }
 action { run:
-  df%{HUMAN}%{INODES}%{TYPE}%{LOCAL} %{FS}
+  df%{HUMAN}%{INODES}%{TYPE}%{LOCAL} ${CCFE_FIELD_FS:+"$CCFE_FIELD_FS"}
 }

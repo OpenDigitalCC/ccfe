@@ -218,9 +218,9 @@ sub leave {
     $pty->pump(1.5);
     my $s = $pty->screen;
     like( $s, qr/F1=\[ -a hello\]/,     'option: plain value gets " -a value"' );
-    like( $s, qr/F2=\[ --b=x --b=y\]/,  '  multi-word value repeats the option (= style)' );
+    like( $s, qr/F2=\[ --b=x y\]/, '  a value with blanks is one value (the shell removes the quotes)' );
     like( $s, qr/F3=\[ -c p q\]/,
-        '  trailing quote on the option quotes the value (the shell then strips it)' );
+        '  a legacy trailing quote on the option is dropped; the value is quoted anyway' );
     like( $s, qr/F4=\[\]/,              '  ignore_unchgd: unchanged field gives nothing' );
     like( $s, qr/F5=\[ -k\]/,           '  BOOLEAN YES gives the first option' );
     like( $s, qr/F6=\[ --n y\]/,        '  NULLBOOLEAN YES gives "option y"' );

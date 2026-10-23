@@ -57,7 +57,7 @@ $pty->send("\t");          # cycle: (empty) -> red
 $pty->pump(0.4);
 $pty->send("\e[15~");      # F5 preview
 $pty->pump(0.6);
-like( $pty->screen, qr/PICKED-red/,
+like( $pty->screen, qr/PICKED-'red'/,
     'TAB cycles the field to the first value (preview shows red)' );
 $pty->send("\e");          # close the preview list
 $pty->pump(0.3);
@@ -67,7 +67,7 @@ $pty->send("\t");          # cycle: red -> green
 $pty->pump(0.4);
 $pty->send("\e[15~");      # F5 preview
 $pty->pump(0.6);
-like( $pty->screen, qr/PICKED-green/,
+like( $pty->screen, qr/PICKED-'green'/,
     '  a second TAB advances to the next value (preview shows green)' );
 $pty->send("\e");          # close the preview list
 $pty->pump(0.3);

@@ -63,7 +63,7 @@ like( $pty->screen, qr/\bred\b/, '  choosing an item fills the field' );
 # F5 = show_action: resolves the action with the chosen value substituted.
 $pty->send("\e[15~");
 $pty->pump(0.8);
-like( $pty->screen, qr/PICKED-red/,
+like( $pty->screen, qr/PICKED-'red'/,
     'F5 previews the resolved action (%{COLOUR} -> red)' );
 
 $pty->send("\r");

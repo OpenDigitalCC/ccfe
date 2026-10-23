@@ -19,5 +19,5 @@ field {
 }
 action { run:
   echo "$DEMO_HELLO"
-  echo "You picked: %{FILE}"
+  echo You picked: %{FILE}
 }

@@ -117,7 +117,7 @@ field {
 
 action { run:
   um=''
-  test '%{UM}' = 'KB' && um=' -k'
-  test '%{UM}' = 'MB' && um=' -m'
-  iostat $um%{CPU}%{DEV}%{NFS}%{NFS_EASIER}%{DM}%{TIME}%{EXT}%{NO_INA}%{BDEV}%{DEVS} %{DELAY} %{COUNT}
+  test %{UM} = 'KB' && um=' -k'
+  test %{UM} = 'MB' && um=' -m'
+  iostat $um%{CPU}%{DEV}%{NFS}%{NFS_EASIER}%{DM}%{TIME}%{EXT}%{NO_INA}%{BDEV}%{DEVS} %r{DELAY} %r{COUNT}
 }
