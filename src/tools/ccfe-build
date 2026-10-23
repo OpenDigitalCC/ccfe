@@ -23,6 +23,12 @@
 #   ccfe-build list-objects                # object names (for a list_cmd)
 #   ccfe-build list-users / list-groups    # local users / groups (for a list_cmd)
 #
+# MENU, FORM and NAME arguments are plain names (letters, digits, _ . -).  Each
+# change is built beside the target, checked with `ccfe -k`, and only then moved
+# into place, so a change that does not validate leaves the original untouched.
+# The user config is written mode 0600.  Under restricted mode (CCFE_RESTRICTED=1)
+# every verb that writes is refused.
+#
 #  Copyright (C) 2026 CCFE contributors.  GPL-2.0-or-later.
 
 set -eu
@@ -45,35 +51,89 @@ valid_name() {
   esac
 }
 
-validate() { "$ccfe" -k "$1"; }
+nl='
+'
+
+# A value that lands on one line of a menu, form or config file must not carry
+# a line break: it would start a new line (a new key or block) in that file.
+single_line() {
+  case "$2" in
+    *"$nl"*) die "$1 must be a single line" ;;
+  esac
+}
 
 ensure_dirs() { mkdir -p "$objdir" "$cfgdir"; }
+
+# The writing verbs are refused inside a restricted session (ccfe exports
+# CCFE_RESTRICTED=1 under -R), as ccfe-login does.
+refuse_if_restricted() {
+  [ "${CCFE_RESTRICTED:-}" = 1 ] && die "not permitted in restricted mode"
+  return 0
+}
+
+# Changes are built in a staging directory beside the objects (same filesystem),
+# checked with `ccfe -k`, and only then renamed into place: a change that does
+# not validate leaves the original file untouched.
+stage=
+cleanup() { [ -z "$stage" ] || rm -rf "$stage"; }
+trap cleanup EXIT
+
+stage_begin() {
+  ensure_dirs
+  stage="$objdir/.stage.$$"
+  rm -rf "$stage"
+  mkdir "$stage"
+}
+
+# stage_commit NAME EXT -- validate "$stage/NAME.EXT"; on success move it over
+# $objdir/NAME.EXT.  On failure the checker's message is shown and the original
+# is left as it was.
+stage_commit() {
+  if "$ccfe" -k "$1" -l "$stage"; then
+    mv -f "$stage/$1$2" "$objdir/$1$2"
+    chmod 0644 "$objdir/$1$2"
+  else
+    die "change rejected, $1$2 left unchanged"
+  fi
+}
 
 # set_in_block BLOCK KEY VALUE -- set "KEY = VALUE" inside the named `BLOCK { }`
 # section of the user conf, creating the conf and/or the block if needed.  An
 # existing KEY in that block is replaced; otherwise the line is inserted before
 # the block's closing brace.  Block-aware so global{} and variables{} coexist.
+# Values reach awk through ENVIRON (never -v, which would interpret backslash
+# escapes), and the file is replaced by rename, mode 0600.
 set_in_block() {
   block=$1; key=$2; val=$3
+  case "$key" in
+    '' | *[!A-Za-z0-9_]* ) die "invalid key \"$key\" (letters, digits, _)" ;;
+  esac
+  single_line value "$val"
   ensure_dirs
-  [ -f "$conf" ] || : > "$conf"
-  if ! grep -qE "^[[:space:]]*${block}[[:space:]]*\{" "$conf"; then
-    printf '%s {\n}\n' "$block" >> "$conf"
-  fi
-  tmp="$conf.tmp.$$"
-  awk -v block="$block" -v key="$key" -v val="$val" '
-    $0 ~ ("^[[:space:]]*" block "[[:space:]]*\\{") { inblk=1 }
-    inblk && !done && $0 ~ ("^[[:space:]]*" key "[[:space:]]*=") {
-      print "  " key " = " val; done=1; next
-    }
-    inblk && /^[[:space:]]*}/ {
-      if (!done) print "  " key " = " val
-      inblk=0; done=1; print; next
-    }
-    { print }
-  ' "$conf" > "$tmp"
-  mv "$tmp" "$conf"
-  chmod 0644 "$conf"
+  (
+    umask 077
+    tmp="$conf.tmp.$$"
+    tmp2="$conf.tmp2.$$"
+    trap 'rm -f "$tmp" "$tmp2"' EXIT
+    if [ -f "$conf" ]; then cp "$conf" "$tmp"; else : > "$tmp"; fi
+    if ! grep -qE "^[[:space:]]*${block}[[:space:]]*\{" "$tmp"; then
+      printf '%s {\n}\n' "$block" >> "$tmp"
+    fi
+    BLOCK=$block KEY=$key VAL=$val awk '
+      BEGIN { block=ENVIRON["BLOCK"]; key=ENVIRON["KEY"]; val=ENVIRON["VAL"] }
+      $0 ~ ("^[[:space:]]*" block "[[:space:]]*\\{") { inblk=1 }
+      inblk && !done && $0 ~ ("^[[:space:]]*" key "[[:space:]]*=") {
+        print "  " key " = " val; done=1; next
+      }
+      inblk && /^[[:space:]]*}/ {
+        if (!done) print "  " key " = " val
+        inblk=0; done=1; print; next
+      }
+      { print }
+    ' "$tmp" > "$tmp2"
+    chmod 0600 "$tmp2"
+    mv -f "$tmp2" "$conf"
+  )
 }
 
 cmd=${1:-}
@@ -81,13 +141,25 @@ cmd=${1:-}
 shift
 
 case "$cmd" in
+  new-menu | add-item | edit-item | new-form | add-field | set-action \
+    | set-config | set-var | chown)
+    refuse_if_restricted
+    ;;
+esac
+
+case "$cmd" in
   new-menu)
     name=${1:-}; title=${2:-}
     valid_name "$name" || die "invalid menu name \"$name\" (use letters, digits, _ . -)"
+    single_line title "$title"
     ensure_dirs
     f="$objdir/$name.menu"
     [ -e "$f" ] && die "menu already exists: $f"
-    { printf 'title {\n  %s\n}\n' "$title"; } > "$f"
+    stage_begin
+    printf 'title {\n  %s\n}\n' "$title" > "$stage/$name.menu"
+    # A menu with no items does not pass `ccfe -k` yet, so it is moved into
+    # place unchecked; the first add-item validates it.
+    mv -f "$stage/$name.menu" "$f"
     chmod 0644 "$f"
     echo "Created menu: $f"
     echo "Now add items with the \"Add a menu item\" form."
@@ -95,28 +167,35 @@ case "$cmd" in
 
   add-item)
     name=${1:-}; id=${2:-}; descr=${3:-}; action=${4:-}
+    valid_name "$name" || die "invalid menu name \"$name\" (use letters, digits, _ . -)"
     if [ -z "$id" ] || [ -z "$action" ]; then
       die "add-item needs MENU ID DESCR ACTION"
     fi
+    single_line id "$id"; single_line description "$descr"; single_line action "$action"
     f="$objdir/$name.menu"
     [ -f "$f" ] || die "no such menu: $f (create it first)"
-    { printf 'item {\n  id     = %s\n  descr  = %s\n  action = %s\n}\n' \
-        "$id" "$descr" "$action"; } >> "$f"
+    stage_begin
+    cp "$f" "$stage/$name.menu"
+    printf 'item {\n  id     = %s\n  descr  = %s\n  action = %s\n}\n' \
+      "$id" "$descr" "$action" >> "$stage/$name.menu"
+    stage_commit "$name" .menu
     echo "Added item \"$id\" to menu \"$name\""
-    validate "$name"
     ;;
 
   edit-item)
     name=${1:-}; id=${2:-}; descr=${3:-}
+    valid_name "$name" || die "invalid menu name \"$name\" (use letters, digits, _ . -)"
     if [ -z "$id" ] || [ -z "$descr" ]; then
       die "edit-item needs MENU ID DESCR"
     fi
+    single_line id "$id"; single_line description "$descr"
     f="$objdir/$name.menu"
     [ -f "$f" ] || die "no such menu: $f"
-    tmp="$f.tmp.$$"
+    stage_begin
     # Replace the descr line of the item block whose id matches; awk exits 1
-    # (no output kept) if the id is not found.
-    if awk -v target="$id" -v newdescr="$descr" '
+    # if the id is not found.  The values come in through ENVIRON, not -v.
+    if TARGET=$id NEWDESCR=$descr awk '
+        BEGIN { target=ENVIRON["TARGET"]; newdescr=ENVIRON["NEWDESCR"] }
         /^[[:space:]]*item[[:space:]]*\{/ { inblock=1; curid="" }
         inblock && /^[[:space:]]*id[[:space:]]*=/ {
           v=$0; sub(/^[[:space:]]*id[[:space:]]*=[[:space:]]*/,"",v)
@@ -128,47 +207,55 @@ case "$cmd" in
         /^[[:space:]]*\}/ { inblock=0 }
         { print }
         END { exit (matched ? 0 : 1) }
-      ' "$f" > "$tmp"
+      ' "$f" > "$stage/$name.menu"
     then
-      mv "$tmp" "$f"
-      chmod 0644 "$f"
+      stage_commit "$name" .menu
       echo "Updated description of item \"$id\" in menu \"$name\""
-      validate "$name"
     else
-      rm -f "$tmp"
       die "item id \"$id\" not found in menu \"$name\""
     fi
     ;;
 
   new-form)
     name=${1:-}; title=${2:-}
-    valid_name "$name" || die "invalid form name \"$name\""
+    valid_name "$name" || die "invalid form name \"$name\" (use letters, digits, _ . -)"
+    single_line title "$title"
     ensure_dirs
     f="$objdir/$name.form"
     [ -e "$f" ] && die "form already exists: $f"
-    { printf 'title {\n  %s\n}\n' "$title"; } > "$f"
-    chmod 0644 "$f"
+    stage_begin
+    printf 'title {\n  %s\n}\n' "$title" > "$stage/$name.form"
+    stage_commit "$name" .form
     echo "Created form: $f  (add fields, then set-action)"
     ;;
 
   add-field)
     name=${1:-}; id=${2:-}; label=${3:-}; type=${4:-STRING}
+    valid_name "$name" || die "invalid form name \"$name\" (use letters, digits, _ . -)"
     [ -n "$id" ] || die "add-field needs FORM ID LABEL [TYPE]"
+    single_line id "$id"; single_line label "$label"; single_line type "$type"
     f="$objdir/$name.form"
     [ -f "$f" ] || die "no such form: $f"
-    { printf 'field {\n  id    = %s\n  len   = 20\n  type  = %s\n  label = %s\n}\n' \
-        "$id" "$type" "$label"; } >> "$f"
+    stage_begin
+    cp "$f" "$stage/$name.form"
+    printf 'field {\n  id    = %s\n  len   = 20\n  type  = %s\n  label = %s\n}\n' \
+      "$id" "$type" "$label" >> "$stage/$name.form"
+    stage_commit "$name" .form
     echo "Added field \"$id\" ($type) to form \"$name\""
     ;;
 
   set-action)
     name=${1:-}; action=${2:-}
+    valid_name "$name" || die "invalid form name \"$name\" (use letters, digits, _ . -)"
     [ -n "$action" ] || die "set-action needs FORM ACTION"
+    single_line action "$action"
     f="$objdir/$name.form"
     [ -f "$f" ] || die "no such form: $f"
-    { printf 'action { %s }\n' "$action"; } >> "$f"
+    stage_begin
+    cp "$f" "$stage/$name.form"
+    printf 'action { %s }\n' "$action" >> "$stage/$name.form"
+    stage_commit "$name" .form
     echo "Set action on form \"$name\""
-    validate "$name"
     ;;
 
   set-config)
@@ -213,6 +300,7 @@ case "$cmd" in
 
   list-items)   # one item id per line for MENU (for a form's list_cmd)
     name=${1:-}
+    valid_name "$name" || exit 0
     f="$objdir/$name.menu"
     [ -f "$f" ] || exit 0
     awk '/^[[:space:]]*id[[:space:]]*=/ {
