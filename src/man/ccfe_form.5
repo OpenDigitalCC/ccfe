@@ -703,6 +703,11 @@ backslash \fB\\\fR, for example:
 .PP
   \fB"First\\ value Descr1","My\\ second\\ value Descr2","Val3 Descr3"\fP
 .PP
+A backslash that is part of \fIValN\fR is written twice (\fB\\\\\fR), so that a value
+ending in a backslash does not protect the separator after it. A backslash
+before any other character stands for itself. A \fBjson(...)\fR list writes its
+values this way, so any value comes back unchanged.
+.PP
 It is also possible to insert the preferred separators between \fIValN\fR and
 \fIDescrN\fR with a simple trick as in the following examples:
 .PP

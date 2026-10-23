@@ -12,7 +12,12 @@ package CCFE::ListJSON;
 #       LIST-TYPE is single-val (the default) or multi-val.
 #   entries($json_text, \%spec) -> ( \@lines, undef ) | ( undef, $error )
 #       one list line per array element, in the "VALUE DESCRIPTION" form the
-#       value chooser splits (blanks in VALUE escaped with a backslash).
+#       value chooser splits (see split_entry).
+#   split_entry($line) -> ( $value, $descr )
+#       what the value chooser does with a list line: the value ends at the
+#       first blank that is not escaped.  In the value, "\ " is a blank and
+#       "\\" is a backslash; any other backslash is itself.  entries() writes
+#       a value so that any text comes back unchanged.
 
 use v5.36;
 use JSON::PP ();
@@ -147,10 +152,36 @@ sub _text ($v) {
     return $s;
 }
 
-# VALUE [DESCR] as one chooser line: blanks in VALUE are escaped, line breaks
-# anywhere become blanks so an entry stays one line.
+# The value and the description of a chooser line (see the header).  The
+# description is undef when the line has none.
+sub split_entry ($line) {
+    my $name = '';
+    my $n    = length $line;
+    my $i    = 0;
+    while ( $i < $n ) {
+        my $c    = substr $line, $i, 1;
+        my $next = $i + 1 < $n ? substr( $line, $i + 1, 1 ) : '';
+        if ( $c eq '\\' && ( $next eq '\\' || $next eq ' ' ) ) {
+            $name .= $next;
+            $i += 2;
+        }
+        elsif ( $c eq ' ' ) {
+            return ( $name, substr( $line, $i + 1 ) );
+        }
+        else {
+            $name .= $c;
+            $i++;
+        }
+    }
+    return ( $name, undef );
+}
+
+# VALUE [DESCR] as one chooser line: backslashes and blanks in VALUE are
+# escaped (see split_entry), line breaks anywhere become blanks so an entry
+# stays one line.
 sub _line ( $value, $descr ) {
     $value =~ s/[\r\n]+/ /g;
+    $value =~ s/\\/\\\\/g;
     $value =~ s/ /\\ /g;
     return $value if !defined $descr || $descr eq '';
     $descr =~ s/[\r\n]+/ /g;

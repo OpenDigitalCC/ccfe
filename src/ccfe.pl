@@ -3977,9 +3977,8 @@ sub do_list {
     undef(@items);
     foreach $i ( 0 .. $#$ilist_ref ) {
         if ( $type ne 'display' ) {
-            ( $items[$i]{name}, $items[$i]{descr} ) = split /(?<!\\) /,
-              $$ilist_ref[$i], 2;
-            $items[$i]{name} =~ s/\\ / /g;
+            ( $items[$i]{name}, $items[$i]{descr} ) =
+              CCFE::ListJSON::split_entry( $$ilist_ref[$i] );
             $items[$i]{name} = ' ' if $items[$i]{name} eq '';
         }
         else {

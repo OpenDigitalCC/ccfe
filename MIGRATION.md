@@ -224,6 +224,15 @@ A field that may be empty and must then add no argument needs an `option`
   the hooked one exists without the hook (for example a later-created
   `~/.bash_profile` hides a hooked `~/.profile`).
 
+## List values
+
+- In a list line (the output of a list command, or a `const:` list entry), `\\`
+  in the value now stands for one backslash, as `\ ` stands for a blank, so a
+  value can end in a backslash. A backslash before any other character is
+  unchanged. A `json(...)` list value is written this way, so any value
+  (trailing backslash, blanks, tabs) comes back unchanged. A hand-written list
+  that holds two backslashes in a row in a value needs four.
+
 ## Checking menus and forms
 
 `ccfe -k NAME` now exits 1 for an item or form with no action, an item with no
