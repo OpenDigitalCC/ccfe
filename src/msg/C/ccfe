@@ -184,6 +184,7 @@ RB_TITLE       = "Action execution"
 RB_RUNNING_MSG = "running..."       # Displayed during action{} block execution
 RB_OK_MSG      = "Ok"               # action{} block execution successful
 RB_FAILED_MSG  = "FAILED"           # action{} block execution failed
+RB_SIGNAL_MSG  = "SIGNAL"           # action{} block killed by a signal (followed by its number)
 RB_LINES_MSG = "lines"              # stderr, stdout # of lines
 RB_TIME_MSG  = "Time"               # action{} block elapsed execution time
 
