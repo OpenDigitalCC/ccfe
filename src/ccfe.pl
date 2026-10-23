@@ -554,6 +554,12 @@ sub ralign {
 # before exec: tears curses down (FEATURE-REQUESTS item 6).
 sub exec_prog_missing {
     my ($cmd) = @_;
+    if ( $ctx->{cfg}{RESTRICTED} ) {
+
+        # Restricted: the same resolver that gates and runs the command
+        # decides; nothing is left to a shell.
+        return restricted_resolve($cmd)->{why} eq 'ok' ? $NO : $YES;
+    }
     my @words = shellwords( $cmd // '' );
     return $NO unless @words;
     my $prog = $words[0];
@@ -600,11 +606,36 @@ sub restricted_denies_verb {
     my $deny = CCFE::Restrict::denies_verb(
         $ctx->{cfg}{RESTRICTED},
         $ctx->{cfg}{RESTRICTED_ALLOW},
-        $verb, $args
+        $verb, $args, restricted_path()
     );
     trace("RESTRICTED: denied $verb:\"$args\" (not in RESTRICTED_ALLOW)")
       if $deny;
     return $deny;
+}
+
+# The PATH restricted children get and bare allowlist names resolve against:
+# the system directories plus any configured ones, minus anything under HOME,
+# relative entries and ".".
+sub restricted_path {
+    return CCFE::Restrict::safe_path(
+        join( ':', $MAIN_PATH, $ctx->{cfg}{PATH} // '' ),
+        $ENV{HOME} );
+}
+
+# Resolve a system:/exec: command string for restricted execution.  Returns
+# CCFE::Restrict::resolve's hashref ({ why, abs, argv }).
+sub restricted_resolve {
+    my ($cmd) = @_;
+    return CCFE::Restrict::resolve( $ctx->{cfg}{RESTRICTED_ALLOW},
+        $cmd, restricted_path() );
+}
+
+# Message for a restricted command that cannot be run, from restricted_resolve.
+sub restricted_fail_msg {
+    my ($r) = @_;
+    my $prog = $r->{argv}[0] // '';
+    return "$EXEC_NOTFOUND_MSG \"$prog\"" if $r->{why} eq 'notfound';
+    return $RESTRICTED_MSG;
 }
 
 sub restricted_denies_shell {
@@ -616,7 +647,7 @@ sub restricted_denies_shell {
 # Called once at startup -- CCFE itself does not rely on these variables after
 # the dynamic libraries are already loaded.
 sub harden_child_env {
-    return CCFE::Restrict::harden_env( \%ENV );
+    return CCFE::Restrict::harden_env( \%ENV, $ctx->{cfg}{RESTRICTED} );
 }
 
 {
@@ -1106,8 +1137,20 @@ sub call_system {
         # so the allowlisted program name is what actually runs -- no `;`/`&&`/
         # `$()`/backtick chaining and no %{field} metacharacter injection slip
         # through /bin/sh.  run: stays the explicit shell verb.
-        my @argv = shellwords($cmd);
-        $res = @argv ? ( system { $argv[0] } @argv ) : -1;
+        # The program is resolved against the restricted PATH and the
+        # allowlist again here; an empty argv or a refused program is an error
+        # (status 127), never a shell.
+        my $r = restricted_resolve($cmd);
+        if ( $r->{why} eq 'ok' ) {
+            $ENV{PATH} = restricted_path();
+            $res = system { $r->{abs} } @{ $r->{argv} };
+        }
+        else {
+            my $m = restricted_fail_msg($r);
+            trace("RESTRICTED: not run ($r->{why}): $cmd");
+            print STDERR "$CALLNAME: $m\n";
+            $res = -1;
+        }
     }
     else {
         $res = system($cmd);
@@ -2786,7 +2829,7 @@ sub run_menu_action ( $action_str, $descr, $menuname, $menu_path, $win, $es ) {
             disp_msg( $win, $RESTRICTED_MSG, $RESTRICTED_TITLE );
         }
         elsif ( exec_prog_missing($args) ) {
-            my ($prog) = shellwords($args);
+            my ($prog) = ( shellwords($args), '' );
             disp_msg( $win, "$EXEC_NOTFOUND_MSG \"$prog\"",
                 $EXEC_NOTFOUND_TITLE );
         }
@@ -4640,7 +4683,7 @@ sub run_form_submit {
                 disp_msg( $win, $RESTRICTED_MSG, $RESTRICTED_TITLE );
             }
             elsif ( exec_prog_missing($args) ) {
-                my ($prog) = shellwords($args);
+                my ($prog) = ( shellwords($args), '' );
                 disp_msg( $win, "$EXEC_NOTFOUND_MSG \"$prog\"",
                     $EXEC_NOTFOUND_TITLE );
             }
@@ -6433,6 +6476,11 @@ if ( $ctx->{cfg}{RESTRICTED} ) {
     # kiosk depends on) that the locked-down user could otherwise drive.
     $ENV{CCFE_RESTRICTED} = 1;
 
+    # The configured extra PATH (default $HOME/bin) is user-writable: a
+    # restricted session never searches it, nor "." or relative entries.
+    $ctx->{cfg}{PATH} =
+      CCFE::Restrict::safe_path( $ctx->{cfg}{PATH}, $ENV{HOME} );
+
     # Hide the now-inert escape keys from the on-screen key bars; the key
     # handlers also enforce the policy, so this is defence in depth + UX.
     @MSKeys = grep { $_ ne 'shell_escape' } @MSKeys;
@@ -6564,8 +6612,22 @@ if ( $shcut_type = get_shortcut($shcut) ) {
         trace( "Changed CWD from $prev_wdir to " . getcwd() );
         trace("exec \"$exec_args\"");
         if ( $ctx->{cfg}{RESTRICTED} ) {
-            my @argv = shellwords($exec_args);    # TD-1c
-            exec { $argv[0] } @argv if @argv;
+
+            # Argv exec only: an empty argv, a refused program or a failed
+            # exec ends the process with 127 and never reaches the string
+            # (shell) form below.
+            my $r = restricted_resolve($exec_args);
+            if ( $r->{why} ne 'ok' ) {
+                trace("RESTRICTED: exec refused ($r->{why}): $exec_args");
+                print STDERR "$CALLNAME: ", restricted_fail_msg($r), "\n";
+                exit 127;
+            }
+            $ENV{PATH} = restricted_path();
+            exec { $r->{abs} } @{ $r->{argv} } or do {
+                my $err = $!;
+                print STDERR "$CALLNAME: cannot execute \"$r->{abs}\": $err\n";
+                exit 127;
+            };
         }
 
         # exec() only returns on failure, and curses is already torn down here,

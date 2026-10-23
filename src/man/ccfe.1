@@ -81,7 +81,12 @@ name and version, then exit.
 \fB-R\fP, \fB--restricted\fP
 Force restricted (kiosk) mode for this run, regardless of configuration: the
 shell escape and save-to-script are disabled and \fBsystem:\fP/\fBexec:\fP
-actions run shell-free and limited to the configured allow-list (see
+actions run shell-free (never through a shell, even when a command is empty,
+unparsable or missing) and limited to the configured allow-list, resolved
+against a restricted \fBPATH\fP with no \fB$HOME\fP, \fB.\fP or relative entry.
+Children get \fBLESSSECURE=1\fP, and \fBSHELL\fP, \fBEDITOR\fP, \fBVISUAL\fP
+and \fBPAGER\fP are set to \fB/bin/false\fP, \fB/bin/false\fP, \fB/bin/false\fP
+and \fBcat\fP (see \fBrestricted_allow\fP in
 \fBrestricted\fP in
 .BR ccfe.conf (5)).
 It can only tighten \(em there is no option to turn restricted off \(em and it

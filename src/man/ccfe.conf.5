@@ -353,10 +353,20 @@ Required: No
 .SS restricted_allow
 .PP
 Comma-separated allowlist of program names permitted as \fBsystem\fR and
-\fBexec\fR action targets when \fBrestricted\fR is enabled. Matching is on the
-command's first token, by basename (so \fIls\fR matches \fC/bin/ls\fR). Has no
-effect unless \fBrestricted = YES\fR. May be given more than once; the entries
-accumulate.
+\fBexec\fR action targets when \fBrestricted\fR is enabled. An entry is a bare
+program name or an absolute path. The command's first word is resolved against
+the restricted \fBPATH\fR only (the system directories, without any
+\fB$HOME\fR, \fB.\fR or relative entry). A bare name matches only a program
+found in a directory that is owned by root and not world-writable; an absolute
+entry matches exactly that path, which is also the only form containing a slash
+that is accepted as a typed command (so \fI./ls\fR and \fI/tmp/x/ls\fR do not
+match the entry \fIls\fR). The program is executed from the resolved path, by
+argv, never through a shell; an empty, unparsable or missing command is an
+error with status 127. Children of a restricted session get \fBLESSSECURE=1\fR
+and \fBSHELL\fR, \fBEDITOR\fR, \fBVISUAL\fR and \fBPAGER\fR set to
+\fB/bin/false\fR, \fB/bin/false\fR, \fB/bin/false\fR and \fBcat\fR. A pager
+or editor with a shell escape should not be allowlisted. Has no effect unless
+\fBrestricted = YES\fR. May be given more than once; the entries accumulate.
 .PP
 Example:
 .PP
