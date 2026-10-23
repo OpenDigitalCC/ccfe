@@ -670,7 +670,7 @@ sub trace {
 
     my $caller = '';
     if ($DEBUG) {
-        $caller = ( caller(1) )[3];
+        $caller = ( caller(1) )[3] // '';
         $caller =~ s/^.*:://;
         $caller .= "[$$]: " if $caller;
     }
@@ -1474,7 +1474,7 @@ sub load_menu {
 sub resolve_field_defaults ($form) {
     foreach my $i ( 0 .. $#{ $form->{fields} } ) {
         my $id      = $form->{fields}[$i]{id};
-        my $type    = $form->{fields}[$i]{type};
+        my $type    = $form->{fields}[$i]{type} // $STRING;
         my $val     = '';
         my $default = '';
         if ( $form->{fields}[$i]{default} ) {
@@ -2470,6 +2470,7 @@ sub set_cfg_defaults {
     $ctx->{cfg}{RS_STDERR_ATTR}   = A_BOLD;
     $ctx->{cfg}{RS_STDOUT_ATTR}   = A_NORMAL;
     $ctx->{cfg}{END_MARKER}       = '';
+    $ctx->{cfg}{LAYOUT}           = $NORMAL;
     $ctx->{cfg}{OPEN3_SHELL}      = '/bin/sh';
     $ctx->{cfg}{USER_SHELL}       = ( getpwuid($>) )[8];
     $ctx->{cfg}{fval_delim}       = [ ' ', ' ' ];
@@ -3866,7 +3867,7 @@ sub build_form_fields {
             }
             $label   = $form->{fields}[$i]{label};
             $len     = $form->{fields}[$i]{len};
-            $hscroll = $form->{fields}[$i]{hscroll};
+            $hscroll = $form->{fields}[$i]{hscroll} // $NO;
             $hidden  = $form->{fields}[$i]{hidden};
             $type    = $form->{fields}[$i]{type};
             $default = $form->{fields}[$i]{default};
@@ -4946,7 +4947,8 @@ sub do_form {
             $form{init}   =~ s/%\{$FORM_ARGV_ID$c\}/$argv[$c-1]/g;
             $form{action} =~ s/%\{$FORM_ARGV_ID$c\}/$argv[$c-1]/g;
         }
-        $form{init}   =~ s/%\{$FORM_ARGV_ID[1-9][0-9]*\}//g;
+        $form{init} =~ s/%\{$FORM_ARGV_ID[1-9][0-9]*\}//g
+          if defined $form{init};
         $form{action} =~ s/%\{$FORM_ARGV_ID[1-9][0-9]*\}//g;
 
         if (
@@ -4995,7 +4997,7 @@ sub do_form {
         form_opts_off( $cform, O_BS_OVERLOAD );
         keypad( $win, $ON );
 
-        $form{action} =~ s/%{$ALL_FIELDS_IDS_TAG}/$all_ids/;
+        $form{action} =~ s/%\{$ALL_FIELDS_IDS_TAG}/$all_ids/;
         $i = 0;
         while ( !$form{fields}[$i]{enabled} ) {
             $i++;
@@ -5296,7 +5298,7 @@ sub search_next {
         $$row_ptr++;
         $buff = get_search_buff($$row_ptr);
         $buff =~ m/$search_string/g;
-        $pos0 = pos($buff) - length($search_string);
+        $pos0 = ( pos($buff) // 0 ) - length($search_string);
         $pos0 = -1 if ( $pos0 > $COLS );
     }
     if ( $$row_ptr > $ctx->{state}{pad_lines} ) {
@@ -5315,7 +5317,7 @@ sub search_all {
         $buff = get_search_buff($row);
         do {
             $buff =~ m/$search_string/g;
-            $pos0 = pos($buff) - length($search_string);
+            $pos0 = ( pos($buff) // 0 ) - length($search_string);
             $pos0 = -1 if ( $pos0 > $COLS );
             if ( $pos0 >= 0 ) {
                 $nfound++;
@@ -5676,7 +5678,7 @@ sub run_browse {
     elsif ( $ctx->{state}{pad_lines} < $mwinr ) {
         $ctx->{state}{pad_lines} = $mwinr;
     }
-    trace("Allocating ${pad_lines}x$COLS pad buffer");
+    trace("Allocating $ctx->{state}{pad_lines}x$COLS pad buffer");
     $p = newpad( $ctx->{state}{pad_lines}, $COLS );
     keypad( $p, 1 );
 
