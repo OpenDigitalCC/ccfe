@@ -91,6 +91,17 @@ if set.
   `-R`) turns restricted mode on while any is set, ccfe restarts itself as
   `ccfe -R` with them removed.
 - A configuration reload applies the same trust rules as start-up.
+- `run:` items and `command:` pick-lists (`list_cmd`) under restricted mode are
+  executed as argv from the allowlist, never through a shell. An item that uses
+  shell syntax (`;`, `|`, `&&`, redirection, `$(...)`, backticks) or names a
+  program that is not in `restricted_allow` is now refused (the browser shows
+  the restricted message, status 127). Rewrite such items as a simple command
+  or as a call to an allowlisted wrapper script. Their child `PATH` is the
+  restricted `PATH`: it no longer ends in `.`.
+- New option `argv` for `run:`: `run(argv):PROG ARGS` starts the program
+  without a shell, with the output browser as usual. Use it when field values
+  are part of the command. Plain `run:` outside restricted mode still goes
+  through the shell.
 
 ## Message files
 

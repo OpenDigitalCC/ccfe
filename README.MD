@@ -122,6 +122,14 @@ entry `top`; a word containing a slash is accepted only when it equals an
 absolute allowlist entry. The restricted `PATH` has no `$HOME` entry, no `.`
 and no relative entry.
 
+`run:` items and `command:` pick-lists follow the same rule under restricted
+mode: they are executed as argv from the allowlist, never through a shell, and
+a command that uses shell syntax (`;`, `|`, `&&`, redirection, `$(...)`) or
+names a program that is not allowlisted is refused. Write restricted menus
+with simple commands, or call a wrapper script that is itself allowlisted.
+Outside restricted mode `run(argv):PROG ARGS` does the same for one item: no
+shell, so a field value with `;` or `$(...)` stays one argument.
+
 Do not allowlist a pager or editor (`less`, `more`, `vi`, `man`, ...) unless
 you know it cannot start a shell: such programs have a shell escape (`less`'s
 `!` command). Restricted children get `LESSSECURE=1`, which turns that escape

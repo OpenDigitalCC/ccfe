@@ -83,10 +83,15 @@ title { R test }
 item {
   id     = SHOW
   descr  = Show restricted flag
-  action = run:echo "RFLAG=[$CCFE_RESTRICTED]"
+  action = run:printenv CCFE_RESTRICTED
 }
 MENU
 close($mf);
+
+# Restricted run: executes only allowlisted programs, by argv.
+open( my $cf, '>>', "$prefix/etc/ccfe.conf" ) or die "conf: $!";
+print {$cf} "\nglobal {\n  restricted_allow = printenv\n}\n";
+close($cf);
 
 # Restricted mode prunes WRITABLE object dirs (a kiosk must not load objects a
 # user could edit), so make the dir non-writable or -R would find nothing.
@@ -96,7 +101,7 @@ my $p = CCFE::Test::Pty->spawn( 80, 24, "$prefix/bin/ccfe", '-R', 'rtest' );
 $p->pump(1.2);
 $p->send("\r");    # run the action
 $p->pump(0.9);
-like( $p->screen, qr/RFLAG=\[1\]/,
+like( $p->screen, qr/Interrupt1\s*Ok/,
     'ccfe -R runs the session in restricted mode (CCFE_RESTRICTED=1)' );
 $p->send("\e");
 $p->pump(0.2);

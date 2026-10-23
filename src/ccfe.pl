@@ -582,14 +582,21 @@ sub exec_prog_missing {
     return $NO
       if $cmd =~ m{[|&;<>(){}\$`*?\[\]~]};    # shell metachars -> via shell
 
-    if ( $prog =~ m{/} ) {                    # explicit path: check it directly
-        return ( -x $prog and !-d _ ) ? $NO : $YES;
+    return prog_not_found($prog) ? $YES : $NO;
+}
+
+# True if $prog (a path, or a bare name searched on the current PATH) is not an
+# executable file.
+sub prog_not_found {
+    my ($prog) = @_;
+    if ( $prog =~ m{/} ) {    # explicit path: check it directly
+        return ( -x $prog and !-d _ ) ? 0 : 1;
     }
     for my $dir ( split /:/, ( $ENV{PATH} // '' ), -1 ) {
         $dir = '.' if $dir eq '';
-        return $NO if -x "$dir/$prog" and !-d _;
+        return 0   if -x "$dir/$prog" and !-d _;
     }
-    return $YES;                              # bare name, found nowhere
+    return 1;                 # bare name, found nowhere
 }
 
 sub valid_shell {
@@ -651,6 +658,63 @@ sub restricted_fail_msg {
     my $prog = $r->{argv}[0] // '';
     return "$EXEC_NOTFOUND_MSG \"$prog\"" if $r->{why} eq 'notfound';
     return $RESTRICTED_MSG;
+}
+
+# The PATH a restricted run: / list_cmd child gets: the restricted PATH, plus
+# the screen directory and the object's own extra path entries only when each
+# is a trusted (root-owned, not group/world-writable) directory.  Never ".",
+# never anything under HOME.
+sub restricted_child_path {
+    my ($extra_path) = @_;
+    my $screen       = $ctx->{state}{SCREEN_DIR};
+    my @more         = defined $screen && length $screen ? ($screen) : ();
+    for my $d ( split /:/, $extra_path // '' ) {
+        next unless length $d;
+        push @more, $d =~ m{^/} ? $d : "$screen/$d";
+    }
+    my @dirs =
+      grep { m{^/} and CCFE::Restrict::dir_trusted($_) } @more;
+    return CCFE::Restrict::safe_path( join( ':', restricted_path(), @dirs ),
+        $ENV{HOME} );
+}
+
+# Message for an argv command line that cannot be split into words.
+my $ARGV_SPLIT_MSG = 'Cannot split the command into words (unbalanced quote):';
+
+# How a run: or command-type list_cmd child is started.  Returns one of
+#   { shell => $cmd }           run through the configured shell (-c $cmd)
+#   { argv  => [ PROG, ARGS ] } exec PROG directly, no shell
+#   { error => $text }          nothing is started; $text says why
+# Under restricted mode every command is argv, resolved against the allowlist
+# and the restricted PATH, so a command that needs a shell is an error.
+# Otherwise argv is used when $argv_wanted (the run(argv) option); the words
+# come from the parser restricted mode uses, so the checked word is the run one.
+sub spawn_plan {
+    my ( $cmd, $argv_wanted ) = @_;
+    if ( $ctx->{cfg}{RESTRICTED} ) {
+
+        # A plain command written for a shell (`;`, `|`, `&&`, `$(...)`) must
+        # not run as a program with odd arguments: it is refused.  With the
+        # argv option the author asked for literal words, so they are kept.
+        if ( !$argv_wanted and CCFE::Restrict::needs_shell($cmd) ) {
+            trace("RESTRICTED: not run (needs a shell): $cmd");
+            return { error => $RESTRICTED_MSG };
+        }
+        my $r = restricted_resolve($cmd);
+        if ( $r->{why} eq 'ok' ) {
+            my @a = @{ $r->{argv} };
+            shift @a;
+            return { argv => [ $r->{abs}, @a ] };
+        }
+        trace("RESTRICTED: not run ($r->{why}): $cmd");
+        return { error => restricted_fail_msg($r) };
+    }
+    return { shell => $cmd } unless $argv_wanted;
+    my @argv = CCFE::Restrict::parse_argv($cmd);
+    return { error => $ARGV_SPLIT_MSG } unless @argv;
+    return { error => "$EXEC_NOTFOUND_MSG \"$argv[0]\"" }
+      if prog_not_found( $argv[0] );
+    return { argv => \@argv };
 }
 
 sub restricted_denies_shell {
@@ -917,7 +981,7 @@ sub expand_vars {
 }
 
 sub exec_command {
-    my ( $cmd, $extra_path, $stdout_ref, $stderr_ref ) = @_;
+    my ( $cmd, $extra_path, $stdout_ref, $stderr_ref, $list_cmd ) = @_;
     $cmd = expand_vars($cmd);
 
     my ( $prev_path, $prev_wdir );
@@ -926,26 +990,48 @@ sub exec_command {
     chdir "$ctx->{state}{SCREEN_DIR}";
     trace( "Changed CWD from $prev_wdir to " . getcwd() );
     $prev_path = $ENV{PATH};
-    $ENV{PATH} = sprintf "%s%s:%s", $MAIN_PATH,
-      $MAIN_PATH ? ":$ctx->{cfg}{PATH}" : '',
-      $ctx->{state}{SCREEN_DIR};
-    if ($extra_path) {
-        my @dirs = split /:/, $extra_path;
-        foreach $i ( 0 .. $#dirs ) {
-            $dirs[$i] = "$ctx->{state}{SCREEN_DIR}/$dirs[$i]"
-              unless $dirs[$i] =~ /^\//;
-        }
-        $extra_path = join( ':', @dirs );
+    if ( $ctx->{cfg}{RESTRICTED} ) {
+        $ENV{PATH} = restricted_child_path($extra_path);
     }
-    $ENV{PATH} .= ":$extra_path" if $extra_path;
+    else {
+        $ENV{PATH} = sprintf "%s%s:%s", $MAIN_PATH,
+          $MAIN_PATH ? ":$ctx->{cfg}{PATH}" : '',
+          $ctx->{state}{SCREEN_DIR};
+        if ($extra_path) {
+            my @dirs = split /:/, $extra_path;
+            foreach $i ( 0 .. $#dirs ) {
+                $dirs[$i] = "$ctx->{state}{SCREEN_DIR}/$dirs[$i]"
+                  unless $dirs[$i] =~ /^\//;
+            }
+            $extra_path = join( ':', @dirs );
+        }
+        $ENV{PATH} .= ":$extra_path" if $extra_path;
+    }
     trace( "PATH=\"$ENV{PATH}\"", $LOG_SYSCALL_ENV );
 
     trace("executing \"$cmd\"");
     @$stdout_ref = ();
     @$stderr_ref = ();
+
+    # A pick-list command runs as argv under restricted mode (never a shell);
+    # a refused one reports why on stderr and is not started.
+    my $plan =
+      ( $list_cmd and $ctx->{cfg}{RESTRICTED} )
+      ? spawn_plan( $cmd, 0 )
+      : { shell => $cmd };
+    if ( $plan->{error} ) {
+        @$stderr_ref = ( $plan->{error} );
+        set_child_status( 127 << 8 );
+        $ENV{PATH} = $prev_path;
+        chdir "$prev_wdir";
+        return $FALSE;
+    }
+    my @spawn =
+      $plan->{argv}
+      ? @{ $plan->{argv} }
+      : ( $ctx->{cfg}{OPEN3_SHELL}, '-c', $cmd );
     local *CATCHERR = IO::File->new_tmpfile;
-    my $pid = open3( gensym, \*CATCHOUT, ">&CATCHERR", $ctx->{cfg}{OPEN3_SHELL},
-        '-c', $cmd );
+    my $pid = open3( gensym, \*CATCHOUT, ">&CATCHERR", @spawn );
     while (<CATCHOUT>) {
         push @$stdout_ref, $_;
     }
@@ -2825,7 +2911,8 @@ sub apply_action_opts {
         }
         elsif ( $opt eq 'log' )      { $LOG_REQUESTED = $YES }
         elsif ( $opt eq 'wait_key' ) { $wait_key = $YES }
-        else                         { trace("unknown action option \"$opt\"") }
+        elsif ( $opt eq 'argv' )     { }    # read by the run: dispatch
+        else                     { trace("unknown action option \"$opt\"") }
     }
     return ( $wait_key, $aborted, $es );
 }
@@ -2904,7 +2991,8 @@ sub run_menu_action ( $action_str, $descr, $menuname, $menu_path, $win, $es ) {
         }
     }
     elsif ( $action eq 'run' ) {
-        $es = run_browse( $descr, $args, $menuname, $menu_path );
+        $es = run_browse( $descr, $args, $menuname, $menu_path,
+            scalar grep { $_ eq 'argv' } @actopts );
         refresh($win);
     }
     elsif ( $action eq 'reload' ) {
@@ -4596,7 +4684,7 @@ sub form_value_list {
             trace( "list_cmd after field(s) value substitution: \"$args\"",
                 $LOG_LIST_CMD );
 
-            unless ( exec_command( $args, $form->{path}, \@list, \@err ) ) {
+            unless ( exec_command( $args, $form->{path}, \@list, \@err, 1 ) ) {
                 trace( "error generating list:",             $LOG_LIST_CMD );
                 trace( "\"" . join( "\"\n\"", @err ) . "\"", $LOG_LIST_CMD );
                 if (@err) {
@@ -4763,7 +4851,8 @@ sub run_form_submit {
             );
             trace( '-' x 80, $LOG_ACTION_CMD + $LOG_NORMAL );
             trace( $args,    $LOG_ACTION_CMD + $LOG_NORMAL );
-            $es = run_browse( $title, $args, $formname, $form->{path} );
+            $es = run_browse( $title, $args, $formname, $form->{path},
+                scalar grep { $_ eq 'argv' } @actopts );
             curs_set($ON) if $ctx->{cfg}{HIDE_CURSOR};
         }
         elsif ( $action eq 'form' ) {
@@ -5598,7 +5687,7 @@ sub browser_save (
 # line count ($ctx->{state}{pad_lines}) are set as before.  Returns
 # ($out_lines, $err_lines, $start_time, $end_time); the caller formats the
 # elapsed time and paints the status line.
-sub capture_output ( $cmd, $mwin ) {
+sub capture_output ( $cmd, $mwin, $argv_wanted = 0 ) {
     my ( $infh, $outfh, $errfh, $sel );
     my %carry = ( $RS_STDOUT_ID => '', $RS_STDERR_ID => '' );
     my %count = ( $RS_STDOUT_ID => 0,  $RS_STDERR_ID => 0 );
@@ -5606,14 +5695,25 @@ sub capture_output ( $cmd, $mwin ) {
     my $start_time = time;
     $errfh = gensym();
     undef $ctx->{state}{interrupted};
-    eval {
-        $cpid =
-          open3( $infh, $outfh, $errfh, $ctx->{cfg}{OPEN3_SHELL}, '-c', $cmd );
-    };
-    fatal($@) if $@;
-    trace("successfully forked child PID $cpid");
+    my $plan = spawn_plan( $cmd, $argv_wanted );
     $sel = IO::Select->new;
-    $sel->add( $outfh, $errfh );
+    if ( $plan->{error} ) {
+
+        # Nothing to start: the reason is shown as the command's stderr and
+        # the status is 127, as a shell reports a command it cannot run.
+        trace("not started: $plan->{error}");
+        undef $cpid;
+    }
+    else {
+        my @spawn =
+          $plan->{argv}
+          ? @{ $plan->{argv} }
+          : ( $ctx->{cfg}{OPEN3_SHELL}, '-c', $cmd );
+        eval { $cpid = open3( $infh, $outfh, $errfh, @spawn ); };
+        fatal($@) if $@;
+        trace("successfully forked child PID $cpid");
+        $sel->add( $outfh, $errfh );
+    }
 
     $tmpfh = tempfile( 'ccfeXXXXX', DIR => '/tmp' );
     if ( !defined($tmpfh) ) {
@@ -5634,6 +5734,13 @@ sub capture_output ( $cmd, $mwin ) {
         $count{$src}++;
         return;
     };
+
+    if ( $plan->{error} ) {
+        attrset( $mwin, $ctx->{cfg}{RS_STDERR_ATTR} );
+        $emit->( $RS_STDERR_ID, $plan->{error} );
+        addstr( $mwin, "$plan->{error}\n" );
+        refresh($mwin);
+    }
 
     while ( $sel->count ) {
         my @ready = $sel->can_read;
@@ -5674,9 +5781,14 @@ sub capture_output ( $cmd, $mwin ) {
     }
     refresh($mwin);
 
-    my $pid = $cpid;
-    my $got = waitpid $pid, 0;
-    set_child_status( $got == $pid ? $? : -1 );
+    my $pid = $cpid // 0;
+    if ( $plan->{error} ) {
+        set_child_status( 127 << 8 );
+    }
+    else {
+        my $got = waitpid $pid, 0;
+        set_child_status( $got == $pid ? $? : -1 );
+    }
     undef $cpid;
     trace(
         "PID $pid exit status $ctx->{state}{child_es}"
@@ -5708,7 +5820,7 @@ sub rb_status_text {
 }
 
 sub run_browse {
-    my ( $title, $cmd, $save_fname, $extra_path ) = @_;
+    my ( $title, $cmd, $save_fname, $extra_path, $argv_wanted ) = @_;
     $cmd = expand_vars($cmd);
 
     local ($search_string);
@@ -5738,17 +5850,22 @@ sub run_browse {
     $prev_wdir = getcwd();
     chdir "$ctx->{state}{SCREEN_DIR}";
     trace( "Changed CWD from $prev_wdir to " . getcwd() );
-    $ENV{PATH} = sprintf "%s%s:.", $MAIN_PATH,
-      $MAIN_PATH ? ":$ctx->{cfg}{PATH}" : '';
-    if ($extra_path) {
-        my @dirs = split /:/, $extra_path;
-        foreach $i ( 0 .. $#dirs ) {
-            $dirs[$i] = "$ctx->{state}{SCREEN_DIR}/$dirs[$i]"
-              unless $dirs[$i] =~ /^\//;
-        }
-        $extra_path = join( ':', @dirs );
+    if ( $ctx->{cfg}{RESTRICTED} ) {
+        $ENV{PATH} = restricted_child_path($extra_path);
     }
-    $ENV{PATH} .= ":$extra_path" if $extra_path;
+    else {
+        $ENV{PATH} = sprintf "%s%s:.", $MAIN_PATH,
+          $MAIN_PATH ? ":$ctx->{cfg}{PATH}" : '';
+        if ($extra_path) {
+            my @dirs = split /:/, $extra_path;
+            foreach $i ( 0 .. $#dirs ) {
+                $dirs[$i] = "$ctx->{state}{SCREEN_DIR}/$dirs[$i]"
+                  unless $dirs[$i] =~ /^\//;
+            }
+            $extra_path = join( ':', @dirs );
+        }
+        $ENV{PATH} .= ":$extra_path" if $extra_path;
+    }
     $ENV{COLUMNS} = $COLS;
     trace( "PATH=\"$ENV{PATH}\"", $LOG_SYSCALL_ENV );
     trace("run \"$cmd\"");
@@ -5783,7 +5900,7 @@ sub run_browse {
     curs_set($ON);
 
     ( $out_lines, $err_lines, $start_time, $end_time ) =
-      capture_output( $cmd, $mwin );
+      capture_output( $cmd, $mwin, $argv_wanted );
     $exec_time = $end_time - $start_time;
 
     $exec_ss = $exec_time % 60;
@@ -6033,6 +6150,20 @@ sub check_shortcut {
       ? load_menu( $name, \%menu )
       : load_form( $name, undef, \%form );
     if ( $es == $ES_NO_ERR ) {
+        my @acts =
+          $is_menu
+          ? map { $_->{action} } @{ $menu{items} || [] }
+          : ( $form{action} );
+        for my $str (@acts) {
+            next unless defined $str and length $str;
+            my $act = CCFE::Action::parse($str);
+            next unless grep { $_ eq 'argv' } @{ $act->{opts} };
+            next if defined $act->{verb} and $act->{verb} eq 'run';
+            printf STDERR
+              "ERROR: %s \"%s\": the argv option applies to run only: %s\n",
+              ( $is_menu ? 'menu' : 'form' ), $name, $str;
+            return 1;
+        }
         my $kind  = $is_menu ? 'menu'       : 'form';
         my $title = $is_menu ? $menu{title} : $form{title};
         my $count =
