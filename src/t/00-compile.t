@@ -7,6 +7,8 @@ use strict;
 use warnings;
 use Test::More tests => 1;
 use FindBin qw($Bin);
+use lib "$Bin/lib";
+use CCFE::Test::Env;    # hermetic HOME, strict skips
 
 my $script = "$Bin/../ccfe.pl";
 my $out = qx{perl -c "$script" 2>&1};

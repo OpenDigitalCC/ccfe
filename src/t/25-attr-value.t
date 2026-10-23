@@ -12,6 +12,8 @@
 use strict;
 use warnings;
 use FindBin qw($Bin);
+use lib "$Bin/lib";
+use CCFE::Test::Env;    # hermetic HOME, strict skips
 use Test::More;
 
 my $src = "$Bin/..";

@@ -10,8 +10,9 @@ use warnings;
 use FindBin qw($Bin);
 use lib "$Bin/lib";
 use File::Temp qw(tempdir);
-use Test::More tests => 18;
+use Test::More tests => 40;
 
+use CCFE::Test::Env;
 use CCFE::Test::LogGate;
 use CCFE::Test::Pty;
 
@@ -107,20 +108,93 @@ is( scalar( () = CCFE::Test::LogGate->warnings_in("$dir/inst") ),
 is( scalar( () = CCFE::Test::LogGate->warnings_in($logf) ),
     2, '  ... and by log file path' );
 
-# A warning on the known list does not fail a test; an unlisted one does.
+# The known-warnings list is empty: nothing is excused.
+is( scalar( keys %CCFE::Test::LogGate::KNOWN ),
+    0, 'the LogGate known-warnings list is empty' );
+
+# The mechanism still works for a test that lists a warning locally: a known
+# warning does not fail a test; an unlisted one does.
+my $prev = "Use of uninitialized value \$prev_wdir in concatenation (.) or string";
 open( $fh, '>>', $logf ) or die $!;
-print {$fh} "Use of uninitialized value \$prev_wdir in concatenation (.) or string at /x/ccfe.pl line 9.\n";
+print {$fh} "$prev at /x/ccfe.pl line 9.\n";
 close($fh);
 is( scalar( () = CCFE::Test::LogGate->warnings_in($logf) ),
-    2, 'a known, listed warning is not reported (the unlisted ones still are)' );
+    3, 'an unlisted warning is reported' );
+{
+    local $CCFE::Test::LogGate::KNOWN{$prev} = 'listed for this check only';
+    is( scalar( () = CCFE::Test::LogGate->warnings_in($logf) ),
+        2, 'a known, listed warning is not reported (the unlisted ones still are)' );
+}
 
 # A warning with no known prefix is found by perl's location suffix alone.
 open( $fh, '>>', $logf ) or die $!;
 print {$fh} "Odd number of elements in anonymous hash at /x/ccfe.pl line 4904.\n";
 close($fh);
 is( scalar( () = CCFE::Test::LogGate->warnings_in($logf) ),
-    3, 'a warning recognised only by its "at FILE line N." suffix is found' );
+    4, 'a warning recognised only by its "at FILE line N." suffix is found' );
 
 # Loading the helper moves HOME and the XDG dirs into a private temp tree.
 like( $ENV{HOME}, qr{/ccfe-test-home-}, 'the pty helper isolates HOME' );
 like( $ENV{XDG_CONFIG_HOME}, qr{^\Q$ENV{HOME}\E/}, '  ... and the XDG config dir' );
+
+# --- strict mode covers every environment skip ----------------------------
+# A file that would skip for any reason other than a module that is optional by
+# design fails under CCFE_REQUIRE_PTY=1; the same file skips otherwise.
+for my $why (
+    'Curses not installed',
+    'no installer',
+    'install failed: boom',
+    'no mouse support in this Curses',
+    'running as root (write checks are meaningless)',
+    'no seq(1)',
+  )
+{
+    my $code = 'use CCFE::Test::Env; use Test::More; plan skip_all => q{' . $why . '}; ok(1);';
+    ( $st, $txt ) = child( 0, $code );
+    like( $txt, qr/^1\.\.0 # SKIP \Q$why\E/m, "lenient: '$why' skips" );
+    ( $st, $txt ) = child( 1, $code );
+    ok( $st != 0 && $txt =~ /^not ok 1 - skip refused.*\Q$why\E/m && $txt !~ /SKIP/,
+        "strict: '$why' fails the file" );
+}
+
+# The optional module stays a skip, and the TAP line says so.
+{
+    my $code = 'use CCFE::Test::Env; use Test::More tests => 1; '
+      . 'SKIP: { skip( q{Text::CharWidth not installed}, 1 ); }';
+    ( $st, $txt ) = child( 1, $code );
+    is( $st, 0, 'strict: a missing Text::CharWidth still skips (optional by design)' );
+    like( $txt, qr/^ok 1 # skip Text::CharWidth not installed/m, '  ... and says so on the TAP line' );
+
+    $code = 'use CCFE::Test::Env; use Test::More tests => 1; '
+      . 'SKIP: { skip( q{something else missing}, 1 ); }';
+    ( $st, $txt ) = child( 1, $code );
+    isnt( $st, 0, 'strict: any other skip inside a SKIP block fails' );
+    like( $txt, qr/^not ok 1 - skip refused/m, '  ... as a failing test' );
+    ( $st, $txt ) = child( 0, $code );
+    is( $st, 0, 'lenient: the same SKIP block skips' );
+}
+
+# --- every test that runs ccfe has the hermetic HOME -----------------------
+ok( CCFE::Test::Env::hermetic(), 'this test runs with the private HOME' );
+{
+    my $real = $ENV{HOME};
+    ( $st, $txt ) = child( 0, 'use CCFE::Test::Env; print "H=$ENV{HOME} C=$ENV{XDG_CONFIG_HOME}\n";' );
+    like( $txt, qr{^H=\S*/ccfe-test-home-\S+ C=\S*/ccfe-test-home-\S+/\.config$}m,
+        'a test without a pty gets the private HOME from CCFE::Test::Env' );
+}
+{
+    my @bare;
+    opendir( my $dh, $Bin ) or die "opendir $Bin: $!";
+    for my $name ( sort grep { /\.t$/ } readdir $dh ) {
+        next if $name eq '45-test-gates.t';
+        open( my $in, '<', "$Bin/$name" ) or die "read $name: $!";
+        my $src = do { local $/; <$in> };
+        close $in;
+        $src =~ s/^\s*#.*$//mg;
+        my $runs_ccfe = $src =~ m{install\.sh|ccfe-build|ccfe-login|require\s+"[^"]*ccfe\.pl"|do\s+"[^"]*ccfe\.pl"};
+        next unless $runs_ccfe;
+        push @bare, $name unless $src =~ /CCFE::Test::(?:Env|Pty)/;
+    }
+    closedir $dh;
+    is_deeply( \@bare, [], 'every test file that runs ccfe loads CCFE::Test::Env or ::Pty (hermetic HOME)' );
+}

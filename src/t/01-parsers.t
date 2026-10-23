@@ -13,6 +13,8 @@ use strict;
 use warnings;
 use Test::More;
 use FindBin qw($Bin);
+use lib "$Bin/lib";
+use CCFE::Test::Env;    # hermetic HOME, strict skips
 
 my $src    = "$Bin/..";
 my $plugin = "$Bin/../ccfe-plugin-sysmon";

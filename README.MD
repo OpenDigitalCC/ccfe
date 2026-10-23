@@ -447,10 +447,12 @@ make test           # the tests only
 ```
 
 `make check` is what CI runs. It sets `CCFE_REQUIRE_PTY=1`, so a test that
-needs a pseudo-terminal fails instead of skipping when none is available: a
-green gate never means "skipped quietly". Without that variable (plain `make
-test`, or `prove -lr t/` from `src/`) such tests skip, which suits a build
-sandbox with no `/dev/pts`. Install `shellcheck` alongside `perltidy` and
+would skip fails instead: no pseudo-terminal, no `Curses`, no installer, a
+failed install, a missing tool or running as root all count as failures, and
+a green gate never means "skipped quietly". The one skip that stays a skip is
+a run-time optional module (`Text::CharWidth`), whose TAP line names it.
+Without that variable (plain `make test`, or `prove -lr t/` from `src/`) such
+tests skip, which suits a build sandbox with no `/dev/pts`. Install `shellcheck` alongside `perltidy` and
 `libperl-critic-perl` to run the whole gate locally.
 
 The suite (400+ tests) covers: that the program compiles; that the `.menu` /
@@ -463,8 +465,10 @@ menu search, notifications, ownership and login-shell setup. The parser tests
 load the program headlessly (via the `CCFE_TESTING` guard) so no terminal is
 required; the tty tests bring their own pty (pure core Perl, see
 `t/lib/CCFE/Test/Pty.pm`) and skip themselves where no Linux pty / `Curses` is
-available (unless `CCFE_REQUIRE_PTY=1`, above). The pty helper always gives the
-program a fixed `TERM=xterm`, whatever the developer's terminal is. A pty test
-ends by checking the program's log (`CCFE::Test::LogGate`): Perl warnings that
-`ccfe` wrote there while curses owned the screen fail the test, apart from a
-short list of known, still-unfixed ones kept in that module.
+available (unless `CCFE_REQUIRE_PTY=1`, above). Every test that runs `ccfe`
+loads `CCFE::Test::Env` (the pty helper does it for the pty tests), which gives
+it a private `HOME` and XDG tree, so the developer's own configuration is never
+read. The pty helper always gives the program a fixed `TERM=xterm`, whatever
+the developer's terminal is. A pty test ends by checking the program's log
+(`CCFE::Test::LogGate`): any Perl warning that `ccfe` wrote there while curses
+owned the screen fails the test; the list of excused warnings is empty.
