@@ -118,7 +118,12 @@ unlike( shot( $locked, 'escape' ), qr/ESCAPE_HATCH/,
     'a read-only (0555) user object dir is not loaded under restricted' );
 
 # ---- 2. -R alone, no system restricted setting --------------------------
-my $plain = lock_prefix( install_prefix() );
+my $plain = install_prefix();
+
+# -d is refused under -R unless the (trusted) configuration permits it; these
+# two prefixes permit it so the debug trace can show what was read.
+put( "$plain/etc/ccfe.conf", "\nglobal {\n  permit_debug = yes\n}\n", undef, 1 );
+lock_prefix($plain);
 unlike( shot( $plain, '-R', 'demo' ), qr/F7Shell/,
     '-R + read-only user config (restricted=no): restricted stays on' );
 unlike( shot( $plain, '-R', 'escape' ), qr/ESCAPE_HATCH/,
@@ -150,7 +155,9 @@ CCFE::Test::LogGate->no_warnings( $bare,
     '-R with every config file skipped logs no Perl warnings' );
 
 # ---- 5. CCFE_*_DIR overrides are ignored under -R ------------------------
-my $env    = lock_prefix( install_prefix() );
+my $env = install_prefix();
+put( "$env/etc/ccfe.conf", "\nglobal {\n  permit_debug = yes\n}\n", undef, 1 );
+lock_prefix($env);
 my $evil   = tempdir( CLEANUP => 1 );
 my $marker = "$evil/MSG_CODE_RAN";
 make_path( "$evil/obj/ccfe", "$evil/etc", "$evil/msg/C" );

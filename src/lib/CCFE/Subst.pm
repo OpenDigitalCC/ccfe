@@ -109,8 +109,8 @@ sub field_value ( $f, %opts ) {
 
     if ( $kind eq 'boolean' ) {
         my ( $yes_opt, $no_opt ) = split /\s*,\s*/, $f->{option} // '', 2;
-        return " $yes_opt" if $value eq $f->{yes};
-        return " $no_opt"  if defined $no_opt;
+        return ( defined $yes_opt ? " $yes_opt" : '' ) if $value eq $f->{yes};
+        return " $no_opt"                              if defined $no_opt;
         return '';
     }
     if ( $kind eq 'nullboolean' ) {

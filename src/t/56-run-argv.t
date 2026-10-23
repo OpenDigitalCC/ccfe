@@ -63,6 +63,19 @@ field {
 action { run(argv): printf '[%s]\\n' %{ARG} }
 FORM
 
+# A field value with blanks and both quote characters: still one argument.
+put( 'spaced.form', <<"FORM" );
+title { spaced }
+field {
+  id      = ARG
+  len     = 40
+  type    = STRING
+  default = const:web 01 "a b" it's
+  label   = Arg
+}
+action { run(argv): printf '[%s]\\n' %{ARG} }
+FORM
+
 sub drive {
     my ( $name, @keys ) = @_;
     my $p = CCFE::Test::Pty->spawn( 80, 24, "$prefix/bin/ccfe", $name );
@@ -77,7 +90,7 @@ sub drive {
     return $scr;
 }
 
-plan tests => 21;
+plan tests => 24;
 
 my $scr = drive('subst');
 like( $scr, qr/\[\$\(touch \Q$mark\E-subst\)\]/, 'command substitution text arrives as one literal argument' );
@@ -98,6 +111,11 @@ ok( !-e "$mark-semi", '  and no second command ran (marker absent)' );
 $scr = drive('field');
 like( $scr, qr/\[x;touch\$\{IFS\}\Q$mark\E-field\]/, 'a hostile field value is exactly one argument' );
 ok( !-e "$mark-field", '  no shell ran it (marker absent)' );
+
+$scr = drive('spaced');
+like( $scr, qr/\[web 01 "a b" it's\]/, 'a field value with blanks and quotes is exactly one argument' );
+unlike( $scr, qr/\[web\]|\[01\]|\[a\]/, '  and is not split into words' );
+is( scalar( () = $scr =~ /\[web 01 "a b" it's\]/g ), 1, '  there is exactly one bracketed argument' );
 
 $scr = drive('miss');
 like( $scr, qr/not found or not executable.*ccfe-no-such-prog/is, 'a missing program gives the not-found message' );

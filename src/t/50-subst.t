@@ -127,6 +127,16 @@ is( bv( value => 'NO', option => '-v, -q' ), ' -q', '  ... on both sides' );
 is( bv( value => 'YES', option => '-v', changed => 0, ignore_unchgd => 1 ),
     '', '  ignore_unchgd applies to booleans' );
 
+# A BOOLEAN field with no option list adds nothing, and says nothing.
+{
+    my @w;
+    local $SIG{__WARN__} = sub { push @w, @_ };
+    is( bv( value => 'YES' ),               '', 'BOOLEAN yes, no option list -> nothing' );
+    is( bv( value => 'NO' ),                '', '  no, no option list -> nothing' );
+    is( bv( value => 'YES', option => '' ), '', '  an empty option list -> nothing' );
+    is_deeply( \@w, [], '  ... and no warning' );
+}
+
 sub nb {
     CCFE::Subst::field_value(
         { kind => 'nullboolean', yes => 'YES', no => 'NO', @_ } );

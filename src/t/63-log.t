@@ -47,7 +47,7 @@ action { run(log):echo GOT-%{USER}-%{PW} }
 FORM
 close($fh);
 
-plan tests => 16;
+plan tests => 18;
 
 # A fresh per-user tree; returns the XDG state dir.
 sub fresh_home {
@@ -167,13 +167,18 @@ sub leave {
         'logtest' );
     $pty->pump(1.5);
     leave($pty);
-    like( slurp("$state/ccfe/ccfe.log"), qr/debugging disabled by configuration/,
+    my $refused = slurp("$state/ccfe/ccfe.log");
+    like( $refused, qr/debugging disabled by configuration/,
         '-d is refused under -R unless the configuration permits it' );
+    unlike( $refused, qr/Starting ccfe called as|Changed CWD to/,
+        '  and no debug trace was written before the refusal' );
 
     $state = fresh_home();
     $pty = CCFE::Test::Pty->spawn( 80, 24, "$prefix/bin/ccfe", '-d', 'logtest' );
     $pty->pump(1.5);
     leave($pty);
-    unlike( slurp("$state/ccfe/ccfe.log"), qr/debugging disabled/,
-        '-d is allowed without -R' );
+    my $allowed = slurp("$state/ccfe/ccfe.log");
+    unlike( $allowed, qr/debugging disabled/, '-d is allowed without -R' );
+    like( $allowed, qr/Starting ccfe called as/,
+        '  and writes its start-up trace' );
 }
