@@ -129,6 +129,15 @@ off in `less`, and `SHELL`, `EDITOR`, `VISUAL` and `PAGER` are pinned to values
 that cannot start a shell (`/bin/false`, `/bin/false`, `/bin/false`, `cat`),
 but other programs have escapes of their own.
 
+**Saving output.** In the output browser, a restricted user types a plain file
+name only (no `/`, not starting with `.`); the file goes to
+`$XDG_DATA_HOME/ccfe/saved` (default `~/.local/share/ccfe/saved`, created mode
+0700). "Save as script" is not offered. Everywhere, a save is created with
+`O_EXCL|O_NOFOLLOW`, mode 0600, and never follows a symlink; an existing name is
+replaced only after a confirmation, through a temporary file and a rename. An
+output `filter` that names an external program must pass `restricted_allow`;
+the built-in `json` filter always may.
+
 Field values are always exported to action commands as `CCFE_FIELD_<ID>`
 environment variables, so menus can consume input safely (e.g.
 `run:grep -- "$CCFE_FIELD_PATTERN" /var/log/syslog`) instead of interpolating

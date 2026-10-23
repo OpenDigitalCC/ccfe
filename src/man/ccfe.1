@@ -406,9 +406,21 @@ position. The search is case sensitive.
 .BR <n> " or " <N>
 Find the next string occurrence of the one entered in the \fB/\fR (find) command.
 .TP
+.B <v>
+Shown only when the action has an output filter (see the \fBfilter\fR attribute in
+.BR ccfe_menu (5)):
+switch between the filtered and the raw output.
+.TP
+.TP
 .B <save key>
 Save in a text file the output displayed in the browser, or save the action
 in a shell script ready for execution outside \fBccfe\fR.
+When the action has an output filter, the save asks whether to save the filtered
+or the raw output. The file is created with mode 0600 (a script 0700) and never
+through a symbolic link; if the name exists, \fBccfe\fR asks before replacing it.
+In restricted mode only a plain file name is accepted (no \fB/\fR, not starting
+with \fB.\fR), the file is saved in \fI$XDG_DATA_HOME/ccfe/saved\fR (by default
+\fI~/.local/share/ccfe/saved\fR, created mode 0700), and saving the action as a script is not offered.
 .RE
 
 .SH INVOCATION

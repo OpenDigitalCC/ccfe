@@ -289,6 +289,30 @@ continuing until the user presses a key.
 .br
 Required: No
 
+.SS filter
+An optional filter for the output of a \fBrun\fR action: \fCfilter = \fIname-or-command\fR.
+When the command has finished, its stdout is passed through the filter and the
+filtered text is shown first. The \fBv\fR key of the Output Browser switches to
+the raw output and back, and saving asks which of the two to save.
+.RS
+.TP
+.B json
+Built in, no external program. An array of objects is shown as an aligned
+table (the columns are the union of the keys, in the order first seen), an
+object as \fIkey: value\fR lines, nested values as compact JSON.
+.TP
+.I any other value
+A command line, run without a shell with the raw stdout as its standard input.
+.RE
+.PP
+stderr is not filtered, and the exit status shown is the command's. If the
+filter fails (non-zero exit, a timeout, invalid JSON for \fBjson\fR) the raw
+output is shown with a note saying why. In restricted mode an external filter
+must be allowed by \fBrestricted_allow\fR like any other program; \fBjson\fR is
+always allowed.
+.br
+Required: No
+
 
 .SH DYNAMIC MENUS
 A \fIdynamic menu\fP is a directory whose files are used to build the menu

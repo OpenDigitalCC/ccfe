@@ -92,6 +92,22 @@ if set.
   `ccfe -R` with them removed.
 - A configuration reload applies the same trust rules as start-up.
 
+## Output filter
+
+- A menu item may carry `filter = json` (or a command line) and a form a
+  `filter { json }` block: the captured stdout of its `run:` action is
+  filtered when the command ends. `json` is built in; the browser's `v` key
+  switches to the raw output. Existing menus and forms are unaffected.
+
+## Saving output
+
+- A save from the output browser now creates the file with mode 0600 (before:
+  0644; a saved script 0700, before 0755), never writes through a symlink, and
+  asks before replacing an existing file.
+- Under restricted mode the save takes a plain file name and writes it to
+  `$XDG_DATA_HOME/ccfe/saved` (default `~/.local/share/ccfe/saved`); a path is
+  refused. Before, any path the user could write was accepted.
+
 ## Message files
 
 - Message files (`msg/<lang>/ccfe`) are read as data: each line is
