@@ -238,7 +238,7 @@ of the field, which can be more longest of that size.
 .br
 Required: No
 .br
-Types: \fBNUMERIC\fR, \fBSTRING\fR, \fBUCSTRING\fR
+Types: \fBNUMERIC\fR, \fBINTEGER\fR, \fBSTRING\fR, \fBUCSTRING\fR
 .br
 Default: 20
 
@@ -250,7 +250,7 @@ Values:
 .br
 Required: No
 .br
-Types: \fBNUMERIC\fR, \fBSTRING\fR, \fBUCSTRING\fR
+Types: \fBNUMERIC\fR, \fBINTEGER\fR, \fBSTRING\fR, \fBUCSTRING\fR
 
 .SS type
 Set of the characters accepted in the field. If none of the following is
@@ -265,6 +265,11 @@ use the "\fBdefault = const:0\fR" field attribute or the \fBinit{}\fR form attri
 .SM
 .B FIELD VALUE INITIALIZATION
 below).
+.TP
+.B INTEGER
+""|an optional leading "-" followed by digits 0-9. Anything else cannot be typed;
+the "-" is accepted only into an empty field. The value is right aligned, like
+NUMERIC. No range is checked (a script that needs one checks it itself).
 .TP
 .B BOOLEAN
 .BR NO | YES

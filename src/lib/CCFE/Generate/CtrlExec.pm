@@ -566,6 +566,105 @@ sub _enum_list ( $enum, $repeat, $arg, $key, $warn ) {
     return ( $list, $longest < 8 ? 8 : $longest > 30 ? 30 : $longest );
 }
 
+# Can a value of this item schema hold a blank?  False when its enum has no
+# blank in any value, or its pattern is anchored at both ends and is made of
+# parts that cannot match a blank (a list of word characters, digits, and the
+# like).  Anything the reading is not sure of counts as "can hold a blank".
+sub _item_no_blank ($item) {
+    return 0 if ref $item ne 'HASH';
+    my $enum = $item->{enum};
+    if ( ref $enum eq 'ARRAY' && @{$enum} ) {
+        return ( grep { !_scalar($_) || /\s/ } @{$enum} ) ? 0 : 1;
+    }
+    return _pattern_no_blank( $item->{pattern} );
+}
+
+# The whitespace code points, as [from, to] pairs.
+my @WS = (
+    [ 9,      13 ],
+    [ 32,     32 ],
+    [ 0x85,   0x85 ],
+    [ 0xA0,   0xA0 ],
+    [ 0x1680, 0x1680 ],
+    [ 0x2000, 0x200A ],
+    [ 0x2028, 0x2029 ],
+    [ 0x202F, 0x202F ],
+    [ 0x205F, 0x205F ],
+    [ 0x3000, 0x3000 ],
+);
+
+sub _ws_range ( $lo, $hi ) {
+    return scalar grep { $lo <= $_->[1] && $hi >= $_->[0] } @WS;
+}
+
+sub _pattern_no_blank ($pat) {
+    return 0 unless _scalar($pat) && length $pat;
+    return 0 unless $pat =~ s/\A(?:\^|\\A)//;
+    return 0 unless $pat =~ s/(?<!\\)(?:\$|\\z|\\Z)\z//;
+    my ( $i, $n, $depth ) = ( 0, length $pat, 0 );
+    while ( $i < $n ) {
+        my $c = substr $pat, $i++, 1;
+        if ( $c eq '\\' ) {
+            return 0 if $i >= $n;
+            my $e = substr $pat, $i++, 1;
+            return 0 if $e =~ /[A-Za-z0-9]/ && $e !~ /[dwS]/;
+            return 0 if $e =~ /\s/;
+        }
+        elsif ( $c eq '[' ) {
+            return 0 if substr( $pat, $i, 1 ) eq '^';
+            my $first = 1;
+            my @prev;
+            while (1) {
+                return 0 if $i >= $n;
+                my $k = substr $pat, $i++, 1;
+                last if $k eq ']' && !$first;
+                $first = 0;
+                my $cp;
+                if ( $k eq '\\' ) {
+                    return 0 if $i >= $n;
+                    my $e = substr $pat, $i++, 1;
+                    return 0 if $e =~ /[A-Za-z0-9]/ && $e !~ /[dw]/;
+                    if ( $e =~ /[dw]/ ) { @prev = (); next }
+                    $k = $e;
+                }
+                if ( $k eq '-' && @prev && substr( $pat, $i, 1 ) ne ']' ) {
+                    my $h = substr $pat, $i++, 1;
+                    if ( $h eq '\\' ) {
+                        return 0 if $i >= $n;
+                        $h = substr $pat, $i++, 1;
+                        return 0 if $h =~ /[A-Za-z0-9]/;
+                    }
+                    return 0 if _ws_range( $prev[0], ord $h );
+                    @prev = ();
+                    next;
+                }
+                return 0 if _ws_range( ord $k, ord $k );
+                @prev = ( ord $k );
+            }
+        }
+        elsif ( $c eq '(' ) {
+            if ( substr( $pat, $i, 1 ) eq '?' ) {
+                return 0 unless substr( $pat, $i, 2 ) eq '?:';
+                $i += 2;
+            }
+            $depth++;
+        }
+        elsif ( $c eq ')' ) {
+            return 0 if --$depth < 0;
+        }
+        elsif ( $c eq '|' ) {
+            return 0 if $depth == 0;
+        }
+        elsif ( $c eq '.' || $c eq '^' || $c eq '$' ) {
+            return 0;
+        }
+        elsif ( $c =~ /\s/ ) {
+            return 0;
+        }
+    }
+    return $depth == 0 ? 1 : 0;
+}
+
 # The note about the range of a number, or ''.
 sub _range_note ($prop) {
     my %n;
@@ -626,9 +725,19 @@ sub _arg_field ( $id, $arg, $prop, $el, $required, $warn, $key ) {
 
     my $note = '';
     if ( !$repeat && ( $type eq 'integer' || $type eq 'number' ) ) {
-        @f{qw(type len)} = ( 'numeric', 10 );
+        @f{qw(type len)} = ( $type eq 'integer' ? 'integer' : 'numeric', 10 );
         delete $f{hscroll};
         $note = _range_note($prop);
+    }
+    if ($repeat) {
+
+        # One value per word, unless a value can hold a blank: then the
+        # values are told apart by commas.
+        my $item = ref $prop->{items} eq 'HASH' ? $prop->{items} : $prop;
+        if ( !_item_no_blank($item) ) {
+            $f{list_sep} = ',';
+            $note = 'Separate the values with commas.';
+        }
     }
     my $has_default = defined $dtext && length $dtext;
     $f{default} = "const:$dtext" if $has_default;
@@ -725,8 +834,11 @@ A text field; its option is the C<flag>, if any.
 
 =item integer, number
 
-A C<NUMERIC> field. C<NUMERIC> also accepts a sign, comma and point; the script
-or the agent's argument check rejects what it cannot take.
+An C<integer> is an C<INTEGER> field: an optional leading C<-> and digits. A
+C<minimum> and C<maximum> are stated under the field (the field itself does not
+check a range). A C<number> is a C<NUMERIC> field, which also accepts a sign,
+comma and point. The script or the agent's argument check rejects what it
+cannot take.
 
 =item enum
 
@@ -734,8 +846,11 @@ A single-value pick-list of the values.
 
 =item array (C<repeat>)
 
-A multi-value field: one argument per blank-separated word, and a pick-list of
-C<items.enum> when there is one.
+A multi-value field with one argument per value, and a pick-list of
+C<items.enum> when there is one. The values are blank-separated when the item
+schema rules a blank out (an C<enum> with no blank in a value, or an anchored
+C<pattern> that cannot match one); otherwise they are comma-separated
+(C<list_sep> C<,>), which the field help says.
 
 =back
 

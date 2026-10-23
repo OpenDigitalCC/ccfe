@@ -37,7 +37,7 @@ sub slurp {
 
 my $disc = $json->decode( slurp("$data/discovery.json") );
 
-my %TYPE = ( string => 1, ucstring => 2, numeric => 4, boolean => 8 );
+my %TYPE = ( string => 1, ucstring => 2, numeric => 4, boolean => 8, integer => 16 );
 my %opt  = (
     bool      => { yes => 1, no => 0 },
     type      => \%TYPE,
@@ -88,6 +88,17 @@ sub words {
     }
     my $act = CCFE::Action::parse( $f->{action} );
     return CCFE::Restrict::parse_argv( CCFE::Subst::substitute( $act->{args}, \%q, raw => \%r ) );
+}
+
+# The text of the help line under a field.
+sub _help_after {
+    my ( $form, $id ) = @_;
+    my @f = @{ $form->{fields} };
+    for my $i ( 0 .. $#f ) {
+        next unless ( $f[$i]{id} // '' ) eq $id;
+        return $f[ $i + 1 ]{text} // '' if $f[ $i + 1 ] && $f[ $i + 1 ]{separator};
+    }
+    return '';
 }
 
 sub field_ids { return map { $_->{id} } grep { defined $_->{id} && !$_->{separator} } @{ $_[0]{fields} } }
@@ -151,6 +162,8 @@ for my $name ( sort keys %{$forms} ) {
     my $c = field( $f, 'A_CHECKS' );
     like( $c->{list_cmd}, qr/^const:multi-val:/, '  checks: a multi-value field' );
     ok( !defined $c->{option}, '    one bare argument per value' );
+    ok( !defined $c->{list_sep}, '    a pattern with no blank in it: blank-separated' );
+    unlike( _help_after( $f, 'A_CHECKS' ), qr/comma/i, '    and no comma note' );
     is( $f->{filter}, 'json', '  the output is filtered as json' );
     is( $f->{action}{verb}, 'run', '  action runs' );
     is_deeply( $f->{action}{opts}, ['argv'], '  without a shell, and no confirm for a read-only script' );
@@ -215,7 +228,7 @@ for my $name ( sort keys %{$forms} ) {
         [qw(HOSTS A_PORT A_NAME A_HOST A_STARTTLS A_WARN_DAYS A_CRIT_DAYS A_FINGERPRINT A_CA_FILE A_TIMEOUT)],
         'cert-check: fields in argv order'
     );
-    is( field( $f, 'A_PORT' )->{type},   'numeric', '  an integer is a numeric field' );
+    is( field( $f, 'A_PORT' )->{type},   'integer', '  an integer is an integer field' );
     is( field( $f, 'A_PORT' )->{option}, '-p',      '    with its flag' );
     ok( field( $f, 'A_PORT' )->{required}, '    required' );
     ok( field( $f, 'A_NAME' )->{required}, '  name: required' );
@@ -234,10 +247,17 @@ for my $name ( sort keys %{$forms} ) {
     is( field( $f, 'A_TEST' )->{default}, 'const:NO', '  a boolean default' );
     ok( field( $f, 'A_COMPOSE_FILE' )->{required}, '  compose_file required' );
     is_deeply(
-        [ words( $f, HOSTS => 'web-01', A_COMPOSE_FILE => '/srv/a/compose.yml', A_SERVICES => 'web db' ) ],
+        [ words( $f, HOSTS => 'web-01', A_COMPOSE_FILE => '/srv/a/compose.yml', A_SERVICES => 'web,db' ) ],
         [qw(ctrl-exec-cli run --json web-01 --script service-restart -- /srv/a/compose.yml web db)],
-        '  one argument per service'
+        '  one argument per comma-separated service'
     );
+    is( field( $f, 'A_SERVICES' )->{list_sep}, ',', '  free-text services: comma-separated, a name may hold a blank' );
+    is_deeply(
+        [ words( $f, HOSTS => 'web-01', A_COMPOSE_FILE => '/x', A_SERVICES => 'my web, db' ) ],
+        [ 'ctrl-exec-cli', 'run', '--json', 'web-01', '--script', 'service-restart', '--', '/x', 'my web', 'db' ],
+        '    a value with a blank stays one argument'
+    );
+    like( _help_after( $f, 'A_SERVICES' ), qr/comma/i, '    the field help says so' );
     is_deeply(
         [ words( $f, HOSTS => 'web-01', A_TEST => 'YES', A_COMPOSE_FILE => '/x' ) ],
         [qw(ctrl-exec-cli run --json web-01 --script service-restart -- --test /x)],
@@ -449,6 +469,58 @@ for my $name ( sort keys %{$forms} ) {
     my ( $m, $st ) = CCFE::MenuFile::parse( uncomment( CCFE::Generate::menu_text( $t->{menu} ) ) );
     is( $st, 'ok', '  nor did it break the menu' );
     ok( length( $m->{items}[-1]{descr} ) <= 78, '  item descriptions are short' );
+}
+
+# ---- repeat arrays: blanks or commas, by what the item schema allows -----------------
+{
+    my $one = sub {
+        my ( $items, %prop ) = @_;
+        my $d = {
+            hosts => {
+                h1 => {
+                    status  => 'ok',
+                    scripts => [
+                        {
+                            name           => 'rep',
+                            schema_version => '1',
+                            schema         => {
+                                version   => '1',
+                                read_only => JSON::PP::true,
+                                arguments => { type => 'object', properties => { vals => { type => 'array', items => $items, %prop } } },
+                                argv      => [ { arg => 'vals', repeat => JSON::PP::true } ],
+                            },
+                        }
+                    ]
+                }
+            }
+        };
+        my ($t) = CCFE::Generate::CtrlExec::from_discovery($d);
+        return $t->{forms}{rep};
+    };
+    my %cases = (
+        'no item schema'                  => [ {},                                                          ',' ],
+        'a plain string'                  => [ { type => 'string' },                                        ',' ],
+        'an anchored word pattern'        => [ { type => 'string', pattern => '^[a-z][a-z0-9_-]*$' },        undef ],
+        'a pattern with \\w and a group'  => [ { type => 'string', pattern => '^(web|db)\\w{1,3}$' },          undef ],
+        'an unanchored pattern'           => [ { type => 'string', pattern => '[a-z]+' },                    ',' ],
+        'a pattern with a dot'            => [ { type => 'string', pattern => '^a.c$' },                     ',' ],
+        'a pattern with a space in it'    => [ { type => 'string', pattern => '^[a-z ]+$' },                 ',' ],
+        'a pattern with \\s'              => [ { type => 'string', pattern => '^[a-z\\s]+$' },               ',' ],
+        'a pattern of the printable set'  => [ { type => 'string', pattern => '^[ -~]+$' },                  ',' ],
+        'an enum with no blank'           => [ { type => 'string', enum => [qw(alpha beta)] },               undef ],
+        'an enum with a blank'            => [ { type => 'string', enum => [ 'alpha one', 'beta' ] },        ',' ],
+    );
+    for my $name ( sort keys %cases ) {
+        my ( $items, $want ) = @{ $cases{$name} };
+        my $f = field( $one->($items), 'A_VALS' );
+        is( $f->{list_sep}, $want, "repeat array, $name: " . ( defined $want ? 'comma-separated' : 'blank-separated' ) );
+    }
+}
+
+# ---- an integer: its range goes to the help line ---------------------------------------
+{
+    my $f = $forms->{'cert-check'};
+    like( _help_after( $f, "A_PORT" ), qr{\(1-65535\)}, "an integer with a range: the help line states it" );
 }
 
 done_testing;

@@ -20,7 +20,8 @@ our $VERSION = '2.4';
 
 my $ID_RE = qr/\A[A-Za-z0-9_-]+\z/;
 
-my %TYPE = map { $_ => 1 } qw( string ucstring numeric boolean nullboolean );
+my %TYPE =
+  map { $_ => 1 } qw( string ucstring numeric integer boolean nullboolean );
 my %SEP_TYPE =
   map { $_ => 1 } qw( text text_center line line_double );
 
@@ -273,7 +274,7 @@ hscroll htab vtab enabled hidden required persist ignore_unchgd option default
 list_cmd list_sep>, or a separator hash with C<separator> (C<text>,
 C<text_center>, C<line> or C<line_double>), C<text>, C<htab> and C<vtab>. The
 boolean keys are written C<YES> or C<NO>; C<type> is C<string>, C<ucstring>,
-C<numeric>, C<boolean> or C<nullboolean>; C<list_sep> is one of blank, C<,>,
+C<numeric>, C<integer>, C<boolean> or C<nullboolean>; C<list_sep> is one of blank, C<,>,
 C<;> and C<:>.
 
 =head1 SEE ALSO

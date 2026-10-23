@@ -43,14 +43,19 @@ a boolean is a \fBBOOLEAN\fP field that gives the input's flag when it is YES;
 .IP \(bu 3
 a string is a text field, with the flag as its option;
 .IP \(bu 3
-an integer is a \fBNUMERIC\fP field (which also accepts a sign, comma and
-point; the script's own argument check rejects what it cannot take);
+an integer is an \fBINTEGER\fP field (an optional leading \fB-\fP and digits;
+a \fBminimum\fP and \fBmaximum\fP are stated under the field, which does not
+check them) and a number is a \fBNUMERIC\fP field (which also accepts a sign,
+comma and point); the script's own argument check rejects what it cannot take;
 .IP \(bu 3
 an \fBenum\fP is a pick-list of its values;
 .IP \(bu 3
-an array that \fBargv\fP marks \fBrepeat\fP is a multi-value field: each
-blank-separated word is one argument (a pick-list of \fBitems.enum\fP is offered
-when there is one);
+an array that \fBargv\fP marks \fBrepeat\fP is a multi-value field with one
+argument per value (a pick-list of \fBitems.enum\fP is offered when there is
+one). The values are separated by blanks when the item schema rules a blank out
+(an \fBenum\fP with no blank in a value, or an anchored \fBpattern\fP that
+cannot match one); otherwise they are separated by commas, so that a value can
+hold a blank, and the field help says so;
 .IP \(bu 3
 a \fBdefault\fP is the field default and a name in \fBrequired\fP makes the
 field required;
