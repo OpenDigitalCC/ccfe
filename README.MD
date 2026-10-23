@@ -18,7 +18,7 @@ the manual pages are under `src/man/`.
 `src/ccfe.pl` is the program (currently version **2.4**). The ongoing
 modernisation — packaging, security hardening, optional colour and a move to a
 modular, more functional structure — is described in
-[`REFACTOR.md`](REFACTOR.md) and [`ROADMAP.md`](ROADMAP.md). CCFE depends on
+[`docs/history/REFACTOR.md`](docs/history/REFACTOR.md) and [`docs/history/ROADMAP.md`](docs/history/ROADMAP.md). CCFE depends on
 **standard packages only** (Perl core plus `libcurses-perl`); see the git
 history for the detail of past fixes.
 
@@ -235,7 +235,7 @@ For this to hold, deploy CCFE with **root-owned, group/world-unwritable** config
 and object directories (and parents) and run it as a **non-root** user (the usual
 restricted-login setup). Defence in depth — OS-level confinement (a restricted shell, a
 container, seccomp/AppArmor) — is still worthwhile for a true kiosk. See
-`M8-AUDIT.md` and `TECH-DEBT.md` for the analysis and history.
+`docs/history/M8-AUDIT.md` and `docs/history/TECH-DEBT.md` for the analysis and history.
 
 `ccfe -R` (`--restricted`) forces restricted mode for a single run regardless of
 config — it can only *tighten* (there is no flag to turn it off) and it also

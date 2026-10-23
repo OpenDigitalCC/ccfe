@@ -193,9 +193,9 @@ our (
 # single-byte locale.  See disp_width() below.
 our $HAVE_CHARWIDTH = eval { require Text::CharWidth; 1 };
 
-# The explicit run-state container (M7 de-globalisation, REFACTOR.md §3.2).
+# The explicit run-state container (M7 de-globalisation, docs/history/REFACTOR.md §3.2).
 # Built first so the config defaults and load_config below fill $ctx->{cfg}
-# rather than scattered package globals; see M7-CTX-PLAN.md (Phase 4).
+# rather than scattered package globals; see docs/history/M7-CTX-PLAN.md (Phase 4).
 our $ctx = CCFE::Context::new();
 
 $VERSION      = '2.4';
@@ -635,7 +635,7 @@ sub valid_shell {
 # When RESTRICTED is enabled (via the GLOBAL config) CCFE is a constrained
 # front-end: the menu user must only be able to do what the menus allow.
 # These helpers are consulted at every escape-capable site so the policy
-# lives in one place.  See REFACTOR.md section 2.
+# lives in one place.  See docs/history/REFACTOR.md section 2.
 
 # Thin tracing wrappers over the pure CCFE::Restrict policy: the decisions
 # live in the module (unit-tested headlessly), the program just supplies its
@@ -7320,7 +7320,7 @@ if ( $ctx->{cfg}{RESTRICTED} ) {
 # look): the *_attr eval ran at config-load time, before start_color(), so each
 # such call only reserved a pair number -- init_dynamic_pairs() creates them
 # here.  Otherwise nothing changes and the appearance is exactly as before.
-# See CCFE::Theme / REFACTOR.md.
+# See CCFE::Theme / docs/history/REFACTOR.md.
 if ( has_colors() and !$ENV{NO_COLOR} and $ctx->{cfg}{LAYOUT} != $SIMPLE ) {
     start_color();
     eval { use_default_colors() };    # lets pairs use the terminal's own bg

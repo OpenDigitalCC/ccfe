@@ -2,7 +2,7 @@
 
 This directory holds the parts of CCFE that have been lifted out of the single
 `src/ccfe.pl` program into small, focused modules. It is the result of the M7
-de-globalisation work (see `REFACTOR.md` and `ROADMAP.md` at the repo root).
+de-globalisation work (see `docs/history/REFACTOR.md` and `docs/history/ROADMAP.md` at the repo root).
 
 ## Why these exist
 
@@ -57,7 +57,7 @@ dispatch.**
 Per-screen run state (the live `%form`/`%menu`, the field-pointer arrays, the
 field-value map) is **not** on `Context` and **not** in a module — it stays in
 per-call lexicals inside `ccfe.pl`'s `do_form`/`do_menu`, so nested-screen
-recursion keeps the old `local`-scoped semantics. See `M7-CTX-PLAN.md`.
+recursion keeps the old `local`-scoped semantics. See `docs/history/M7-CTX-PLAN.md`.
 
 ## Conventions for new modules
 

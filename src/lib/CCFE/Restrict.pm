@@ -10,7 +10,7 @@ package CCFE::Restrict;
 # and subroutine signatures, so the legacy un-strict main program does not
 # constrain the style of freshly written code.
 #
-# See REFACTOR.md section 2 ("preventing escape from the menu").
+# See docs/history/REFACTOR.md section 2 ("preventing escape from the menu").
 
 use v5.36;
 use File::Basename   qw(basename);
@@ -310,7 +310,7 @@ decision is a pure function of its arguments - no package globals, no terminal,
 no I/O - so it is unit-testable without loading the curses program. F<ccfe.pl>
 wraps these in thin helpers that add tracing and pass in its configuration.
 
-See F<REFACTOR.md> section 2 ("preventing escape from the menu").
+See F<docs/history/REFACTOR.md> section 2 ("preventing escape from the menu").
 
 =head1 FUNCTIONS
 

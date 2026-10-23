@@ -3,7 +3,7 @@
 # Policy: new code under src/lib/CCFE/ is held to severity 3 ("harsh"),
 # aiming for 2 over time.  The legacy single file src/ccfe.pl is NOT linted
 # here yet -- it predates use strict and would bury the signal; it is brought
-# under the gate incrementally as it is de-globalised (see REFACTOR.md sec 3-4).
+# under the gate incrementally as it is de-globalised (see docs/history/REFACTOR.md sec 3-4).
 # CI therefore runs:  perlcritic src/lib
 #
 # Run with the default severity from this file:
