@@ -49,8 +49,28 @@ ok( !main::restricted_denies_verb( 'system', 'df -h' ),
     'an allowlisted program is permitted' );
 ok( main::restricted_denies_verb( 'system', 'vi' ),
     'a non-allowlisted program is denied' );
-ok( !main::restricted_denies_verb( 'system', '/usr/bin/df -h' ),
-    'the allowlist matches the basename of a full path' );
+ok( main::restricted_denies_verb( 'system', '/usr/bin/df -h' ),
+    'a bare allowlist name does not match a typed full path' );
+ok( main::restricted_denies_verb( 'system', './df -h' ),
+    'a relative look-alike path is refused' );
+is( main::restricted_resolve("echo '\\' ; echo SHELL-REACHED")->{why},
+    'empty', 'unbalanced-per-shellwords input resolves to empty argv' );
+$main::ctx->{cfg}{RESTRICTED_ALLOW} = [ 'no-such-ccfe-prog' ];
+is( main::exec_prog_missing('no-such-ccfe-prog a ; touch x'), $main::YES,
+    'restricted: absent allowlisted program is missing even with metachars' );
+is( main::exec_prog_missing("no-such-ccfe-prog '\\' ; touch x"), $main::YES,
+    'restricted: unparsable input is never "let it run"' );
+$main::ctx->{cfg}{RESTRICTED_ALLOW} = [ 'top', 'df' ];
+
+# ---- restricted PATH ----------------------------------------------------
+{
+    local $ENV{HOME} = '/home/kiosk';
+    local $main::ctx->{cfg}{PATH} = '/home/kiosk/bin:/opt/site/bin:.';
+    my $p = main::restricted_path();
+    unlike( $p, qr{/home/kiosk}, 'restricted PATH has no HOME entry' );
+    unlike( $p, qr{(^|:)\.?(:|$)}, 'restricted PATH has no "." or empty entry' );
+    like( $p, qr{/opt/site/bin}, 'configured system dirs are kept' );
+}
 
 # ---- harden_child_env() ------------------------------------------------
 $ENV{LD_PRELOAD} = '/tmp/evil.so';
@@ -65,6 +85,8 @@ ok( !exists $ENV{BASH_ENV},        'BASH_ENV stripped' );
 ok( !exists $ENV{ENV},             'ENV stripped' );
 ok( !exists $ENV{CDPATH},          'CDPATH stripped' );
 is( $ENV{IFS}, " \t\n", 'IFS reset to a safe value' );
+is( $ENV{LESSSECURE}, 1, 'LESSSECURE=1 set for children under RESTRICTED' );
+is( $ENV{SHELL}, '/bin/false', 'SHELL pinned under RESTRICTED' );
 
 # ---- source-level wiring guards (cannot be reached via the subs) -------
 sub slurp {

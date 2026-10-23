@@ -109,9 +109,25 @@ allowlist:
 ```
 global {
   restricted       = yes
-  restricted_allow = top, df, less
+  restricted_allow = top, df, uptime
 }
 ```
+
+Allowlist entries are bare program names or absolute paths. A bare name
+matches only a program found in a system directory of the restricted `PATH`
+(owned by root, not world-writable); an absolute entry matches that exact path.
+The typed command's first word is resolved against that `PATH` only, so
+`./top`, `/tmp/x/top` or a symlink named `top` elsewhere do not satisfy an
+entry `top`; a word containing a slash is accepted only when it equals an
+absolute allowlist entry. The restricted `PATH` has no `$HOME` entry, no `.`
+and no relative entry.
+
+Do not allowlist a pager or editor (`less`, `more`, `vi`, `man`, ...) unless
+you know it cannot start a shell: such programs have a shell escape (`less`'s
+`!` command). Restricted children get `LESSSECURE=1`, which turns that escape
+off in `less`, and `SHELL`, `EDITOR`, `VISUAL` and `PAGER` are pinned to values
+that cannot start a shell (`/bin/false`, `/bin/false`, `/bin/false`, `cat`),
+but other programs have escapes of their own.
 
 Field values are always exported to action commands as `CCFE_FIELD_<ID>`
 environment variables, so menus can consume input safely (e.g.
@@ -121,8 +137,9 @@ environment variables, so menus can consume input safely (e.g.
 **Deploying it as a boundary.** With `restricted = yes`, CCFE enforces the
 policy so a logged-in user cannot step around it:
 
-- `system:` / `exec:` are run **shell-free** (by argv), so the allowlist's
-  program-name match actually holds — `system: df; sh` chaining and `%{FIELD}`
+- `system:` / `exec:` are run **shell-free** (by argv) and never fall back to a
+  shell: a command that cannot be parsed, is empty or cannot be executed is an
+  error (status 127), not a shell command. The allowlist's match therefore holds — `system: df; sh` chaining and `%{FIELD}`
   metacharacters cannot reach a shell. `run:` stays the explicit "run a shell
   command" verb and is **not** allowlist-constrained, so don't expose `run:`
   actions in a restricted deployment you don't fully control.

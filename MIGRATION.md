@@ -57,3 +57,21 @@ if set.
   `CCFE_PREFIX`, `CCFE_ETC_DIR`, `CCFE_MSG_DIR`, `CCFE_LOG_DIR`,
   `CCFE_OBJ_DIR`, `CCFE_THEME_DIR` (e.g. `CCFE_ETC_DIR=/etc/ccfe`).
 - Nothing about the `.menu` / `.form` / `.item` / `.conf` syntax changed.
+
+# Migrating from CCFE 2.4 to 3.0
+
+## Restricted mode
+
+- A bare name in `restricted_allow` (for example `less`) now matches only a
+  program found in a system directory of the restricted `PATH` (owned by root,
+  not world-writable). It no longer matches by the basename of whatever path
+  was typed: `./less` and `/tmp/x/less` are refused. To allow a program in
+  another place, list its absolute path (`restricted_allow = /opt/tools/bin/x`);
+  that exact path is then accepted.
+- The restricted `PATH` no longer contains `$HOME/bin`, `.` or relative
+  entries.
+- `system:` / `exec:` under restricted mode never fall back to a shell: an
+  empty or unparsable command, or one that cannot be executed, ends with status
+  127.
+- Restricted children get `LESSSECURE=1`; `SHELL`, `EDITOR`, `VISUAL` and
+  `PAGER` are set to `/bin/false`, `/bin/false`, `/bin/false` and `cat`.
