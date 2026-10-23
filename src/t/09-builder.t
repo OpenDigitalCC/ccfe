@@ -127,8 +127,9 @@ is( scalar @req, 4, 'add-item form marks its required fields' );
 
 # ---- end-to-end: drive a builder form on a pty -------------------------
 SKIP: {
-    eval { require CCFE::Test::Pty; 1 } or skip( 'pty helper', 1 );
-    skip( 'no pty', 1 ) unless CCFE::Test::Pty->available;
+    require CCFE::Test::Pty;
+    my $why = CCFE::Test::Pty->skip_reason;
+    skip( $why, 1 ) if $why;
     local @ENV{qw(XDG_DATA_HOME XDG_CONFIG_HOME)} = ( $data, $cfg );
     my $pty =
       CCFE::Test::Pty->spawn( 80, 24, "$bin/ccfe", 'builder.d/newmenu' );

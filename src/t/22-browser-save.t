@@ -18,8 +18,9 @@ use Test::More;
 
 my $src = "$Bin/..";
 
-eval { require CCFE::Test::Pty; 1 } or plan skip_all => "pty helper: $@";
-plan skip_all => 'no Linux pseudo-terminal' unless CCFE::Test::Pty->available;
+use CCFE::Test::Pty;
+use CCFE::Test::LogGate;
+CCFE::Test::Pty->require_pty;
 plan skip_all => 'Curses not installed'     unless eval { require Curses; 1 };
 plan skip_all => 'no installer' unless -f "$src/install.sh";
 
@@ -41,7 +42,7 @@ action { run:printf 'alpha-line\nbeta-line\ngamma-line\n' }
 FORM
 close($fh);
 
-plan tests => 3;
+plan tests => 4;
 
 # HOME drives the default save path ($HOME/<name>.out), and an isolated config
 # dir keeps the run hermetic.
@@ -82,3 +83,6 @@ ok( $found, "save wrote the captured output to a file ($found)" )
 $pty->send("\e");
 $pty->pump(0.2);
 $pty->send("\e");
+
+# Warnings ccfe routed to its log while curses owned the screen.
+CCFE::Test::LogGate->no_warnings( $prefix, 'no Perl warnings in the ccfe log' );

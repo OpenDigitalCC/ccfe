@@ -18,8 +18,9 @@ use Test::More;
 
 my $src = "$Bin/..";
 
-eval { require CCFE::Test::Pty; 1 } or plan skip_all => "pty helper: $@";
-plan skip_all => 'no Linux pseudo-terminal' unless CCFE::Test::Pty->available;
+use CCFE::Test::Pty;
+use CCFE::Test::LogGate;
+CCFE::Test::Pty->require_pty;
 plan skip_all => 'Curses not installed'     unless eval { require Curses; 1 };
 plan skip_all => 'no installer' unless -f "$src/install.sh";
 
@@ -47,7 +48,7 @@ action { run:true }
 FORM
 close($fh);
 
-plan tests => 2;
+plan tests => 3;
 
 # --- Meta alternate: Alt+L opens the value list ---------------------------
 my $p = CCFE::Test::Pty->spawn( 80, 24, "$prefix/bin/ccfe", 'metatest' );
@@ -72,3 +73,6 @@ $q->send("\e");
 $q->pump(0.3);
 $q->send("\e");
 $q->pump(0.3);
+
+# Warnings ccfe routed to its log while curses owned the screen.
+CCFE::Test::LogGate->no_warnings( $prefix, 'no Perl warnings in the ccfe log' );

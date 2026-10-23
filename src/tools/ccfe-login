@@ -36,7 +36,9 @@ ccfe="${CCFE_BIN_DIR:-}/ccfe"
 if [ ! -x "$ccfe" ]; then
   ccfe=$(command -v ccfe 2>/dev/null || true)
 fi
-[ -n "$ccfe" ] && [ -x "$ccfe" ] || die "cannot find the ccfe binary (set CCFE_BIN_DIR or PATH)"
+if [ -z "$ccfe" ] || [ ! -x "$ccfe" ]; then
+  die "cannot find the ccfe binary (set CCFE_BIN_DIR or PATH)"
+fi
 case "$ccfe" in
   /*) ;;
   *)  ccfe="$(cd "$(dirname "$ccfe")" && pwd)/$(basename "$ccfe")" ;;

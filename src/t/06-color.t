@@ -12,6 +12,7 @@ use strict;
 use warnings;
 use FindBin qw($Bin);
 use lib "$Bin/../lib";
+use lib "$Bin/lib";
 use File::Temp qw(tempdir);
 use Test::More;
 
@@ -55,9 +56,9 @@ is(
 # ---- end-to-end: configured colour attributes paint in colour ----------
 SKIP: {
     my $n = 4;
-    eval { require CCFE::Test::Pty; 1 }
-      or skip( 'pty helper unavailable', $n );
-    skip( 'no Linux pseudo-terminal', $n ) unless CCFE::Test::Pty->available;
+    require CCFE::Test::Pty;
+    my $why = CCFE::Test::Pty->skip_reason;
+    skip( $why, $n ) if $why;
     skip( 'Curses not installed', $n ) unless eval { require Curses; 1 };
     my $src = "$Bin/..";
     skip( 'no installer', $n ) unless -f "$src/install.sh";

@@ -31,13 +31,9 @@ use Test::More;
 
 use constant SIGSEGV => 11;
 
-BEGIN {
-    eval { require CCFE::Test::Pty; 1 }
-      or plan skip_all => "pty helper unavailable: $@";
-}
-
-plan skip_all => 'no Linux pseudo-terminal here'
-  unless CCFE::Test::Pty->available;
+use CCFE::Test::Pty;
+use CCFE::Test::LogGate;
+CCFE::Test::Pty->require_pty;
 plan skip_all => 'Curses (libcurses-perl) not installed'
   unless eval { require Curses; 1 };
 
@@ -56,7 +52,7 @@ my $bin    = "$prefix/bin/ccfe";
     plan skip_all => "install.sh failed: $log" unless $? == 0 && -x $bin;
 }
 
-plan tests => 7;
+plan tests => 8;
 
 # Spawn the program on an 80x24 pty, let it paint, then send exit keys.
 # Returns ($screen, $exit_code, $signal).
@@ -105,3 +101,6 @@ sub run_screen {
     isnt( $sig, SIGSEGV, 'opening a form does not crash (segfault on forms)' );
     like( $screen, qr/Form recursivity test/, '  recursive form painted' );
 }
+
+# Warnings ccfe routed to its log while curses owned the screen.
+CCFE::Test::LogGate->no_warnings( $prefix, 'no Perl warnings in the ccfe log' );

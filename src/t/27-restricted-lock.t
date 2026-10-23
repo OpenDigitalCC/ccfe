@@ -19,8 +19,9 @@ use Test::More;
 
 my $src = "$Bin/..";
 
-eval { require CCFE::Test::Pty; 1 } or plan skip_all => "pty helper: $@";
-plan skip_all => 'no Linux pseudo-terminal' unless CCFE::Test::Pty->available;
+use CCFE::Test::Pty;
+use CCFE::Test::LogGate;
+CCFE::Test::Pty->require_pty;
 plan skip_all => 'Curses not installed'     unless eval { require Curses; 1 };
 plan skip_all => 'no installer' unless -f "$src/install.sh";
 plan skip_all => 'running as root (write checks are meaningless)' if $> == 0;
@@ -51,7 +52,7 @@ open( my $um, '>', "$home/.local/share/ccfe/ccfe/escape.menu" )
 print {$um} "title { ESCAPE_HATCH }\nitem { id=X\n descr=pwn\n action=run:sh }\n";
 close($um);
 
-plan tests => 2;
+plan tests => 3;
 
 # TD-1a: the user config's `restricted = no` is ignored, so the F7 shell-escape
 # key stays disabled -- it is removed from the on-screen key bar.
@@ -69,3 +70,6 @@ $p2->pump(1.3);
 unlike( $p2->screen, qr/ESCAPE_HATCH/,
     'a user-dir run: menu is refused under restricted' );
 $p2->send("\e");
+
+# Warnings ccfe routed to its log while curses owned the screen.
+CCFE::Test::LogGate->no_warnings( $prefix, 'no Perl warnings in the ccfe log' );
