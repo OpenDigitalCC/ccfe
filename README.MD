@@ -232,9 +232,9 @@ policy so a logged-in user cannot step around it:
   shell: a command that cannot be parsed, is empty or cannot be executed is an
   error (status 127), not a shell command. The allowlist's match therefore holds — `system: df; sh` chaining and `%{FIELD}`
   metacharacters cannot reach a shell. `run:` actions and `command:` pick-lists
-  follow the allowlist too (see above); a form's `init { }` block and a field's
-  `default = command:` still run through the shell, because they are written
-  in the form files, which are read only from trusted directories.
+  follow the allowlist too (see above), and so do a form's `init { }` block
+  and a field's `default = command:`: each is run as a program from the
+  allowlist, and one that needs a shell (`;`, `|`, `&&`, `$(...)`) is refused.
 - Once restricted is on, only **trusted** configuration files and menu/form
   object directories are read. A path is trusted when it, and every directory
   above it, is owned by root (or by the account that owns the installed

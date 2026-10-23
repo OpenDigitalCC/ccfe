@@ -5,7 +5,7 @@
 # A `theme = NAME` global pulls in $THEMEDIR/ccfe.conf.NAME as if appended to
 # the config path; the runtime switcher (the `theme:` menu action) lets the user
 # pick a theme from a pop-up, persists it to the user config via ccfe-build and
-# applies it immediately by reloading (A1).  This drives the whole path: a theme
+# applies it immediately by reloading.  This drives the whole path: a theme
 # file that defines a config variable, picked at runtime, must make that variable
 # resolve in a run: action that did not resolve before -- proving the theme was
 # included AND the reload applied it, with no restart.

@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# Unit tests for the pure CCFE::FormFile parser (ROADMAP M7).
+# Unit tests for the pure CCFE::FormFile parser.
 #
 # The .form bracket parser was lifted out of load_form() into a pure,
 # terminal-free module so it can be exercised directly -- no install, no pty,

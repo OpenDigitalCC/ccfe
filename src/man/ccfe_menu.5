@@ -310,11 +310,12 @@ The option highlighted by default is "No" (not confirm).
 
 .TP
 .B log
-Accepted by every verb. For a menu item it records nothing: the output of
-actions is written to the log by the \fBlog_level\fR setting, for every action
-(see
+Accepted by every verb. For \fIaction-type\fR\fB=run\fR it writes the command
+of the action to the logfile, with the date and the menu it was run from. The
+output of actions is written to the log by the \fBlog_level\fR setting, for
+every action (see
 .BR ccfe.conf (5)).
-A form action with \fBlog\fR logs its command.
+Nothing is logged for the other verbs.
 
 .TP
 .B wait_key

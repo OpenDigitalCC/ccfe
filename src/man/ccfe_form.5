@@ -1015,7 +1015,9 @@ supported type is \fBcommand\fR.
 is the O.S. command or the script executed with the shell specified by the
 parameter \fBshell\fR in the
 .BR ccfe.conf (5)
-file.
+file. Under restricted mode it is not run by a shell: it is split into words
+and started from the allowlist, and a command that needs a shell is refused
+(the message is shown and the form is not posted).
 
 .TP
 .B Using arguments

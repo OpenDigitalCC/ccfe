@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# ccfe-build -- backend for CCFE's guided builders (ROADMAP M5).
+# ccfe-build -- backend for CCFE's guided builders.
 #
 # Creates and extends menus, forms and config in the user's XDG directories
 # and validates objects with `ccfe -k`.  It is invoked by the builder forms

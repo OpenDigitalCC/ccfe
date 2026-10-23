@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# Multi-page forms (ROADMAP M4).
+# Multi-page forms.
 #
 # A form with more fields than fit on one screen is split into pages by
 # libform; CCFE shows "Pg:N/M" and navigates with PgUp/PgDn.  The page change

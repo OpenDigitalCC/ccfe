@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# Guided builders (ROADMAP M5): the ccfe-build backend and the builder
+# Guided builders: the ccfe-build backend and the builder
 # menus/forms that drive it.
 #
 # ccfe-build writes menus/forms/config into the user's XDG directories and

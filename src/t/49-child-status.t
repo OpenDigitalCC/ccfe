@@ -157,7 +157,13 @@ $ip->send("\cC");
 $ip->pump(1.5);
 my $iscr = $ip->screen;
 like( $iscr, qr/execution interrupted by SIGINT/, 'Ctrl-C interrupts a running command' );
-like( $iscr, qr/SIGNAL 15\b.*\[ES=143\]/, '  ... and its status is the SIGTERM death' );
+# The terminal's Ctrl-C reaches the child's process group as SIGINT at the same
+# moment ccfe sends it SIGTERM.  Which one ends the shell first depends on
+# timing (under load the shell can finish on the SIGINT its `sleep` died of
+# before ccfe's handler runs), so either death is a correct report.
+like( $iscr, qr/SIGNAL (?:15\b.*\[ES=143\]|2\b.*\[ES=130\])/,
+    '  ... and its status is the signal death (SIGTERM, or the SIGINT it raced)' )
+  or diag("screen after Ctrl-C:\n$iscr");
 like( $iscr, qr/stdout:\s*1\b/, '  ... output printed before the interrupt is kept' );
 $ip->send("\e");
 $ip->pump(0.2);

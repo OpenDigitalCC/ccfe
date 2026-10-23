@@ -20,7 +20,7 @@
 #  Author: Massimo Loschi <ccfedevel@gmail.com>
 #
 
-use v5.36;    # strict + warnings + modern features (M7 Phase 6 capstone)
+use v5.36;    # strict + warnings + modern features
 
 # getch() returns an integer keycode for function/arrow keys but a one-character
 # string for ordinary keys, and the event loops compare it numerically against
@@ -66,18 +66,19 @@ use CCFE::Lint     ();    # structure checks behind `ccfe -k`
 use CCFE::ListJSON ();    # the json(...) list_cmd source (see form_value_list)
 use CCFE::Subst    ();    # the one %{...} substitution engine (see do_form)
 use CCFE::Layout   ();    # pure form value-column/page geometry (see do_form)
-use CCFE::Context  ();    # explicit run-state container (M7 de-globalisation)
+use CCFE::Context  ();    # explicit run-state container
 use CCFE::Capture  ();    # pure line assembly + wait-status decoding
 use CCFE::Filter   ();    # run: output filter (json built-in, or a command)
 use CCFE::SaveFile ();    # the output browser's symlink-safe save
 use FindBin ();    # to locate the program at runtime (see the path block below)
 
-# M7 Phase 6 (capstone): this legacy script predates `use strict`.  Its package
+# This legacy script predates `use strict`.  Its package
 # globals -- constants, lookup tables, the search-path arrays, message strings
 # and the few intentionally-global runtime vars ($cpid/$tmpfh, owned by the
 # signal handlers) -- are declared here so the file runs under strict.  The
-# de-globalisation (Phases 1-5) moved the mutable per-screen/config/run state
-# onto lexicals and $ctx; what remains global is genuinely program-wide.
+# de-globalisation (see docs/history/M7-CTX-PLAN.md) moved the mutable
+# per-screen/config/run state onto lexicals and $ctx; what remains global is
+# genuinely program-wide.
 ## BEGIN-OUR (formatted; scalars, then arrays, then hashes)
 our (
     $ASKS_FIELD_PAD,       $ASKS_FIELD_SIZE,       $ASKS_WIN_COLS,
@@ -197,9 +198,9 @@ our (
 # single-byte locale.  See disp_width() below.
 our $HAVE_CHARWIDTH = eval { require Text::CharWidth; 1 };
 
-# The explicit run-state container (M7 de-globalisation, docs/history/REFACTOR.md §3.2).
+# The explicit run-state container (see docs/history/REFACTOR.md).
 # Built first so the config defaults and load_config below fill $ctx->{cfg}
-# rather than scattered package globals; see docs/history/M7-CTX-PLAN.md (Phase 4).
+# rather than scattered package globals; see docs/history/M7-CTX-PLAN.md.
 our $ctx = CCFE::Context::new();
 
 $VERSION      = '2.4';
@@ -578,7 +579,7 @@ sub ralign {
     my ( $str, $size ) = @_;
 
     # Plain sprintf, not an eval-string: $str is data, never interpolated into
-    # code (M8 audit -- removes a latent injection smell).
+    # code (removes a latent injection smell).
     return sprintf "% ${size}s", $str;
 }
 
@@ -605,17 +606,18 @@ sub exec_prog_missing {
     return $NO
       if $cmd =~ m{[|&;<>(){}\$`*?\[\]~]};    # shell metachars -> via shell
 
-    return prog_not_found($prog) ? $YES : $NO;
+    return prog_not_found( $prog, ccfe_path() ) ? $YES : $NO;
 }
 
-# True if $prog (a path, or a bare name searched on the current PATH) is not an
-# executable file.
+# True if $prog (a path, or a bare name searched on $path, by default the
+# current PATH) is not an executable file.
 sub prog_not_found {
-    my ($prog) = @_;
+    my ( $prog, $path ) = @_;
+    $path //= $ENV{PATH} // '';
     if ( $prog =~ m{/} ) {    # explicit path: check it directly
         return ( -x $prog and !-d _ ) ? 0 : 1;
     }
-    for my $dir ( split /:/, ( $ENV{PATH} // '' ), -1 ) {
+    for my $dir ( split /:/, $path, -1 ) {
         $dir = '.' if $dir eq '';
         return 0   if -x "$dir/$prog" and !-d _;
     }
@@ -646,7 +648,7 @@ sub valid_shell {
 # When RESTRICTED is enabled (via the GLOBAL config) CCFE is a constrained
 # front-end: the menu user must only be able to do what the menus allow.
 # These helpers are consulted at every escape-capable site so the policy
-# lives in one place.  See docs/history/REFACTOR.md section 2.
+# lives in one place.  See docs/history/REFACTOR.md
 
 # Thin tracing wrappers over the pure CCFE::Restrict policy: the decisions
 # live in the module (unit-tested headlessly), the program just supplies its
@@ -661,6 +663,13 @@ sub restricted_denies_verb {
     trace("RESTRICTED: denied $verb:\"$args\" (not in RESTRICTED_ALLOW)")
       if $deny;
     return $deny;
+}
+
+# The PATH an unrestricted system:, exec:, run: or list command gets: the
+# built-in system directories, then the configuration's `path`.  One place, so
+# every verb finds the same programs.
+sub ccfe_path {
+    return sprintf "%s%s", $MAIN_PATH, $MAIN_PATH ? ":$ctx->{cfg}{PATH}" : '';
 }
 
 # The PATH restricted children get and bare allowlist names resolve against:
@@ -1145,7 +1154,7 @@ sub expand_vars {
 }
 
 sub exec_command {
-    my ( $cmd, $extra_path, $stdout_ref, $stderr_ref, $list_cmd ) = @_;
+    my ( $cmd, $extra_path, $stdout_ref, $stderr_ref, $shell_free ) = @_;
 
     my ( $prev_path, $prev_wdir );
 
@@ -1157,9 +1166,7 @@ sub exec_command {
         $ENV{PATH} = restricted_child_path($extra_path);
     }
     else {
-        $ENV{PATH} = sprintf "%s%s:%s", $MAIN_PATH,
-          $MAIN_PATH ? ":$ctx->{cfg}{PATH}" : '',
-          $ctx->{state}{SCREEN_DIR};
+        $ENV{PATH} = ccfe_path() . ":$ctx->{state}{SCREEN_DIR}";
         if ($extra_path) {
             my @dirs = split /:/, $extra_path;
             foreach $i ( 0 .. $#dirs ) {
@@ -1176,10 +1183,11 @@ sub exec_command {
     @$stdout_ref = ();
     @$stderr_ref = ();
 
-    # A pick-list command runs as argv under restricted mode (never a shell);
+    # A pick-list command, a form's init and a field's default command run as
+    # argv under restricted mode (never a shell: the caller passes $shell_free);
     # a refused one reports why on stderr and is not started.
     my $plan =
-      ( $list_cmd and $ctx->{cfg}{RESTRICTED} )
+      ( $shell_free and $ctx->{cfg}{RESTRICTED} )
       ? spawn_plan( $cmd, 0 )
       : { shell => $cmd };
     if ( $plan->{error} ) {
@@ -1393,8 +1401,7 @@ sub call_system {
     def_prog_mode();
     endwin();
     my $prev_path = $ENV{PATH};
-    $ENV{PATH} = sprintf "%s%s", $MAIN_PATH,
-      $MAIN_PATH ? ":$ctx->{cfg}{PATH}" : '';
+    $ENV{PATH} = ccfe_path();
     system("clear");
     trace("run \"$cmd\"");
 
@@ -1703,7 +1710,7 @@ sub disp_page {
 }
 
 sub load_menu {
-    my ( $name, $menu ) = @_;    # $menu: caller's hashref to fill (M7 Phase 2)
+    my ( $name, $menu ) = @_;    # $menu: caller's hashref to fill
 
     my ( $key, $val, $text, $found, $ic, $res );
     my @lines;
@@ -1744,7 +1751,7 @@ sub load_menu {
 
              # The bracket parser is now a pure module (CCFE::MenuFile);
              # load_menu keeps the file finding/reading, fills the caller's
-             # %menu hashref (M7 Phase 2) and applies the remaining side
+             # %menu hashref and applies the remaining side
              # effects -- $ctx->{state}{SCREEN_DIR} and the default top message.
                 my ( $parsed, $pstatus, $warns );
                 ( $parsed, $pstatus, $warns, $ic ) =
@@ -1807,7 +1814,7 @@ sub resolve_field_defaults ($form) {
                     my @err = ();
                     unless (
                         exec_command(
-                            expand_vars($data), $form->{path}, \@res, \@err
+                            expand_vars($data), $form->{path}, \@res, \@err, 1
                         )
                       )
                     {
@@ -1890,7 +1897,7 @@ sub resolve_field_defaults ($form) {
 sub load_form {
     my ( $name, $path, $form ) = @_;    # $form: caller's hashref to fill
 
-    # M7 Phase 3: build into a lexical %form and copy it out to the caller's
+    # Build into a lexical %form and copy it out to the caller's
     # ref at the end, so the ~30 `$form{...}` sites below stay byte-identical
     # rather than the global they used to fill.
     my %form;
@@ -1916,7 +1923,7 @@ sub load_form {
                 $text = join( '', @lines );
 
                # The bracket-block parse now lives in the pure CCFE::FormFile
-               # module (ROADMAP M7): it returns a plain data structure with no
+               # module: it returns a plain data structure with no
                # terminal/global side effects.  load_form keeps the effectful
                # rest -- command/boolean defaults, the $COLS-dependent separator
                # formatting, select-item resolution -- below.
@@ -2002,7 +2009,7 @@ sub load_form {
         $res = $ES_NOT_FOUND;
     }
 
-    # Hand the built form to the caller (M7 Phase 3).  The {fields} arrayref is
+    # Hand the built form to the caller.  The {fields} arrayref is
     # shared by this shallow copy, so the caller owns the same field hashes.
     %{$form} = %form if $form;
     return $res;
@@ -2190,7 +2197,7 @@ sub load_config {
     my ( $key, $val, $text, $found, $res );
     my @lines;
 
-    # A `theme = NAME` (A2) / `keymap = NAME` (A3) global appends a fragment
+    # A `theme = NAME` / `keymap = NAME` global appends a fragment
     # file to the path so it is read like any other config file; the index loop
     # below picks up that append.  The %*_seen guards stop a fragment that
     # re-selects itself from looping.
@@ -2231,7 +2238,7 @@ sub load_config {
                 my $term = uc $ENV{TERM};
 
                 # The top-level `SECTION { ... }` walk now lives in the pure
-                # CCFE::Config tokenizer (ROADMAP M7).  The (effectful,
+                # CCFE::Config tokenizer.  The (effectful,
                 # scope-bound) per-section dispatch below -- including the
                 # `eval "$VAR = ..."` colour/attribute assignments and the
                 # term-/$COLS-dependent handling -- stays here.
@@ -2378,7 +2385,7 @@ sub load_config {
                                      # Pull in a named keymap preset from
                                      # KEYMAPDIR by appending its file to the
                                      # path -- the keymap{} section it carries
-                                     # then redefines the bindings (A3).  Mirror
+                                     # then redefines the bindings.  Mirror
                                      # of `theme`: the runtime switcher persists
                                      # a choice by writing this line.
                                         my $kname = $attrv;
@@ -2516,7 +2523,7 @@ sub load_config {
                                             # F-key N to a function; route it
                                             # through the keymap engine (append)
                                             # so it coexists with keymap{} and
-                                            # Meta alternates (A3).
+                                            # Meta alternates.
                                                 bind_function( lc($attrv),
                                                     ["F$1"], 0 );
                                             }
@@ -3067,7 +3074,7 @@ sub translate_key ($ch) {
     return defined $code ? $code : $ch;
 }
 
-# getch() wrapper adding ESC-disambiguation for Meta/Alt chords (A3).  ncurses
+# getch() wrapper adding ESC-disambiguation for Meta/Alt chords.  ncurses
 # composes known escape sequences (arrows, F-keys) itself, so getch returns them
 # whole; a bare ESC (after the short $ESCDELAY) is either "cancel" or the start
 # of a Meta chord (ESC + char).  Peek non-blocking: a printable byte waiting
@@ -3132,7 +3139,7 @@ sub reload_config {
         bind_function( 'back', ['F10'], 1 );
     }
 
-    # Flatten the (re-read) key bindings into the event->code dispatch map (A3).
+    # Flatten the (re-read) key bindings into the event->code dispatch map.
     build_keymap();
 
     # Create any fg/bg colour pairs newly referenced by the re-read *_attr
@@ -3171,6 +3178,28 @@ sub apply_action_opts {
         else                     { trace("unknown action option \"$opt\"") }
     }
     return ( $wait_key, $aborted, $es );
+}
+
+# The log record of a run action that asked for (log): a rule, the date, the
+# screen (title and object name) and the command, then a rule.  Shared by a
+# form's run action and a menu item's, so both write the same record; the
+# caller has already set $LOG_REQUESTED and registered any hidden values.
+sub log_action_run {
+    my ( $title, $name, $cmd ) = @_;
+    trace("action: \"run\":\n");
+    trace( "\n\n" . '-' x 80, $LOG_ACTION_CMD + $LOG_NORMAL );
+    my ( $ss, $mm, $hh, $dd, $mt, $yy ) = localtime(time);
+    trace(
+        "DATE  : "
+          . sprintf( "%02d/%02d/%d, %02d:%02d:%02d\n",
+            $dd, ++$mt, 1900 + $yy, $hh, $mm, $ss )
+          . "SCREEN: $title  [$name]\n"
+          . "DESCR : Action executed",
+        $LOG_ACTION_CMD + $LOG_NORMAL
+    );
+    trace( '-' x 80, $LOG_ACTION_CMD + $LOG_NORMAL );
+    trace( $cmd,     $LOG_ACTION_CMD + $LOG_NORMAL );
+    return;
 }
 
 # do_menu's action dispatch, extracted from the event loop -- the menu
@@ -3257,8 +3286,10 @@ sub run_menu_action ( $action_str, $descr, $menuname, $menu_path, $win, $es,
         }
     }
     elsif ( $action eq 'run' ) {
+        log_action_run( $descr, $menuname, $args );
         $es = run_browse( $descr, $args, $menuname, $menu_path,
             scalar( grep { $_ eq 'argv' } @actopts ), $filter );
+        $LOG_REQUESTED = $NO;
         refresh($win);
     }
     elsif ( $action eq 'reload' ) {
@@ -3283,7 +3314,7 @@ sub run_menu_action ( $action_str, $descr, $menuname, $menu_path, $win, $es,
     }
     elsif ( $action eq 'search' ) {
 
-        # Search every menu/form on the path and jump to a match (A3 -> B1).
+        # Search every menu/form on the path and jump to a match.
         run_menu_search($win);
     }
     elsif ( $action eq 'ABORTED' ) {
@@ -3296,7 +3327,7 @@ sub run_menu_action ( $action_str, $descr, $menuname, $menu_path, $win, $es,
 }
 
 # Generic runtime "named config fragment" switcher, shared by the colour-theme
-# (A2) and keymap-preset (A3) pickers.  Take the fragment names in $names
+# and keymap-preset pickers.  Take the fragment names in $names
 # (an array ref), let the user pick one from a pop-up,
 # persist the choice to the user config as a `$cfgkey = NAME` global (via
 # ccfe-build, the block-aware writer) and apply it immediately by reloading.
@@ -3356,7 +3387,7 @@ sub run_config_picker ( $win, $names, $cfgkey, $active, $msgs ) {
     return;
 }
 
-# The colour-theme switcher (A2): themes are <callname>.conf.<name> in THEMEDIR,
+# The colour-theme switcher: themes are <callname>.conf.<name> in THEMEDIR,
 # and for an instance the shipped <realname>.conf.<name> ones as well.
 sub run_theme_picker ($win) {
     return run_config_picker(
@@ -3373,7 +3404,7 @@ sub run_theme_picker ($win) {
     );
 }
 
-# The keymap-preset switcher (A3): presets are <callname>.keys.<name> in
+# The keymap-preset switcher: presets are <callname>.keys.<name> in
 # KEYMAPDIR.
 sub run_keymap_picker ($win) {
     return run_config_picker(
@@ -3564,7 +3595,7 @@ sub do_menu {
     my ( $exit_id, $exit_descr );
     my ( $pos_msg, $saveY, $saveX );
 
-    # M7 de-globalisation (Phase 2): the menu is a per-call lexical filled by
+    # The menu is a per-call lexical filled by
     # load_menu, not a `local` global -- the anonymous draw/resize closures
     # below capture it correctly, and a nested do_menu gets its own.
     my %menu;
@@ -4249,7 +4280,7 @@ sub run_form_init {
     my @res = ();
     my @err = ();
     trace( "init form: executing \"$args\"", $LOG_INITFORM_OUT );
-    exec_command( $args, $form->{path}, \@res, \@err );
+    exec_command( $args, $form->{path}, \@res, \@err, 1 );
     trace( "init form exit status: $ctx->{state}{child_es}",
         $LOG_INITFORM_OUT );
     foreach my $s (@res) {
@@ -4874,16 +4905,35 @@ sub form_tab_cycle {
     my $actval = field_buffer( current_field($cform), 0 );
     $actval =~ s/\s+$//;
     $actval =~ s/^\s+//;
-    my ( $action, $type, $args ) = split /:/, $form->{fields}[$fi]{list_cmd}, 3;
-    $args //= '';
+    my ( $action, $type, $args ) = split /:/,
+      ( $form->{fields}[$fi]{list_cmd} // '' ), 3;
+    $action //= '';
+    $type   //= '';
+    $args   //= '';
+
+    # A json(...) head is a command source, as form_value_list reads it.
+    if ( CCFE::ListJSON::is_json( $form->{fields}[$fi]{list_cmd} ) ) {
+        my ($json_spec) =
+          CCFE::ListJSON::parse_head( $form->{fields}[$fi]{list_cmd} );
+        ( $action, $type ) =
+          $json_spec ? ( 'command', $json_spec->{type} ) : ( 'json-error', '' );
+    }
 
     if ( lc($action) eq 'const' and lc($type) eq 'single-val' ) {
         $args =~ s/^ *"//;
         $args =~ s/" *$//;
         @list = split /" *, *"/, $args;
         foreach my $s (@list) {
-            ( $name, undef ) = split /(?<!\\) /, $s, 2;
-            $name =~ s/\\ / /g;
+
+            # The same value/description split F2 (do_list) uses, so Tab and
+            # the list agree on escaped blanks and backslashes.
+            if ( CCFE::ListJSON->can('split_entry') ) {
+                ($name) = CCFE::ListJSON::split_entry($s);
+            }
+            else {
+                ( $name, undef ) = split /(?<!\\) /, $s, 2;
+                $name =~ s/\\ / /g;
+            }
             $name = ' ' if $name eq '';
             push @vals, $name;
         }
@@ -4913,6 +4963,11 @@ sub form_tab_cycle {
         form_driver( $cform, REQ_END_FIELD );
         $check_val_changes->();
     }
+    elsif ( lc($action) eq 'command' or lc($action) eq 'json-error' ) {
+
+        # A list that has to be run is picked with the list key, not cycled.
+        trace("list_cmd of type \"$action\" is not cycled with the Tab key");
+    }
     else {
         trace("unknown list_cmd action/type \"$action\"/\"$type\"");
         beep();
@@ -4934,6 +4989,8 @@ sub form_value_list {
           $form->{fields}[$ci]{list_cmd}, 3;
         $args //= '';
         my $json_spec;
+        my $reported = $FALSE;    # an error was shown: no empty-list notice
+
         if ( CCFE::ListJSON::is_json( $form->{fields}[$ci]{list_cmd} ) ) {
 
             # json(...):[LIST-TYPE:]COMMAND runs like a command: source; its
@@ -4948,7 +5005,8 @@ sub form_value_list {
             else {
                 trace( $jerr, $LOG_LIST_CMD );
                 ($es) = do_list( $win, 'Error', 'display', [$jerr], undef );
-                $action = 'json-error';
+                $action   = 'json-error';
+                $reported = $TRUE;
             }
         }
         if ( lc($action) eq 'command' ) {
@@ -4983,6 +5041,7 @@ sub form_value_list {
                 $LOG_LIST_CMD );
 
             unless ( exec_command( $args, $form->{path}, \@list, \@err, 1 ) ) {
+                $reported = $TRUE;
                 trace( "error generating list:",             $LOG_LIST_CMD );
                 trace( "\"" . join( "\"\n\"", @err ) . "\"", $LOG_LIST_CMD );
                 if (@err) {
@@ -5005,7 +5064,8 @@ sub form_value_list {
                 else {
                     trace( $jerr, $LOG_LIST_CMD );
                     ($es) = do_list( $win, 'Error', 'display', [$jerr], undef );
-                    @list = ();
+                    @list     = ();
+                    $reported = $TRUE;
                 }
             }
             close_wait_msg( $wpan, $wwin, $win );
@@ -5036,7 +5096,7 @@ sub form_value_list {
                 return ( $es, $TRUE );
             }
         }
-        else {
+        elsif ( !$reported ) {
             trace( "empty list by list_cmd", $LOG_LIST_CMD );
             disp_msg( $win, $EMPTY_LIST_MSG, $EMPTY_LIST_TITLE );
         }
@@ -5186,19 +5246,7 @@ sub run_form_submit {
         if ( $action eq 'run' ) {
             $prepare_action->( \$args );
 
-            trace("action: \"$action\":\n");
-            trace( "\n\n" . '-' x 80, $LOG_ACTION_CMD + $LOG_NORMAL );
-            my ( $ss, $mm, $hh, $dd, $mt, $yy ) = localtime(time);
-            trace(
-                "DATE  : "
-                  . sprintf( "%02d/%02d/%d, %02d:%02d:%02d\n",
-                    $dd, ++$mt, 1900 + $yy, $hh, $mm, $ss )
-                  . "SCREEN: $title  [$formname]\n"
-                  . "DESCR : Action executed",
-                $LOG_ACTION_CMD + $LOG_NORMAL
-            );
-            trace( '-' x 80, $LOG_ACTION_CMD + $LOG_NORMAL );
-            trace( $args,    $LOG_ACTION_CMD + $LOG_NORMAL );
+            log_action_run( $title, $formname, $args );
             $es =
               run_browse( $title, $args, $formname, $form->{path},
                 scalar( grep { $_ eq 'argv' } @actopts ),
@@ -5261,7 +5309,7 @@ sub do_form {
     my ( $formname, $title, @argv ) = @_;
 
     my @fset;
-    my @fp;    # field pointers; M7 Phase 3: per-call lexical, not a `local`
+    my @fp;    # field pointers; per-call lexical, not a `local`
     my ( $es, $rows, $cols, $i, $nfields, $field, $ch, $fsub, $y, $npages );
     my $cform;
     my ($pan);
@@ -5273,16 +5321,16 @@ sub do_form {
     );
     my ($fpad);
 
-    # M7 de-globalisation (Phase 1): the per-form field-value map is a per-call
+    # The per-form field-value map is a per-call
     # lexical, not a shared global -- this preserves the old `local %field_vals`
     # recursion semantics (a nested screen gets its own) and is threaded into
     # the nested load_persistent() explicitly rather than via dynamic scope.
     my $field_vals = {};
-    my %form;    # the form; M7 Phase 3: per-call lexical filled by load_form,
+    my %form;    # the form; per-call lexical filled by load_form,
                  # captured by the helper closures above and resize_form below
     my ( @fields_to_remove, @fields_to_enable, @fields_to_disable );
 
-    # M7 de-globalisation (Phase 3): the form's nested helpers are anonymous
+    # The form's nested helpers are anonymous
     # closures, not named subs, so each do_form call's helpers capture that
     # call's own form state ($cform/@fp/%form) -- a named sub would bind the
     # first call's copy ("won't stay shared").  Forward-declared so any future
@@ -6348,8 +6396,7 @@ sub run_browse {
         $ENV{PATH} = restricted_child_path($extra_path);
     }
     else {
-        $ENV{PATH} = sprintf "%s%s:.", $MAIN_PATH,
-          $MAIN_PATH ? ":$ctx->{cfg}{PATH}" : '';
+        $ENV{PATH} = ccfe_path() . ':.';
         if ($extra_path) {
             my @dirs = split /:/, $extra_path;
             foreach $i ( 0 .. $#dirs ) {
@@ -6777,7 +6824,7 @@ sub check_shortcut {
     }
     my $is_menu = ( $ext eq $MENUEXT );
     my $kind    = $is_menu ? 'menu' : 'form';
-    my ( %menu, %form );    # filled by load_menu / load_form (M7 Phase 2-3)
+    my ( %menu, %form );    # filled by load_menu / load_form
     my $es =
       $is_menu
       ? load_menu( $name, \%menu )
@@ -6852,7 +6899,7 @@ sub dump_shortcut {
     }
     require JSON::PP;
     my $is_menu = ( $ext eq $MENUEXT );
-    my ( %menu, %form );    # filled by load_menu / load_form (M7 Phase 2-3)
+    my ( %menu, %form );    # filled by load_menu / load_form
     my $es =
       $is_menu
       ? load_menu( $name, \%menu )
@@ -7052,7 +7099,13 @@ sub list_shortcuts {
         ( $name, $dir, undef ) = fileparse( $s, ( $MENUEXT, $FORMEXT ) );
         push @buff, $name;
         $sc_descrs{$name} = $val;
-        $sc_priv{$name}   = ( $dir =~ /^$PRIV_DIR/ );
+        $sc_priv{$name} =
+          (
+                 $dir =~ m{^\Q$PRIV_DIR\E(?:/|\z)}
+              or $dir =~ m{^\Q$LEGACY_DIR\E(?:/|\z)}
+          )
+          ? 1
+          : 0;
     }
 
     @sc_names = sort @buff;
@@ -7282,9 +7335,8 @@ initscr;
 $CURSES_ACTIVE = $YES;
 
 # Once curses owns the screen, route Perl warnings to the log file rather than
-# STDERR, where they would print over the display.  (`use warnings` -- M7 Phase
-# 6 -- surfaces uninitialized-value notices on edge paths; they are harmless to
-# behaviour but must not corrupt the TUI.)  Before initscr / in the headless
+# STDERR, where they would print over the display.  (`use warnings` surfaces uninitialized-value notices on edge paths; they are
+# harmless to behaviour but must not corrupt the TUI.)  Before initscr / in the headless
 # --dump/-k paths $CURSES_ACTIVE is false, so warnings still reach STDERR.
 $SIG{__WARN__} = sub {
     my ($w) = @_;
@@ -7541,6 +7593,9 @@ if ( $shcut_type = get_shortcut($shcut) ) {
     clear();
     refresh();
     endwin();
+
+    # A menu that ends by choosing an exec: item leaves no status.
+    $es //= $ES_NO_ERR;
     system("clear") if $es == $ES_NO_ERR or $es >= $ES_USER_REQ;
     if ( defined( $ctx->{state}{exec_args} ) ) {
         my $exec_args = $ctx->{state}{exec_args};
@@ -7566,6 +7621,10 @@ if ( $shcut_type = get_shortcut($shcut) ) {
                 exit 127;
             };
         }
+
+        # The same PATH system: and run: get, so a program found only through
+        # the configuration's `path` runs here too.
+        $ENV{PATH} = ccfe_path();
 
         # exec() only returns on failure, and curses is already torn down here,
         # so report on STDERR rather than leaving the terminal cleared with no

@@ -6,7 +6,7 @@
 # CCFE stays monochrome unless the terminal supports colour; colour is opt-in
 # through the existing *_attr configuration (e.g. stdout_attr = COLOR_PAIR(2)),
 # which works because CCFE pre-creates the standard foreground pairs.  See
-# CCFE::Theme and docs/history/REFACTOR.md section 5.
+# CCFE::Theme and docs/history/REFACTOR.md
 #
 use strict;
 use warnings;
