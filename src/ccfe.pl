@@ -62,6 +62,7 @@ use CCFE::Config   ();    # pure .conf section tokenizer (see load_config)
 use CCFE::Action   ();    # pure action-string parser (see do_menu/do_form)
 use CCFE::Layout   ();    # pure form value-column/page geometry (see do_form)
 use CCFE::Context  ();    # explicit run-state container (M7 de-globalisation)
+use CCFE::Capture  ();    # pure line assembly + wait-status decoding
 use FindBin ();    # to locate the program at runtime (see the path block below)
 
 # M7 Phase 6 (capstone): this legacy script predates `use strict`.  Its package
@@ -121,48 +122,48 @@ our (
     $ON,                     $PERS_DIR,             $PERS_WRITE_ERROR_MSG,
     $PERS_WRITE_ERROR_TITLE, $PREFIX,               $PRIV_DIR,
     $RB_FAILED_MSG,          $RB_LINES_MSG,         $RB_OK_MSG,
-    $RB_RUNNING_MSG,         $RB_TIME_MSG,          $RB_TITLE,
-    $REALNAME,               $RELOAD_MSG,           $RELOAD_TITLE,
-    $THEME_PICK_TITLE,       $THEME_SET_MSG,        $THEME_TITLE,
-    $NO_THEMES_MSG,          $KEYMAP_PICK_TITLE,    $KEYMAP_SET_MSG,
-    $KEYMAP_TITLE,           $NO_KEYMAPS_MSG,       $KEY_SEARCH_LABEL,
-    $SEARCH_OBJ_TITLE,       $SEARCH_OBJ_PROMPT,    $SEARCH_RESULTS_TITLE,
-    $NOTIFY_TITLE,           $RESTRICTED_MSG,       $RESTRICTED_TITLE,
-    $RS_BOTTOM_ROWS,         $RS_HEADER_ROWS,       $RS_INFO_ID,
-    $RS_STDERR_ID,           $RS_STDOUT_ID,         $RS_TOP_ROWS,
-    $SAVE_DETAILED,          $SAVE_DETAILED_DESCR,  $SAVE_ERROR_MSG,
-    $SAVE_ERROR_TITLE,       $SAVE_FIELDVAL_MSG,    $SAVE_FIELDVAL_TITLE,
-    $SAVE_FNAME_PROMPT,      $SAVE_FNAME_TITLE,     $SAVE_SCRIPT,
-    $SAVE_SCRIPT_DESCR,      $SAVE_SIMPLE,          $SAVE_SIMPLE_DESCR,
-    $SAVE_TYPE_TITLE,        $SEARCH_PTRN_PROMPT,   $SEARCH_PTRN_TITLE,
-    $SEPARATOR,              $SEP_LINE,             $SEP_LINE_DOUBLE,
-    $SEP_TEXT,               $SEP_TEXT_CENTER,      $SHOW_ACTION_TITLE,
-    $SIMPLE,                 $SR_BUFF_SIZE,         $SYNTH_KEY_BASE,
-    $STRING,                 $THEMEDIR,             $KEYMAPDIR,
-    $TRUE,                   $UCSTRING,             $USERNAME,
-    $USR_CFG,                $USR_OBJ,              $VERSION,
-    $VERSION_DATE,           $VERSION_YEAR,         $WAIT_MSG_MSG,
-    $WRKDIR,                 $YES,                  $attrk,
-    $attrv,                  $called_form,          $ch,
-    $choice,                 $cpid,                 $descr,
-    $es,                     $exec_hh,              $exec_mm,
-    $exec_ss,                $i,                    $id,
-    $lflags_size,            $mlmargin,             $mwin,
-    $mwinr,                  $opt,                  $out,
-    $ovl_mode,               $p,                    $pad_lines,
-    $path,                   $pid,                  $prev_wdir,
-    $res,                    $rflags_size,          $s,
-    $scan,                   $search_string,        $shcut_type,
-    $text,                   $tmpfh,                $twin,
-    @CONFIRM_ITEMS,          @ERR_LITTLE_SCREEN,    @ERR_WRONG_FPATH,
-    @FORM_TOP_MSG,           @FSKeys,               @LW_DISPLAY_TOP_MSG,
-    @LW_MULTIVAL_TOP_MSG,    @LW_SINGLEVAL_TOP_MSG, @MENU_TOP_MSG,
-    @MSKeys,                 @RSKeys,               @cnf_path,
-    @cnf_path_base,          @es_str,               @flist,
-    @fn_key_functions,       @lines,                @mf_path,
-    @mf_path_base,           %FN_LABEL,             %bool_vals,
-    %layout_vals,            %options,              %sep_type_vals,
-    %type_vals,
+    $RB_SIGNAL_MSG,          $RB_RUNNING_MSG,       $RB_TIME_MSG,
+    $RB_TITLE,               $REALNAME,             $RELOAD_MSG,
+    $RELOAD_TITLE,           $THEME_PICK_TITLE,     $THEME_SET_MSG,
+    $THEME_TITLE,            $NO_THEMES_MSG,        $KEYMAP_PICK_TITLE,
+    $KEYMAP_SET_MSG,         $KEYMAP_TITLE,         $NO_KEYMAPS_MSG,
+    $KEY_SEARCH_LABEL,       $SEARCH_OBJ_TITLE,     $SEARCH_OBJ_PROMPT,
+    $SEARCH_RESULTS_TITLE,   $NOTIFY_TITLE,         $RESTRICTED_MSG,
+    $RESTRICTED_TITLE,       $RS_BOTTOM_ROWS,       $RS_HEADER_ROWS,
+    $RS_INFO_ID,             $RS_STDERR_ID,         $RS_STDOUT_ID,
+    $RS_TOP_ROWS,            $SAVE_DETAILED,        $SAVE_DETAILED_DESCR,
+    $SAVE_ERROR_MSG,         $SAVE_ERROR_TITLE,     $SAVE_FIELDVAL_MSG,
+    $SAVE_FIELDVAL_TITLE,    $SAVE_FNAME_PROMPT,    $SAVE_FNAME_TITLE,
+    $SAVE_SCRIPT,            $SAVE_SCRIPT_DESCR,    $SAVE_SIMPLE,
+    $SAVE_SIMPLE_DESCR,      $SAVE_TYPE_TITLE,      $SEARCH_PTRN_PROMPT,
+    $SEARCH_PTRN_TITLE,      $SEPARATOR,            $SEP_LINE,
+    $SEP_LINE_DOUBLE,        $SEP_TEXT,             $SEP_TEXT_CENTER,
+    $SHOW_ACTION_TITLE,      $SIMPLE,               $SR_BUFF_SIZE,
+    $SYNTH_KEY_BASE,         $STRING,               $THEMEDIR,
+    $KEYMAPDIR,              $TRUE,                 $UCSTRING,
+    $USERNAME,               $USR_CFG,              $USR_OBJ,
+    $VERSION,                $VERSION_DATE,         $VERSION_YEAR,
+    $WAIT_MSG_MSG,           $WRKDIR,               $YES,
+    $attrk,                  $attrv,                $called_form,
+    $ch,                     $choice,               $cpid,
+    $descr,                  $es,                   $exec_hh,
+    $exec_mm,                $exec_ss,              $i,
+    $id,                     $lflags_size,          $mlmargin,
+    $mwin,                   $mwinr,                $opt,
+    $out,                    $ovl_mode,             $p,
+    $pad_lines,              $path,                 $pid,
+    $prev_wdir,              $res,                  $rflags_size,
+    $s,                      $scan,                 $search_string,
+    $shcut_type,             $text,                 $tmpfh,
+    $twin,                   @CONFIRM_ITEMS,        @ERR_LITTLE_SCREEN,
+    @ERR_WRONG_FPATH,        @FORM_TOP_MSG,         @FSKeys,
+    @LW_DISPLAY_TOP_MSG,     @LW_MULTIVAL_TOP_MSG,  @LW_SINGLEVAL_TOP_MSG,
+    @MENU_TOP_MSG,           @MSKeys,               @RSKeys,
+    @cnf_path,               @cnf_path_base,        @es_str,
+    @flist,                  @fn_key_functions,     @lines,
+    @mf_path,                @mf_path_base,         %FN_LABEL,
+    %bool_vals,              %layout_vals,          %options,
+    %sep_type_vals,          %type_vals,
 );
 ## END-OUR
 
@@ -384,32 +385,32 @@ undef $ctx->{state}{exec_args};
 undef $cpid;
 undef $tmpfh;
 
+# Ctrl-C while a command runs: ask the child to stop (SIGTERM) and note it.
+# The capture loop then sees the child's streams close, collects its status
+# with waitpid and writes the "interrupted" line; the handler itself never
+# waits, so there is exactly one waitpid per child.
 $SIG{INT} = sub {
-    trace("SIGINT handler start - child PID $cpid");
     if ( defined($cpid) ) {
-        trace(
-            "PID $$ received SIGINT: waiting child (PID $cpid) to terminate..."
-        );
+        trace("PID $$ received SIGINT: terminating child (PID $cpid)");
         kill 15, $cpid;
-        waitpid( $cpid, 0 );
-        trace("PID $cpid terminated");
-        my $msg = "PID $cpid execution interrupted by SIGINT!";
-        undef $cpid;
-        print $tmpfh "$RS_INFO_ID:\n";
-        print $tmpfh "$RS_INFO_ID:$msg\n";
-        $ctx->{state}{pad_lines} += 2;
+        $ctx->{state}{interrupted} = $cpid;
     }
-    trace("SIGINT handler end");
+    return;
 };
 
-sub REAPER {
-    my $child;
-    while ( ( $child = waitpid( -1, WNOHANG ) ) > 0 ) {
-        $ctx->{state}{child_es} = $? >> 8;
-    }
-    $SIG{CHLD} = \&REAPER;
+# There is deliberately no SIGCHLD handler: a global reaper steals the status
+# from the waitpid that owns the child (a child that closed its output and
+# exited later, or died by a signal, was reported as exit 0).  Every child CCFE
+# starts is waited for by the code that started it.
+
+# Record a child's wait status ($?) as the run-state exit status: the exit
+# code, or 128+N after death by signal N (child_sig holds N, else 0).
+sub set_child_status ($wait) {
+    my $st = CCFE::Capture::decode_status($wait);
+    $ctx->{state}{child_es}  = $st->{code};
+    $ctx->{state}{child_sig} = $st->{signal};
+    return;
 }
-$SIG{CHLD} = \&REAPER;
 
 # Screen-column width of a (possibly UTF-8) string -- the unit ncursesw lays
 # the screen out in.  Pure-ASCII strings (the overwhelming majority of labels)
@@ -775,6 +776,7 @@ sub load_msgs {
       RB_RUNNING_MSG
       RB_OK_MSG
       RB_FAILED_MSG
+      RB_SIGNAL_MSG
       RB_LINES_MSG
       RB_TIME_MSG
       SAVE_TYPE_TITLE
@@ -900,7 +902,8 @@ sub exec_command {
     while (<CATCHOUT>) {
         push @$stdout_ref, $_;
     }
-    waitpid( $pid, 0 );
+    my $got = waitpid( $pid, 0 );
+    set_child_status( $got == $pid ? $? : -1 );
     seek CATCHERR, 0, 0;
     while (<CATCHERR>) {
         push @$stderr_ref, $_;
@@ -5480,12 +5483,13 @@ sub browser_save (
 # ($out_lines, $err_lines, $start_time, $end_time); the caller formats the
 # elapsed time and paints the status line.
 sub capture_output ( $cmd, $mwin ) {
-    my ( $infh,       $outfh,   $errfh, $buff, $srbuff, $fh, $nr, $sel, $src );
-    my ( $is_partial, $outprev, $errprev, @lines, @ready, $s );
-    my ( $out_lines,  $err_lines );
+    my ( $infh, $outfh, $errfh, $sel );
+    my %carry = ( $RS_STDOUT_ID => '', $RS_STDERR_ID => '' );
+    my %count = ( $RS_STDOUT_ID => 0,  $RS_STDERR_ID => 0 );
 
     my $start_time = time;
     $errfh = gensym();
+    undef $ctx->{state}{interrupted};
     eval {
         $cpid =
           open3( $infh, $outfh, $errfh, $ctx->{cfg}{OPEN3_SHELL}, '-c', $cmd );
@@ -5505,78 +5509,86 @@ sub capture_output ( $cmd, $mwin ) {
     refresh($mwin);
     $ctx->{state}{pad_lines} = 1;
 
-    $err_lines = $out_lines = 0;
-    while ( @ready = $sel->can_read ) {
-        foreach $fh (@ready) {
-            $nr = sysread $fh, $srbuff, $SR_BUFF_SIZE;
-            $srbuff =~ s/\r//g;
-            if ( not defined $nr ) {
-                fatal("Error from child $pid: $!");
+    # One finished line of stream $src into the capture file and the counts.
+    my $emit = sub ( $src, $s ) {
+        $ctx->{state}{pad_lines} +=
+          length($s) ? round( length($s) / $COLS + .5 ) : 1;
+        print $tmpfh "$src:$s\n";
+        trace( "$src:$s", $LOG_ACTION_OUT );
+        $count{$src}++;
+        return;
+    };
+
+    while ( $sel->count ) {
+        my @ready = $sel->can_read;
+        if ( !@ready ) {
+            next if $!{EINTR};    # a signal (Ctrl-C) cut the wait short
+            last;
+        }
+        foreach my $fh (@ready) {
+            my $srbuff;
+            my $nr = sysread $fh, $srbuff, $SR_BUFF_SIZE;
+            if ( !defined $nr ) {
+                next if $!{EINTR};
+                fatal("Error from child $cpid: $!");
             }
-            elsif ( $nr == 0 ) {
+            if ( $nr == 0 ) {
                 $sel->remove($fh);
                 next;
             }
-            else {
-                if ( $fh == $outfh ) {
-                    $src        = $RS_STDOUT_ID;
-                    $buff       = ( $outprev // '' ) . $srbuff;
-                    $is_partial = ( $buff !~ /\n$/ );
-                    @lines      = split /\n/, $buff . ".";
-                    $lines[$#lines] =~ s/\.$//;
-                    pop @lines if !$lines[$#lines];
-                    $outprev = $is_partial ? pop @lines : undef;
-                    $out_lines += scalar @lines;
-                    attrset( $mwin, $ctx->{cfg}{RS_STDOUT_ATTR} );
-                }
-                elsif ( $fh == $errfh ) {
-                    $src        = $RS_STDERR_ID;
-                    $buff       = ( $errprev // '' ) . $srbuff;
-                    $is_partial = ( $buff !~ /\n$/ );
-                    @lines      = split /\n/, $buff . ".";
-                    $lines[$#lines] =~ s/\.$//;
-                    pop @lines if !$lines[$#lines];
-                    $errprev = $is_partial ? pop @lines : undef;
-                    $err_lines += scalar @lines;
-                    attrset( $mwin, $ctx->{cfg}{RS_STDERR_ATTR} );
-                }
-                else {
-                    fatal("Unknown filehandle");
-                }
-            }
-            foreach $s (@lines) {
-                $ctx->{state}{pad_lines} +=
-                  length($s) ? round( length($s) / $COLS + .5 ) : 1;
-                print $tmpfh "$src:$s\n";
-                trace( "$src:$s", $LOG_ACTION_OUT );
-            }
+            my $is_out = ( $fh == $outfh );
+            my $src    = $is_out ? $RS_STDOUT_ID : $RS_STDERR_ID;
+            my ( $lines, $rest ) = CCFE::Capture::feed( $carry{$src}, $srbuff );
+            $carry{$src} = $rest;
+            attrset( $mwin,
+                  $is_out
+                ? $ctx->{cfg}{RS_STDOUT_ATTR}
+                : $ctx->{cfg}{RS_STDERR_ATTR} );
+            $emit->( $src, $_ ) for @{$lines};
+            $srbuff =~ s/\r//g;
             addstr( $mwin, $srbuff );
             refresh($mwin);
         }
     }
-    if ( defined($outprev) ) {
-        $out_lines++;
-        $ctx->{state}{pad_lines} +=
-          length($outprev) ? round( length($outprev) / $COLS + .5 ) : 1;
-        print $tmpfh "$RS_STDOUT_ID:$outprev\n";
-        trace( "$RS_STDERR_ID:$s", $LOG_ACTION_OUT );
-        addstr( $mwin, $outprev );
-    }
-    if ( defined($errprev) ) {
-        $err_lines++;
-        $ctx->{state}{pad_lines} +=
-          length($errprev) ? round( length($errprev) / $COLS + .5 ) : 1;
-        print $tmpfh "$RS_STDERR_ID:$errprev\n";
-        trace( "$RS_STDERR_ID:$s", $LOG_ACTION_OUT );
-        addstr( $mwin, $errprev );
+
+    # A last line with no newline is still a line.
+    foreach my $src ( $RS_STDOUT_ID, $RS_STDERR_ID ) {
+        my $tail = CCFE::Capture::finish( $carry{$src} );
+        $emit->( $src, $tail ) if defined $tail;
     }
     refresh($mwin);
 
-    waitpid $cpid, 0;
+    my $pid = $cpid;
+    my $got = waitpid $pid, 0;
+    set_child_status( $got == $pid ? $? : -1 );
     undef $cpid;
+    trace(
+        "PID $pid exit status $ctx->{state}{child_es}"
+          . (
+            $ctx->{state}{child_sig}
+            ? " (signal $ctx->{state}{child_sig})"
+            : ''
+          )
+    );
+    if ( defined $ctx->{state}{interrupted} ) {
+        print $tmpfh "$RS_INFO_ID:\n";
+        print $tmpfh "$RS_INFO_ID:PID $pid execution interrupted by SIGINT!\n";
+        $ctx->{state}{pad_lines} += 2;
+        undef $ctx->{state}{interrupted};
+    }
     my $end_time = time;
 
-    return ( $out_lines, $err_lines, $start_time, $end_time );
+    return ( $count{$RS_STDOUT_ID}, $count{$RS_STDERR_ID},
+        $start_time, $end_time );
+}
+
+# The output browser's status word: Ok, FAILED, or SIGNAL N when the command
+# was killed by signal N.
+sub rb_status_text {
+    return $RB_OK_MSG unless $ctx->{state}{child_es};
+    return "$RB_SIGNAL_MSG $ctx->{state}{child_sig}"
+      if $ctx->{state}{child_sig};
+    return $RB_FAILED_MSG;
 }
 
 sub run_browse {
@@ -5594,7 +5606,8 @@ sub run_browse {
     local ( $p, $mwin, $twin, $mwinr );
     my $cmd_descr = $title;
 
-    $ctx->{state}{child_es} = 0;
+    $ctx->{state}{child_es}  = 0;
+    $ctx->{state}{child_sig} = 0;
 
     if ( $ctx->{cfg}{LAYOUT} == $SIMPLE ) {
         $status_fg_attr = A_NORMAL;
@@ -5696,9 +5709,11 @@ sub run_browse {
     curs_set($OFF) if $ctx->{cfg}{HIDE_CURSOR};
     addstr( $twin, 0, 0, "Status: " );
     attron( $twin, A_REVERSE ) if ( $ctx->{cfg}{LAYOUT} == $SIMPLE );
-    addstr( $twin, $ctx->{state}{child_es} ? $RB_FAILED_MSG : $RB_OK_MSG );
+    addstr( $twin, rb_status_text() );
     attroff( $twin, A_REVERSE ) if ( $ctx->{cfg}{LAYOUT} == $SIMPLE );
-    addstr( $twin, $ctx->{state}{child_es} ? ' ' : '     ' );
+    my $status_txt = rb_status_text();
+    addstr( $twin,
+        ' ' x ( length($status_txt) < 7 ? 7 - length($status_txt) : 1 ) );
     addstr(
         $twin,
         sprintf(

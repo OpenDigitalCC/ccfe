@@ -1102,6 +1102,10 @@ manpage).
 \fIaction-args\fR can be a simple command or a complete script which will
 be passed to a command shell for parsing (with "sh -c"). The shell used is the one specified in
 the \fBshell\fR parameter of the \fCccfe.conf\fR configuration file.
+The Output Browser status line shows \fBOk\fR when the command exits with status 0
+and \fBFAILED\fR otherwise, followed by the exit status as \fB[ES=\fIn\fB]\fR.
+A command killed by signal \fIN\fR has exit status 128+\fIN\fR (for example 137 for
+SIGKILL, 143 for SIGTERM) and the status line then reads \fBSIGNAL \fIN\fR instead of \fBFAILED\fR.
 
 .TP
 .B form
