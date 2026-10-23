@@ -135,7 +135,7 @@ sub last_pages {    # the M of the latest "Pg:N/M"
         'wide-launch form shrunk narrow does not crash' );
 
     my $log = '';
-    if ( open( my $lh, '<', "$prefix/log/$ENV{USER}.log" ) ) {
+    if ( open( my $lh, '<', CCFE::Test::LogGate->log_file($prefix) ) ) {
         local $/;
         $log = <$lh>;
         close($lh);

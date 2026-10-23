@@ -131,7 +131,6 @@ install ()
     mkdir -p $ETCDIR
     mkdir -p $BINDIR
     mkdir -p $LIBDIR
-    mkdir -p $LOGDIR
     mkdir -p $MSGDIR/C
     mkdir -p $MANDIR/man1
     mkdir -p $MANDIR/man5
@@ -140,7 +139,6 @@ install ()
     mkdir -p $OBJDIR
     mkdir -p $THEMEDIR
     mkdir -p $KEYMAPDIR
-    chmod 1777 $LOGDIR
   fi
   
   # ccfe.pl is installed UNMODIFIED: it resolves its paths at runtime from its

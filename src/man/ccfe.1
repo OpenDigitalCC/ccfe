@@ -473,8 +473,10 @@ Implemented, bud not yet documented!
 logging can be used by users to record the their actions, but is
 generally used to records detailed trace information useful when developing
 new menus or forms.
-Every user have a separate and private log file in the LOG_DIR_PLACEHOLDER
-directory, and the detail of the informations recorded can be specified
+Every user have a separate and private log file,
+\fC$XDG_STATE_HOME/ccfe/ccfe.log\fR (see \fBlog_fname\fR in
+.BR ccfe.conf (5)),
+and the detail of the informations recorded can be specified
 in the \fBlog_level\fR parameter of the
 .BR ccfe.conf (5)
 configuration file.
@@ -616,7 +618,7 @@ Instance messages configuration.
 For example: \fCMSG_DIR_PLACEHOLDER/C/foo\fR
 
 .TP
-\fCLOG_DIR_PLACEHOLDER/$USER.log\fR
+\fC$XDG_STATE_HOME/ccfe/ccfe.log\fR
 User activity logs (if enabled), useful for debug developing new forms and menus,
 form field values backup before changes and audit.
 

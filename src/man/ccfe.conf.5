@@ -297,12 +297,26 @@ Examples:
 .fi
 
 
+.SS log_fname
+.PP
+The log file. By default each user logs to a private file,
+\fC$XDG_STATE_HOME/ccfe/ccfe.log\fR (\fC~/.local/state/ccfe/ccfe.log\fR), in a
+directory created with mode 0700; the file has mode 0600 and is never opened
+through a symbolic link. A path set here replaces the default. If the log
+cannot be opened, \fBccfe\fR says so at start-up.
+.PP
+Values of hidden fields are written to the log as \fB****\fR.
+.PP
+Required: No
+
 .SS permit_debug
 .PP
 If \fBYES\fR, users can enable debugging messages in their logfiles by invoking \fBccfe\fR
 with \fB-d\fR option. Please see the
 .BR ccfe (1)
 manpage.
+.PP
+The default is \fBYES\fR, and \fBNO\fR in restricted mode.
 .PP
 Values:
 .BR YES | NO
