@@ -98,6 +98,52 @@ ops                                      # runs the "ops" tree, reads ops.conf
 This makes CCFE a natural way to give a team (or a constrained login) a
 purpose-built menu without touching the default `ccfe` one.
 
+An instance opens `<name>.menu` (or `<name>.form`) from its object path when
+there is one, and `ccfe.menu` otherwise. Its messages come from the default
+set unless a `msg/<lang>/<name>` file exists.
+
+### Running a menu tree as its own instance
+
+A menu tree can live in another repository (a deployment repo with an
+`operator-menu/` directory holding `ops.menu`, `ops.d/*.form` and so on) and be
+installed on a host as an instance. `ccfe-build install-instance` does the
+whole job in one command:
+
+```sh
+ccfe-build install-instance ops --from operator-menu            # for me: ~/.local/...
+sudo ccfe-build install-instance ops --from operator-menu --system --restricted
+ops                                                             # opens ops.menu
+```
+
+It
+
+- checks every menu and form in the tree with `ccfe -k -W` first, and installs
+  nothing if one of them fails, or if the tree holds anything but plain files
+  and directories (a `.git` directory is left out of the copy);
+- copies the tree into the instance's object directory, `NAME` under
+  `~/.local/share/ccfe/` (`--user`, the default) or under the system objects
+  directory (`--system`, which only root may run), replacing an earlier copy by
+  renames;
+- writes `NAME.conf` beside the config (`~/.config/ccfe/` or the system etc
+  directory), with `restricted = yes` for `--restricted`;
+- links `NAME` to the ccfe program, in `~/.local/bin` or `/usr/local/bin`
+  (`--bin DIR` chooses another directory).
+
+With `--system` the installed tree is owned by root with modes 0755 and 0644,
+and the result is checked with the rule restricted mode reads by (an object
+directory counts only when it, and every directory above it, is owned by root
+or by the owner of the installed program and is not writable by group or
+others); an install that fails the check is removed again. That is why
+`--restricted` needs `--system`: restricted mode reads no per-user directory.
+`ccfe-build check-trusted [-r] PATH...` runs the same check on any path.
+
+Running the command again with a changed tree replaces the objects.
+`ccfe-build uninstall-instance NAME [--system]` takes away what the install
+made and nothing else: the paths are recorded in `NAME.instance` next to the
+config file, and the command refuses a record that names anything other than
+the instance's own paths. An object directory, config file or link that is
+already there and was not installed this way is never overwritten.
+
 ## Restricted mode
 
 For constrained deployments (a kiosk, an operator console, a restricted
@@ -362,6 +408,10 @@ so dropdowns can be driven by live data.
 * `sysmon.item` — the one item that grafts `sysmon` onto the `demo` menu,
 * its own `install.sh`.
 
+A tree of your own that should not graft onto another menu but run as a
+front-end of its own is installed as an instance instead (see *Running a menu
+tree as its own instance* above).
+
 Install it and run it:
 
 ```sh
@@ -376,13 +426,30 @@ The quickest start is a per-user menu. Create
 `~/.local/share/ccfe/ccfe/mytools.menu`:
 
 ```
-title { My tools }
-item { id=DISK  descr=Disk usage          action=run:df -h }
-item { id=LOGS  descr=Tail the syslog      action=run:tail -n 200 /var/log/syslog }
-item { id=NET   descr=Network connections  action=run:ss -tunap }
+title {
+  My tools
+}
+item {
+  id     = DISK
+  descr  = Disk usage
+  action = run:df -h
+}
+item {
+  id     = LOGS
+  descr  = Tail the syslog
+  action = run:tail -n 200 /var/log/syslog
+}
+item {
+  id     = NET
+  descr  = Network connections
+  action = run:ss -tunap
+}
 ```
 
-then run `ccfe mytools`. See the manual pages under `src/man/` (or
+Each attribute goes on its own line: a one-line `item { id=DISK descr=... }`
+reads the whole line as the id.
+
+Then run `ccfe mytools`. See the manual pages under `src/man/` (or
 `man ccfe`, `man ccfe_menu`, `man ccfe_form` after install) for the full
 file-format reference, and `ccfe-plugin-sysmon` for forms and `list_cmd`
 dropdowns.
@@ -406,9 +473,22 @@ error is shown plainly.
 Validate a menu or form without opening the UI (useful for authors and CI):
 
 ```sh
-ccfe -k mytools          # OK: menu "mytools" -- title "...", 3 item(s)
-ccfe -k sysmon.d/sar     # checks a form; exits non-zero on a parse error
+ccfe -k mytools          # OK: menu "mytools" -- title "My tools", 3 item(s)
+ccfe -k sysmon.d/sar     # checks a form; exits non-zero on a mistake
+ccfe -k -W mytools       # -W (--strict): a warning fails the check too
 ```
+
+`-k` exits 0 when the object is sound, 1 when it is not and 2 when the name is
+not on the search path. It reports each mistake as an `ERROR` line, with the
+file and line where it is known, and exits 1 on any of: a parse error; a menu
+or form with an empty title; an item with no description; an item or form with
+no action; an unknown verb or an option the verb does not take (`rnu:`,
+`run(cnofirm):`; `argv` is for `run`, `wait_key` for `system`); an action
+verb that needs an argument and has none; a list field whose `list_cmd` source
+is none of `command:`, `const:` or `json(...):`. The checks for a placeholder
+written inside quotes (`'%{ID}'`) and for a field option ending in a quote are
+`WARNING` lines: they exit 0, and exit 1 under `-W`. Use `-W` in CI and when
+installing a menu tree for others.
 
 ## Backing up & version-controlling your setup
 

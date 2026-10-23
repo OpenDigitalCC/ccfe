@@ -22,6 +22,24 @@
 #   ccfe-build chown      NAME USER[:GROUP] # change ownership of one of my objects
 #   ccfe-build list-objects                # object names (for a list_cmd)
 #   ccfe-build list-users / list-groups    # local users / groups (for a list_cmd)
+#   ccfe-build install-instance NAME --from DIR [--system|--user] [--restricted]
+#                                    [--bin DIR]
+#   ccfe-build uninstall-instance NAME [--system|--user]
+#   ccfe-build check-trusted PATH...       # would restricted mode read PATH?
+#
+# install-instance installs the menu tree in DIR (a directory of NAME.menu,
+# *.form, *.d/ ... kept in another repository) as its own instance NAME: it
+# checks every object with `ccfe -k -W` first and installs nothing if one
+# fails; copies DIR to the objects directory of instance NAME (--user, the
+# default: ~/.local/share/ccfe/NAME; --system, run by root: the system objects
+# directory, root-owned, modes 0755/0644, checked with the trust rule restricted
+# mode applies); writes NAME.conf next to it (restricted = yes for
+# --restricted, which needs --system: restricted mode reads no per-user
+# directory); and links NAME to the ccfe program (~/.local/bin or
+# /usr/local/bin, or --bin DIR).  The instance starts at NAME.menu (or
+# NAME.form), else ccfe.menu.  Running it again replaces the objects; paths it
+# made are listed in NAME.instance beside the config, and uninstall-instance
+# removes those paths and nothing else.
 #
 # MENU, FORM and NAME arguments are plain names (letters, digits, _ . -).  Each
 # change is built beside the target, checked with `ccfe -k`, and only then moved
@@ -39,7 +57,7 @@ cfgdir="${XDG_CONFIG_HOME:-$HOME/.config}/$realname"
 conf="$cfgdir/$realname.conf"
 
 # The CCFE binary (set by ccfe for its children; else found on PATH).
-ccfe="${CCFE_BIN_DIR:-}/ccfe"
+ccfe="${CCFE_BIN_DIR:-${0%/*}}/ccfe"
 [ -x "$ccfe" ] || ccfe=ccfe
 
 die() { echo "ccfe-build: $*" >&2; exit 1; }
@@ -85,11 +103,20 @@ stage_begin() {
   mkdir "$stage"
 }
 
-# stage_commit NAME EXT -- validate "$stage/NAME.EXT"; on success move it over
-# $objdir/NAME.EXT.  On failure the checker's message is shown and the original
-# is left as it was.
+# stage_commit NAME EXT [draft] -- validate "$stage/NAME.EXT"; on success move
+# it over $objdir/NAME.EXT.  On failure the checker's message is shown and the
+# original is left as it was.  A form that is still being built has no action
+# yet, which `ccfe -k` rejects: with "draft" such a form is checked with a
+# placeholder action added to a copy, and moved without it.
 stage_commit() {
-  if "$ccfe" -k "$1" -l "$stage"; then
+  chk=$stage
+  if [ "${3:-}" = draft ] && ! grep -q '^[[:space:]]*action[[:space:]]*{' "$stage/$1$2"; then
+    mkdir "$stage/draft"
+    cp "$stage/$1$2" "$stage/draft/$1$2"
+    printf 'action { run:true }\n' >> "$stage/draft/$1$2"
+    chk=$stage/draft
+  fi
+  if "$ccfe" -k "$1" -l "$chk"; then
     mv -f "$stage/$1$2" "$objdir/$1$2"
     chmod 0644 "$objdir/$1$2"
   else
@@ -136,13 +163,283 @@ set_in_block() {
   )
 }
 
+# ---- instances (install-instance / uninstall-instance / check-trusted) ------
+
+# The ccfe program this helper belongs to, as an absolute path (the symlink an
+# instance gets points at it).
+ccfe_program() {
+  case "$ccfe" in
+    /*) printf '%s\n' "$ccfe" ;;
+    *) command -v "$ccfe" || die "ccfe not found (set CCFE_BIN_DIR or fix PATH)" ;;
+  esac
+}
+
+ccfe_dir() {   # ccfe_dir ETC_DIR|OBJ_DIR|LIB_DIR
+  "$ccfe" -c 2>/dev/null | sed -n "s/^$1=//p" | sed -n 1p
+}
+
+# instance_paths NAME SCOPE -- set objroot (where the instance folder lives),
+# cfgroot (its NAME.conf and NAME.instance), defbin, and the three paths an
+# instance owns, for SCOPE user|system.
+instance_paths() {
+  case "$2" in
+    user)
+      objroot="${XDG_DATA_HOME:-$HOME/.local/share}/$realname"
+      cfgroot=$cfgdir
+      defbin="$HOME/.local/bin"
+      ;;
+    system)
+      objroot=$(ccfe_dir OBJ_DIR)
+      cfgroot=$(ccfe_dir ETC_DIR)
+      if [ -z "$objroot" ] || [ -z "$cfgroot" ]; then
+        die "cannot learn the system directories from \"$ccfe -c\""
+      fi
+      defbin=/usr/local/bin
+      ;;
+    *) die "unknown scope \"$2\"" ;;
+  esac
+  objdest="$objroot/$1"
+  confdest="$cfgroot/$1.conf"
+  manifest="$cfgroot/$1.instance"
+}
+
+# check_trusted [-r] PATH... -- exit 0 when restricted mode would read every
+# PATH: it and every directory above it owned by root (or by the owner of the
+# installed program) and not writable by group or others.  This is
+# CCFE::Restrict's own predicate, the one ccfe applies.  -r also checks
+# everything below a directory PATH.
+check_trusted() {
+  walk=0
+  if [ "${1:-}" = "-r" ]; then walk=1; shift; fi
+  prog=$(ccfe_program)
+  real=$(perl -MCwd=abs_path -e 'print abs_path($ARGV[0])' "$prog") || return 1
+  realdir=${real%/*}
+  libdir=$(ccfe_dir LIB_DIR)
+  perl -I"$libdir/perl5" -I"$libdir" -I"$realdir/lib" -I"$realdir/../lib/perl5" \
+    -MCCFE::Restrict -MFile::Find -e '
+      my ( $prog, $walk ) = ( shift, shift );
+      my $uids = CCFE::Restrict::trusted_uids( ( stat $prog )[4] );
+      my ( $bad, @paths ) = (0);
+      for my $p (@ARGV) {
+          push @paths, $p;
+          find( { no_chdir => 1, wanted => sub { push @paths, $File::Find::name } }, $p )
+            if $walk and -d $p;
+      }
+      for my $p (@paths) {
+          next if CCFE::Restrict::path_trusted( $p, $uids );
+          print STDERR "$p: not trusted (it and every directory above it must be owned by root or the owner of ccfe, and not writable by group or others)\n";
+          $bad = 1;
+      }
+      exit $bad;
+    ' "$real" "$walk" "$@"
+}
+
+# The objects a tree holds, one name per line: NAME (NAME.menu or NAME.form) and
+# NAME.d/FORM.
+tree_objects() {
+  for f in "$1"/*.menu "$1"/*.form "$1"/*.d/*.form; do
+    [ -e "$f" ] || continue
+    r=${f#"$1"/}
+    case "$r" in
+      *.menu) echo "${r%.menu}" ;;
+      *.form) echo "${r%.form}" ;;
+    esac
+  done
+}
+
+# check_tree DIR < names -- `ccfe -k -W` on each name; fails if any does.
+check_tree() {
+  bad=0
+  while IFS= read -r o; do
+    "$ccfe" -W -l "$1" -k "$o" >/dev/null || bad=1
+  done
+  return "$bad"
+}
+
+# track_mkdir DIR -- mkdir -p, remembering in $created each directory that did
+# not exist (top-down) so that uninstall-instance can take them away again.
+created=
+track_mkdir() {
+  d=$1; missing=
+  while [ ! -d "$d" ] && [ -n "$d" ]; do
+    missing="$d$nl$missing"
+    d=${d%/*}
+  done
+  mkdir -p "$1"
+  created="$created$missing"
+}
+
+install_instance() {
+  name=${1:-}
+  if [ $# -gt 0 ]; then shift; fi
+  valid_name "$name" || die "invalid instance name \"$name\" (use letters, digits, _ . -)"
+  [ "$name" != "$realname" ] || die "the instance name cannot be \"$realname\", the default one"
+  from=; scope=user; restricted=no; bindir=
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --from) [ $# -ge 2 ] || die "--from needs a directory"; from=$2; shift 2 ;;
+      --bin) [ $# -ge 2 ] || die "--bin needs a directory"; bindir=$2; shift 2 ;;
+      --system) scope=system; shift ;;
+      --user) scope=user; shift ;;
+      --restricted) restricted=yes; shift ;;
+      *) die "install-instance: unknown argument \"$1\"" ;;
+    esac
+  done
+  [ -n "$from" ] || die "install-instance needs --from DIR"
+  [ -d "$from" ] || die "no such directory: $from"
+  if [ "$scope" = system ] && [ "$(id -u)" != 0 ]; then
+    die "--system installs into the system directories and must be run by root"
+  fi
+  if [ "$scope" = user ] && [ "$restricted" = yes ]; then
+    die "--restricted needs --system: restricted mode reads no per-user directory"
+  fi
+  instance_paths "$name" "$scope"
+  [ -n "$bindir" ] || bindir=$defbin
+  case "$bindir" in /*) : ;; *) die "--bin must be an absolute directory" ;; esac
+  link="$bindir/$name"
+
+  # The tree must be plain files and directories: a link could lead out of it.
+  odd=$(find "$from" -name .git -prune -o \( -type l -o \( ! -type f ! -type d \) \) -print | sed -n 1p)
+  [ -z "$odd" ] || die "$odd: the tree may hold only plain files and directories"
+
+  # There must be an object to start at, and every object must pass
+  # `ccfe -k -W`; nothing is touched before that.
+  start=
+  for cand in "$name" "$realname"; do
+    if [ -e "$from/$cand.menu" ] || [ -f "$from/$cand.form" ]; then start=$cand; break; fi
+  done
+  [ -n "$start" ] || die "$from holds neither $name.menu nor $realname.menu: the instance would have nothing to open"
+  tree_objects "$from" | check_tree "$from" || die "the tree in $from does not pass ccfe -k -W; nothing installed"
+
+  # What is there must be ours (or absent).
+  owned=0
+  if [ -f "$manifest" ]; then owned=1; fi
+  if [ "$owned" = 0 ]; then
+    for existing in "$objdest" "$confdest" "$link"; do
+      if [ -e "$existing" ] || [ -L "$existing" ]; then
+        die "$existing exists and was not installed by install-instance; nothing changed"
+      fi
+    done
+  elif [ -e "$link" ] && [ ! -L "$link" ]; then
+    die "$link is not a symbolic link any more; nothing changed"
+  fi
+  if [ "$scope" = system ]; then
+    # The directories the instance goes into must themselves be trusted.
+    d=$objroot; while [ ! -d "$d" ]; do d=${d%/*}; done
+    e=$cfgroot; while [ ! -d "$e" ]; do e=${e%/*}; done
+    check_trusted "$d" "$e" || die "the system directories are not trusted; nothing changed"
+  fi
+
+  prog=$(ccfe_program)
+  prev=
+  if [ "$owned" = 1 ]; then prev=$(sed -n 's/^mkdir //p' "$manifest"); fi
+  track_mkdir "$objroot"
+  track_mkdir "$cfgroot"
+  track_mkdir "$bindir"
+  stage="$objroot/.stage.$name.$$"
+  rm -rf "$stage"
+  cp -R "$from" "$stage"
+  rm -rf "$stage/.git"
+  find "$stage" -type d -exec chmod 0755 {} +
+  find "$stage" -type f -exec chmod 0644 {} +
+  if [ "$scope" = system ]; then
+    chown -R root:root "$stage" || die "cannot give $stage to root"
+  fi
+
+  # Replace the folder by renames: the old one is moved aside, the new one put
+  # in its place, then the old one removed.
+  old="$objroot/.old.$name.$$"
+  rm -rf "$old"
+  if [ -e "$objdest" ]; then mv "$objdest" "$old"; fi
+  mv "$stage" "$objdest"
+  stage=
+  rm -rf "$old"
+
+  {
+    echo "# Instance \"$name\", written by ccfe-build install-instance."
+    echo "# Running install-instance again rewrites this file."
+    echo "global {"
+    echo "  restricted = $restricted"
+    echo "}"
+  } > "$confdest.tmp.$$"
+  chmod 0644 "$confdest.tmp.$$"
+  mv -f "$confdest.tmp.$$" "$confdest"
+
+  ln -sfn "$prog" "$link"
+
+  {
+    echo "# ccfe-build install-instance $name: uninstall-instance removes these paths"
+    echo "scope $scope"
+    echo "dir $objdest"
+    echo "file $confdest"
+    echo "link $link"
+    { printf '%s\n' "$prev"; printf '%s' "$created"; } | sed -n '/./s/^/mkdir /p'
+  } > "$manifest.tmp.$$"
+  chmod 0644 "$manifest.tmp.$$"
+  mv -f "$manifest.tmp.$$" "$manifest"
+
+  if [ "$scope" = system ]; then
+    if ! check_trusted -r "$objdest" "$confdest"; then
+      uninstall_instance "$name" --system || true
+      die "the installed tree is not trusted by restricted mode; removed again"
+    fi
+  fi
+  echo "Installed instance \"$name\" ($scope): $link -> $prog"
+  echo "  objects:   $objdest"
+  echo "  config:    $confdest (restricted = $restricted)"
+  echo "  starts at: $start"
+}
+
+uninstall_instance() {
+  name=${1:-}
+  if [ $# -gt 0 ]; then shift; fi
+  valid_name "$name" || die "invalid instance name \"$name\""
+  scope=user
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --system) scope=system; shift ;;
+      --user) scope=user; shift ;;
+      *) die "uninstall-instance: unknown argument \"$1\"" ;;
+    esac
+  done
+  instance_paths "$name" "$scope"
+  [ -f "$manifest" ] || die "no installed instance \"$name\" ($scope): $manifest not found"
+  # Remove exactly what the manifest lists, and nothing it does not: first
+  # check that the listed paths are the ones this NAME and scope give.
+  link=$(sed -n 's/^link //p' "$manifest" | sed -n 1p)
+  case "$link" in
+    */"$name") : ;;
+    *) die "$manifest has no usable link entry; nothing removed" ;;
+  esac
+  while read -r kind path; do
+    case "$kind" in
+      dir)   [ "$path" = "$objdest" ] || die "$manifest lists $path, not $objdest; nothing removed" ;;
+      file)  [ "$path" = "$confdest" ] || die "$manifest lists $path, not $confdest; nothing removed" ;;
+      mkdir) case "$objdest$nl$confdest$nl$link" in
+               *"$path"/*) : ;;
+               *) die "$manifest lists the directory $path, which holds none of the instance; nothing removed" ;;
+             esac ;;
+    esac
+  done < "$manifest"
+  rm -rf "$objdest"; echo "Removed $objdest"
+  rm -f "$confdest"; echo "Removed $confdest"
+  if [ -L "$link" ]; then rm -f "$link"; echo "Removed $link"; fi
+  # Directories install-instance made, deepest first, if they are empty now
+  # (the manifest goes first: it lives in one of them).
+  made=$(sed -n 's/^mkdir //p' "$manifest" | sed '1!G;h;$!d')
+  rm -f "$manifest"; echo "Removed $manifest"
+  printf '%s\n' "$made" | while read -r d; do
+    if [ -n "$d" ] && rmdir "$d" 2>/dev/null; then echo "Removed $d"; fi
+  done
+}
+
 cmd=${1:-}
 [ -n "$cmd" ] || die "no command (try: new-menu, add-item, new-form, add-field, set-action, set-config, list)"
 shift
 
 case "$cmd" in
   new-menu | add-item | edit-item | new-form | add-field | set-action \
-    | set-config | set-var | chown)
+    | set-config | set-var | chown | install-instance | uninstall-instance)
     refuse_if_restricted
     ;;
 esac
@@ -225,7 +522,7 @@ case "$cmd" in
     [ -e "$f" ] && die "form already exists: $f"
     stage_begin
     printf 'title {\n  %s\n}\n' "$title" > "$stage/$name.form"
-    stage_commit "$name" .form
+    stage_commit "$name" .form draft
     echo "Created form: $f  (add fields, then set-action)"
     ;;
 
@@ -240,7 +537,7 @@ case "$cmd" in
     cp "$f" "$stage/$name.form"
     printf 'field {\n  id    = %s\n  len   = 20\n  type  = %s\n  label = %s\n}\n' \
       "$id" "$type" "$label" >> "$stage/$name.form"
-    stage_commit "$name" .form
+    stage_commit "$name" .form draft
     echo "Added field \"$id\" ($type) to form \"$name\""
     ;;
 
@@ -359,6 +656,19 @@ case "$cmd" in
       echo "Changed owner of $t to $owner"
     done
     [ "$found" = 1 ] || die "no object named \"$name\" under $objdir"
+    ;;
+
+  install-instance)
+    install_instance "$@"
+    ;;
+
+  uninstall-instance)
+    uninstall_instance "$@"
+    ;;
+
+  check-trusted)
+    [ $# -gt 0 ] || die "check-trusted needs PATH..."
+    check_trusted "$@"
     ;;
 
   *)

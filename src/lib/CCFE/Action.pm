@@ -25,6 +25,24 @@ use v5.36;
 
 our $VERSION = '2.4';
 
+# The action grammar in one table, read by `ccfe -k` (CCFE::Lint).  `where`
+# lists the object kinds the verb dispatches in (do_menu and do_form do not
+# share every verb), `args` says whether the verb needs an argument after the
+# colon, `opts` the options only this verb takes; `confirm` and `log` apply to
+# every verb.
+our @COMMON_OPTS = qw( confirm log );
+our %VERB        = (
+    menu   => { where => [qw(menu)],      args => 1, opts => [] },
+    form   => { where => [qw(menu form)], args => 1, opts => [] },
+    run    => { where => [qw(menu form)], args => 1, opts => ['argv'] },
+    system => { where => [qw(menu form)], args => 1, opts => ['wait_key'] },
+    exec   => { where => [qw(menu form)], args => 1, opts => [] },
+    reload => { where => [qw(menu)],      args => 0, opts => [] },
+    theme  => { where => [qw(menu)],      args => 0, opts => [] },
+    keymap => { where => [qw(menu)],      args => 0, opts => [] },
+    search => { where => [qw(menu)],      args => 0, opts => [] },
+);
+
 sub parse ($str) {
     my ( $head, $args ) = split /:/, $str // '', 2;
     $head //= '';
@@ -38,6 +56,45 @@ sub parse ($str) {
     }
     my @opts = defined $optstr ? split( /,\s*/, $optstr ) : ();
     return { verb => $verb, opts => \@opts, args => $args };
+}
+
+# lint($str, $where) -> list of problem texts for an action string in a menu
+# ($where = 'menu') or a form ($where = 'form'): a head that is not
+# VERB[(opts)], an unknown verb, a verb that does not apply in $where, an
+# option the verb does not take, a missing argument.  An empty list means the
+# action is well formed.  A missing or blank action is the caller's to report.
+sub lint ( $str, $where = 'menu' ) {
+    my $act = parse($str);
+    return (
+        qq{malformed action "$str" (expected VERB or VERB(OPTIONS), then a colon and the arguments)}
+    ) unless defined $act->{verb};
+
+    my $verb = $act->{verb};
+    my $def  = $VERB{$verb}
+      or return ( sprintf 'unknown verb "%s" (known: %s)',
+        $verb, join( ', ', sort keys %VERB ) );
+    return (qq{verb "$verb" does not apply in a $where})
+      unless grep { $_ eq $where } @{ $def->{where} };
+
+    my @p;
+    my %ok = map { $_ => 1 } @COMMON_OPTS, @{ $def->{opts} };
+    for my $opt ( grep { length } @{ $act->{opts} } ) {
+        next if $ok{$opt};
+        my ($owner) =
+          grep {
+            grep { $_ eq $opt }
+              @{ $VERB{$_}{opts} }
+          } sort keys %VERB;
+        push @p,
+          defined $owner
+          ? qq{the $opt option applies to $owner only: $str}
+          : sprintf 'unknown option "%s" for verb "%s" (valid: %s)',
+          $opt, $verb, join( ', ', sort keys %ok );
+    }
+    my $has_args = defined $act->{args} && $act->{args} =~ /\S/;
+    push @p, qq{verb "$verb" needs an argument after the colon}
+      if $def->{args} && !$has_args;
+    return @p;
 }
 
 1;
@@ -93,6 +150,14 @@ C<:>.
 The head is leading-whitespace-trimmed before matching. A head that is not
 C<word> or C<word(opts)> yields C<< verb => undef, opts => [] >>, so the caller's
 verb dispatch simply finds no match - exactly the previous behaviour.
+
+=head2 lint
+
+    my @problems = CCFE::Action::lint( $str, 'menu' );   # or 'form'
+
+Checks an action string against the verb table (C<%CCFE::Action::VERB>, the one
+place that lists the verbs, where each applies, and the options each takes) and
+returns the problem texts, empty when the action is well formed.
 
 =head1 SEE ALSO
 

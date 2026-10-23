@@ -52,14 +52,27 @@ scripting, inspection and continuous-integration checks of object files.
 Display help message and exit.
 .TP
 \fB-k \fINAME\fR\fR
-Check that the menu or form \fINAME\fR parses correctly, then exit with a status
-reflecting the result. No terminal is required; intended for validating object
-files in build pipelines.
-For a form it also prints a WARNING line with the file and line for each
+Check the menu or form \fINAME\fR, then exit with a status reflecting the
+result: 0 when it is sound, 1 when it is not, 2 when \fINAME\fR is not on the
+search path. No terminal is required; intended for validating object files in
+build pipelines.
+Each mistake is an \fBERROR\fR line with the file and line where known, and
+the exit status is 1. The mistakes are: a parse error; an empty title; an
+item with no description; an item or form with no action; an unknown action
+verb, or an option the verb does not take (\fCrnu:\fR, \fCrun(cnofirm):\fR;
+\fBargv\fR is for \fBrun\fR, \fBwait_key\fR for \fBsystem\fR); a verb that
+needs an argument and has none; a form action using a verb only menus have; a
+\fBlist_cmd\fR whose source is not \fBcommand\fR, \fBconst\fR or
+\fBjson(...)\fR.
+For a form it also prints a \fBWARNING\fR line with the file and line for each
 placeholder written inside shell quotes (such as \fC'%{ID}'\fR) and for each field
 option that ends in a quote character: both would quote a value twice, because a
 placeholder is replaced by a safely quoted shell word (see
 .BR ccfe_form (5)).
+A warning leaves the exit status at 0 unless \fB-W\fR is given.
+.TP
+\fB-W\fR, \fB--strict\fR
+With \fB-k\fR, treat a warning as an error: the exit status is 1.
 .TP
 \fB-l \fIPATH\fR\fR
 Override the configured library directories (global and user) to search for menus and forms to load:
@@ -483,7 +496,24 @@ Not yet supported. Actually, you can only translate messages in the
 \fIccfe messages definition file\fR \fCMSG_DIR_PLACEHOLDER/C/ccfe\fR.
 
 .SH APPLICATION INSTANCES
-Implemented, bud not yet documented!
+\fBccfe\fR takes its menu search path and its configuration file from the name
+it is called by. A link to the program under another name, for example
+\fCops\fR, is an \fIinstance\fR: it reads \fCETC_DIR_PLACEHOLDER/ops.conf\fR and
+the user's \fIops.conf\fR, and searches the \fIops\fR folder of the system
+objects directory, then of the user's. With no \fISHORTCUT\fR it opens
+\fIops.menu\fR or \fIops.form\fR when there is one, otherwise \fIccfe.menu\fR.
+Messages come from \fCMSG_DIR_PLACEHOLDER/LOCALE_ID/ops\fR when that file exists,
+otherwise from the default set.
+.PP
+.B ccfe-build install-instance
+\fINAME\fR \fB--from\fR \fIDIR\fR [\fB--system\fR|\fB--user\fR]
+[\fB--restricted\fR] [\fB--bin\fR \fIDIR\fR]
+installs a menu tree kept elsewhere as an instance: it checks the tree with
+\fBccfe -k -W\fR, copies it, writes \fINAME\fR.conf and links \fINAME\fR to
+the program. With \fB--system\fR (root only) the tree is root-owned and checked
+against the rule restricted mode applies to object directories.
+\fBccfe-build uninstall-instance\fR \fINAME\fR removes what the install made.
+See the README for the details.
 
 .SH LOGGING
 .B ccfe

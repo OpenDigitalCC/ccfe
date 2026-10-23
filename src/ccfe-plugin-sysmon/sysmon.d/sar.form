@@ -20,6 +20,9 @@
 #
 
 # Made for sysstat version 9.0.3 (Ubuntu 9.10)
+title {
+  Report system activity information
+}
 
 field {
   id     = DELAY

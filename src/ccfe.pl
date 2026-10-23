@@ -62,6 +62,7 @@ use CCFE::MenuFile ();    # pure .menu/.item parser (see load_menu)
 use CCFE::FormFile ();    # pure .form parser (see load_form)
 use CCFE::Config   ();    # pure .conf section tokenizer (see load_config)
 use CCFE::Action   ();    # pure action-string parser (see do_menu/do_form)
+use CCFE::Lint     ();    # structure checks behind `ccfe -k`
 use CCFE::ListJSON ();    # the json(...) list_cmd source (see form_value_list)
 use CCFE::Subst    ();    # the one %{...} substitution engine (see do_form)
 use CCFE::Layout   ();    # pure form value-column/page geometry (see do_form)
@@ -541,6 +542,7 @@ $DESCR.
     -R        : force Restricted (kiosk) mode for this run (--restricted)
     -s        : print available Shortcuts and exit
     -v        : print Version informations and exit
+    -W        : with -k, treat warnings as errors (--strict)
 
   SHORTCUT: initial form or menu name (without extension)
 
@@ -938,6 +940,9 @@ sub get_lang_id {
 sub load_msgs {
     my $id;
     my $fname = "$MSGDIR/$LANG_ID/$CALLNAME";
+
+    # An instance without messages of its own uses the default ones.
+    $fname = "$MSGDIR/$LANG_ID/$REALNAME" unless -f $fname;
 
     my @msg_id = qw(NULL_LIST_MSG
       NULL_LIST_TITLE
@@ -6586,8 +6591,42 @@ sub lint_form_object {
     return @msgs;
 }
 
+# The files load_menu / load_form read for object NAME with extension EXT, in
+# reading order (a dynamic menu is a directory: definition, then its *.item).
+sub object_files {
+    my ( $name, $ext ) = @_;
+    for my $dir (@mf_path) {
+        my $f = "$dir/$name$ext";
+        next unless -e $f;
+        return -d $f ? glob("$f/$DMENU_DEF_FNAME $f/*.item") : ($f);
+    }
+    return;
+}
+
+# "FILE:LINE: " for each CCFE::Lint problem, found by walking the blocks of the
+# files that were read; plain text when the position cannot be told.
+sub lint_messages {
+    my ( $files, @problems ) = @_;
+    my @fb;
+    for my $file ( @{$files} ) {
+        open( my $fh, '<', $file ) or next;
+        local $/ = undef;
+        my $text = <$fh>;
+        close($fh);
+        push @fb, [ $file, CCFE::Lint::blocks( $text // '' ) ];
+    }
+    return map {
+        my ( $file, $line ) = CCFE::Lint::locate( \@fb, $_ );
+        ( defined $file ? "$file" . ( $line ? ":$line" : '' ) . ': ' : '' )
+          . $_->{text}
+    } @problems;
+}
+
 # Parse-check a menu or form by name (the `-k` linter).  Returns an exit code:
-# 0 = parses cleanly, 1 = parse error, 2 = not found on the search path.
+# 0 = parses cleanly, 1 = parse error or a mistake CCFE could not run (see
+# CCFE::Lint), or, with -W, a warning too; 2 = not found on the search path.
+# Mistakes are ERROR lines, FILE:LINE where known; the substitution checks are
+# WARNING lines, which fail the check only under -W (--strict).
 sub check_shortcut {
     my ($name) = @_;
     my $ext = get_shortcut($name);
@@ -6597,49 +6636,54 @@ sub check_shortcut {
         return 2;
     }
     my $is_menu = ( $ext eq $MENUEXT );
+    my $kind    = $is_menu ? 'menu' : 'form';
     my ( %menu, %form );    # filled by load_menu / load_form (M7 Phase 2-3)
     my $es =
       $is_menu
       ? load_menu( $name, \%menu )
       : load_form( $name, undef, \%form );
-    if ( $es == $ES_NO_ERR ) {
-        my @acts =
-          $is_menu
-          ? map { $_->{action} } @{ $menu{items} || [] }
-          : ( $form{action} );
-        for my $str (@acts) {
-            next unless defined $str and length $str;
-            my $act = CCFE::Action::parse($str);
-            next unless grep { $_ eq 'argv' } @{ $act->{opts} };
-            next if defined $act->{verb} and $act->{verb} eq 'run';
-            printf STDERR
-              "ERROR: %s \"%s\": the argv option applies to run only: %s\n",
-              ( $is_menu ? 'menu' : 'form' ), $name, $str;
-            return 1;
-        }
-        my $kind  = $is_menu ? 'menu'       : 'form';
-        my $title = $is_menu ? $menu{title} : $form{title};
-        my $count =
-          $is_menu
-          ? scalar( @{ $menu{items}  || [] } )
-          : scalar( @{ $form{fields} || [] } );
-        my $unit = $is_menu ? 'item(s)' : 'field(s)';
-        unless ($is_menu) {
-            for my $dir (@mf_path) {
-                my $fname = "$dir/$name$FORMEXT";
-                next unless -f $fname;
-                print STDERR "WARNING: form \"$name\": $_\n"
-                  for lint_form_object( \%form, $fname );
-                last;
-            }
-        }
-        printf "OK: %s \"%s\" -- title \"%s\", %d %s\n", $kind, $name,
-          ( defined $title ? $title : '' ), $count, $unit;
-        return 0;
+    if ( $es != $ES_NO_ERR ) {
+        printf STDERR "ERROR: %s \"%s\": %s\n", $kind, $name,
+          ( $es_str[$es] || "parse error ($es)" );
+        return 1;
     }
-    printf STDERR "ERROR: %s \"%s\": %s\n", ( $is_menu ? 'menu' : 'form' ),
-      $name, ( $es_str[$es] || "parse error ($es)" );
-    return 1;
+
+    my @files = object_files( $name, $ext );
+    my @errs  = lint_messages( \@files,
+        $is_menu
+        ? CCFE::Lint::menu_problems( \%menu )
+        : CCFE::Lint::form_problems( \%form ) );
+    if (@errs) {
+        print STDERR "ERROR: $kind \"$name\": $_\n" for @errs;
+        return 1;
+    }
+
+    my $title = $is_menu ? $menu{title} : $form{title};
+    my $count =
+      $is_menu
+      ? scalar( @{ $menu{items}  || [] } )
+      : scalar( @{ $form{fields} || [] } );
+    my $unit  = $is_menu ? 'item(s)' : 'field(s)';
+    my $warns = 0;
+    unless ($is_menu) {
+        for my $dir (@mf_path) {
+            my $fname = "$dir/$name$FORMEXT";
+            next unless -f $fname;
+            for ( lint_form_object( \%form, $fname ) ) {
+                print STDERR "WARNING: form \"$name\": $_\n";
+                $warns++;
+            }
+            last;
+        }
+    }
+    if ( $warns and defined $options{W} ) {
+        print STDERR "ERROR: $kind \"$name\": $warns warning(s), and -W treats"
+          . " a warning as an error\n";
+        return 1;
+    }
+    printf "OK: %s \"%s\" -- title \"%s\", %d %s\n", $kind, $name,
+      ( defined $title ? $title : '' ), $count, $unit;
+    return 0;
 }
 
 # A field's type bitmask -> a stable name for machine-readable output.
@@ -6915,17 +6959,18 @@ $Getopt::Std::STANDARD_HELP_VERSION = $TRUE;
 $Getopt::Std::OUTPUT_HELP_VERSION   = '';
 %options                            = ();
 
-# Accept the long forms `--dump NAME` / `--plugins` / `--restricted` as aliases
-# for `-D NAME` / `-P` / `-R` (Getopt::Std itself only does single-letter
-# options).
+# Accept the long forms `--dump NAME` / `--plugins` / `--restricted` /
+# `--strict` as aliases for `-D NAME` / `-P` / `-R` / `-W` (Getopt::Std itself
+# only does single-letter options).
 @ARGV = map {
         $_ eq '--dump'       ? '-D'
       : $_ eq '--plugins'    ? '-P'
       : $_ eq '--restricted' ? '-R'
+      : $_ eq '--strict'     ? '-W'
       : $_
 } @ARGV;
 my @ORIG_ARGV = @ARGV;    # for the restricted re-exec below
-getopts( "vhsdcPRD:k:l:", \%options ) or usage();
+getopts( "vhsdcPRWD:k:l:", \%options ) or usage();
 
 # `-R` ignores every CCFE_*_DIR override in the environment (the compiled-in
 # layout is used), before anything is located through them.
@@ -7287,6 +7332,13 @@ $ovl_mode       = $ctx->{cfg}{INITIAL_OVL_MODE};
 $ASKS_FIELD_PAD = $ctx->{cfg}{FIELD_PAD};
 
 log_open_notice();
+
+# An instance (ccfe linked under another name) opens its own NAME menu or form
+# when its object path has one, and the default menu otherwise.
+$shcut = $CALLNAME
+  if !$ARGV[0]
+  and $CALLNAME ne $REALNAME
+  and get_shortcut($CALLNAME);
 if ( $shcut_type = get_shortcut($shcut) ) {
     noecho;
     curs_set($OFF) if $ctx->{cfg}{HIDE_CURSOR};
