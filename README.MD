@@ -15,12 +15,12 @@ the manual pages are under `src/man/`.
 
 ## Status
 
-`src/ccfe.pl` is the program (currently version **2.4**). The ongoing
-modernisation — packaging, security hardening, optional colour and a move to a
-modular, more functional structure — is described in
-[`docs/history/REFACTOR.md`](docs/history/REFACTOR.md) and [`docs/history/ROADMAP.md`](docs/history/ROADMAP.md). CCFE depends on
-**standard packages only** (Perl core plus `libcurses-perl`); see the git
-history for the detail of past fixes.
+`src/ccfe.pl` is the program (currently version **2.4**). The planning
+documents of the modernisation — packaging, security hardening, optional colour
+and a move to a modular, more functional structure — are kept in
+[`docs/history/`](docs/history/). CCFE depends on **standard packages only**
+(Perl core plus `libcurses-perl`); the git history and its tags detail past
+fixes.
 
 Recent work added things you drive **from inside the running UI**: a guided
 config wizard, runtime config reload, colour-theme and key-map switching
@@ -46,9 +46,9 @@ sudo apt-get install perl libcurses-perl
 
 ## Install
 
-The installer copies the program unmodified (it resolves its paths at runtime
-from its own location) and installs the bundled `sysmon` sample plugin into the
-demo menu:
+**From source.** The installer copies the program unmodified (it resolves its
+paths at runtime from its own location) and installs the bundled `sysmon`
+sample plugin into the demo menu:
 
 ```sh
 cd src
@@ -57,7 +57,20 @@ sh install.sh -b -p "$HOME/.ccfe"   # batch install under ~/.ccfe
 ```
 
 Add the install's `bin/` to your `PATH` (e.g. `export PATH="$HOME/.ccfe/bin:$PATH"`)
-so you can just type `ccfe`.
+so you can just type `ccfe`. The tree under the prefix holds `bin/`, `etc/`,
+`msg/`, `man/`, `doc/` and `share/ccfe/{objects,themes,keymaps}`.
+
+**From a package.** The `.deb`, the `.rpm`, the Alpine package and the OpenWrt
+package (recipes in `packaging/`, built packages in `dist/`) all stage the same
+tree under `/usr/lib/ccfe` and link `ccfe`, `ccfe-build`, `ccfe-gen` and
+`ccfe-login` into `/usr/bin` and the man pages into the man path. The system
+configuration is a real config file, `/etc/ccfe/ccfe.conf`, which upgrades leave
+alone (`/usr/lib/ccfe/etc/ccfe.conf` is a link to it); the system menus and
+forms are in `/usr/lib/ccfe/share/ccfe/objects/`.
+
+```sh
+sudo apt install ./dist/ccfe_<version>_all.deb     # Debian, Ubuntu
+```
 
 ## Running CCFE
 
@@ -101,6 +114,13 @@ purpose-built menu without touching the default `ccfe` one.
 An instance opens `<name>.menu` (or `<name>.form`) from its object path when
 there is one, and `ccfe.menu` otherwise. Its messages come from the default
 set unless a `msg/<lang>/<name>` file exists.
+
+The commands an instance runs get ccfe's own `PATH`, not the one of the shell
+that started it: `/usr/bin:/bin:/usr/local/bin:/sbin:/usr/sbin`, then the
+`path` of `ccfe.conf` (default `$HOME/bin`), then the folder of the menu or
+form. The helper programs of an instance must therefore be in one of those
+directories, or their directory must be added with `path` in the instance's
+config file.
 
 ### Running a menu tree as its own instance
 
@@ -206,9 +226,10 @@ policy so a logged-in user cannot step around it:
 - `system:` / `exec:` are run **shell-free** (by argv) and never fall back to a
   shell: a command that cannot be parsed, is empty or cannot be executed is an
   error (status 127), not a shell command. The allowlist's match therefore holds — `system: df; sh` chaining and `%{FIELD}`
-  metacharacters cannot reach a shell. `run:` stays the explicit "run a shell
-  command" verb and is **not** allowlist-constrained, so don't expose `run:`
-  actions in a restricted deployment you don't fully control.
+  metacharacters cannot reach a shell. `run:` actions and `command:` pick-lists
+  follow the allowlist too (see above); a form's `init { }` block and a field's
+  `default = command:` still run through the shell, because they are written
+  in the form files, which are read only from trusted directories.
 - Once restricted is on, only **trusted** configuration files and menu/form
   object directories are read. A path is trusted when it, and every directory
   above it, is owned by root (or by the account that owns the installed
@@ -230,12 +251,15 @@ policy so a logged-in user cannot step around it:
   mode on while such overrides are set, ccfe restarts itself as `ccfe -R`
   without them.
 - Message files are plain data (`ID = "text"`), never evaluated as Perl.
+- `-d` (debug log) is refused unless a trusted config file sets
+  `permit_debug = yes`, and a refused `-d` writes no debug line to the log.
 
 For this to hold, deploy CCFE with **root-owned, group/world-unwritable** config
 and object directories (and parents) and run it as a **non-root** user (the usual
 restricted-login setup). Defence in depth — OS-level confinement (a restricted shell, a
-container, seccomp/AppArmor) — is still worthwhile for a true kiosk. See
-`docs/history/M8-AUDIT.md` and `docs/history/TECH-DEBT.md` for the analysis and history.
+container, seccomp/AppArmor) — is still worthwhile for a true kiosk; the next
+two sections say how the login itself is made a boundary. The analysis and
+history are in `docs/history/M8-AUDIT.md` and `docs/history/TECH-DEBT.md`.
 
 `ccfe -R` (`--restricted`) forces restricted mode for a single run regardless of
 config — it can only *tighten* (there is no flag to turn it off) and it also
@@ -262,7 +286,34 @@ ccfe-login uninstall-user         # undo
 
 The block it writes is marker-delimited and idempotent, so it is safe to
 re-apply or remove. A restricted CCFE session refuses these reconfiguration
-commands, so a kiosk user can't unhook the login they're confined to.
+commands.
+
+**This is not a security boundary on its own.** The hook lives in a file the
+user owns and runs only when a login shell reads it. A user can bypass it with
+`ssh -t host bash` (an interactive shell that is not a login shell reads no
+profile), by editing `~/.profile` over sftp, by creating `~/.bash_profile`
+(bash reads it before `~/.profile`), or with commands in `~/.ssh/rc`, which
+runs before the shell. Use `ccfe-login` for a convenience menu. For a kiosk,
+make the login itself run ccfe:
+
+- In `sshd_config`, give the kiosk account (or group) a `Match` block with
+  `ForceCommand /usr/bin/ccfe -R` (or `/usr/bin/NAME -R` for an instance),
+  `AllowTcpForwarding no`, `X11Forwarding no` and `PermitTTY yes`.
+  `ForceCommand` applies to every shell, command and subsystem request and
+  ignores `~/.ssh/rc`; because it covers subsystems, `sftp` starts ccfe, not a
+  file server, so do not enable `internal-sftp` for that account.
+- The command is run through the account's login shell with `-c`. Give the
+  account a login shell that is not an interactive shell: a root-owned
+  wrapper, listed in `/etc/shells`, that does `exec /usr/bin/ccfe -R` and
+  ignores its arguments.
+- Install the config and menus root-owned and not writable by group or
+  others (`ccfe-build install-instance NAME --from DIR --system --restricted`
+  does that); restricted mode reads nothing from the account's home. Keep the
+  home directory itself root-owned, or at least without writable startup files
+  (`~/.profile`, `~/.bashrc`), so the shell that runs the command finds none of
+  the user's own to read.
+- Allowlist the programs the menus run in `restricted_allow`, and give the
+  account no `sudo` rights beyond what those menus need.
 
 ## Colour and styles
 
@@ -390,6 +441,38 @@ the scripts of the fleet change. ccfe runs `ctrl-exec-cli` by name from its own
 path plus the `path` of `ccfe.conf`; add the program's directory there (or
 give `--cli` an absolute path), and under `-R` list it in `restricted_allow`.
 See `ccfe-gen(1)`.
+
+## Calling an external CLI
+
+A form that fronts a command-line program with hosts and arguments (the worked
+example is `ctrl-exec-cli`; ccfe does not depend on it) needs these rules. The
+full text is the *CALLING AN EXTERNAL CLI* section of `man ccfe_form`.
+
+- `%{ID}` is the field value as one quoted shell word; `%r{ID}` is raw text;
+  `$CCFE_FIELD_<ID>` holds the value as typed. Never put `%{ID}` inside quotes.
+- `run(argv):PROG ARGS` runs without a shell, so a value cannot add an argument
+  or a command. `run:` uses the shell; `system:` hands the terminal to the
+  command.
+- The command of a `run:` action has no terminal: its standard input is a pipe
+  ccfe never writes to or closes, so a prompting program waits until Ctrl-C.
+  Pass answers as arguments, or use `system:`. Pick-list, default and `init`
+  commands read an empty standard input.
+- Commands get ccfe's own `PATH` (`/usr/bin:/bin:/usr/local/bin:/sbin:/usr/sbin`,
+  the `path` of `ccfe.conf`, the form's folder): add the program's directory to
+  `path`, or write its absolute name.
+- The browser shows `Ok`, `FAILED [ES=n]` or `SIGNAL N` (status 128+N).
+  `filter = json` (menu item) or `filter { json }` (form) shows JSON output as
+  a table; `json(value=KEY,descr=KEY,path=a.b):COMMAND` fills a pick-list from
+  JSON, and the command can use other fields, so a list can depend on one above
+  it. An empty or failing list leaves the field's value unchanged.
+- `run(confirm):` asks Yes/No (default No). `log` writes a form action's command
+  to the log, with hidden values as `****`.
+- Under `-R` the program must be in `restricted_allow` and the action must be a
+  plain `run(argv)` command; the files must sit in a root-owned directory.
+- `ccfe-gen` writes such forms from the CLI's own description, and
+  `ccfe -k -W` checks them; `ccfe-build install-instance` installs the tree as
+  an instance (see above). Persistent field values (`persist = YES`) are saved
+  under `$XDG_DATA_HOME/ccfe/persistent`, mode 0600, never through a symlink.
 
 ## Docker
 
@@ -561,8 +644,7 @@ git add . && git commit -m "My CCFE config and menus"
 
 To restore on a new machine, install CCFE (or the package), then copy these
 files back into place. `ccfe -k <name>` parse-checks a menu/form after you
-restore or edit it. (A guided config/backup workflow is a planned enhancement —
-see `FEATURE-REQUESTS.md`.)
+restore or edit it.
 
 ## Tests
 

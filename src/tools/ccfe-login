@@ -21,6 +21,14 @@
 #   -x / --logout       leave-the-menu logs out (exec ccfe)
 #   -X / --no-logout    leave-the-menu drops to the shell
 #
+# Not a security boundary: the block lives in a file the user owns and runs only
+# when a login shell reads it, so the user can bypass it (ssh -t host bash,
+# editing ~/.profile over sftp, creating ~/.bash_profile, which bash reads
+# first, or commands in ~/.ssh/rc).  For a real kiosk make sshd run ccfe: a
+# Match block with ForceCommand "ccfe -R", no sftp subsystem for the account, a
+# login shell that only execs ccfe -R, root-owned configuration and menus, and a
+# home directory without writable startup files (see the README).
+#
 #  Copyright (C) 2026 CCFE contributors.  GPL-2.0-or-later.
 
 set -eu

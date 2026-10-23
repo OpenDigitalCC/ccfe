@@ -4,7 +4,8 @@ title {
 top {
   Make CCFE start automatically when you log in (including over SSH).  It hooks
   your shell profile and runs only on an interactive login, so scp/sftp/rsync
-  and "ssh host command" keep working.  Restricted mode makes it a locked kiosk.
+  and "ssh host command" keep working.  Restricted mode makes it a locked kiosk,
+  but a user can bypass this hook, so it is not a security boundary (README).
 }
 item {
   id     = STATUS

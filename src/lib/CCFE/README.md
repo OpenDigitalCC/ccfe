@@ -2,7 +2,7 @@
 
 This directory holds the parts of CCFE that have been lifted out of the single
 `src/ccfe.pl` program into small, focused modules. It is the result of the M7
-de-globalisation work (see `docs/history/REFACTOR.md` and `docs/history/ROADMAP.md` at the repo root).
+de-globalisation work (see `docs/history/REFACTOR.md` and `docs/history/ROADMAP.md`).
 
 ## Why these exist
 

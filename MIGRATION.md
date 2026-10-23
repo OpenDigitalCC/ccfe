@@ -49,7 +49,7 @@ if set.
 - `ccfe -c` now prints `OBJ_DIR` (menus/forms) and `THEME_DIR` in addition to
   `LIB_DIR`. `LIB_DIR` is retained for older plugin scripts.
 - The `CCFE_OBJ_DIR` environment variable overrides the objects directory;
-  the old `CCFE_LIB_DIR` is still honoured.
+  the old `CCFE_LIB_DIR` is no longer read (ccfe still sets it to `<prefix>/lib` for plugins written for 1.x).
 - **Paths are now resolved at runtime** from the program's own location, so
   the installed `ccfe` is byte-identical to the source and the whole install
   is **relocatable** — move the prefix and it still works. A split (FHS-style)

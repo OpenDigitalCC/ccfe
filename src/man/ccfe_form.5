@@ -69,12 +69,11 @@ The following attributes concern the static parts of the form.
 .BI "title {" STRING }
 Title of the form to display.
 .br
-It is also used as \fIfast path description\fR when \fBccfe(1)\fR is called with
-\fB-f\fR option.
+It is also the description of the form in the list printed by \fBccfe -s\fR.
 .br
 If title attribute is omitted, it will be used the \fIdescription\fR of the
-item selected from the calling menu, but if omitted in a form called with a
-\fIfast path\fR (see ccfe(1)), then no title will be used.
+item selected from the calling menu, but if omitted in a form called as a
+\fIshortcut\fR (see ccfe(1)), then no title will be used.
 .br
 Optional: Yes
 .br
@@ -95,9 +94,7 @@ or
 \fBtop { \fIstring\fR [\\n\fIstring\fR] \fB}\fR
 Text lines (max 2) to display on the top of the form, between the
 title and the fields.
-If omitted, the lines of the parameter \fBform_top_msg\fP in
-.BR ccfe.conf (5)
-will be displayed.
+If omitted, the message \fBFORM_TOP_MSG\fP of the messages file is displayed.
 .br
 Optional: Yes
 .br
@@ -130,10 +127,10 @@ forms and menus.
 .br
 Optional: Yes
 .br
-Formato:
-  - LIST:OF:PATHNAMES has the character ':' as separator;
-  - LIST:OF:PATHNAMES can contains relative and absolute subdirectories;
-  - le directory con path relativo sono relativizzate a $SCREEN_DIR
+Format:
+LIST:OF:PATHNAMES has the character ':' as separator and can contain relative
+and absolute directories; a relative directory is taken from the directory the
+form was loaded from.
 .br
 Example:
 .PP
@@ -235,7 +232,7 @@ Types: All
 .SS len
 Size of the field (in characters).
 It is ignored for the fields of type \fBBOOLEAN\fR and \fBNULLBOOLEAN\fR, because it is
-automatically XX_set up_XX.
+set automatically.
 If "hscroll=YES", then the specified length is a "window" to scroll on the value
 of the field, which can be more longest of that size.
 .br
@@ -414,8 +411,7 @@ will execute the command:
 .RE
 
 .IP \(bu 3
-If field type is \fBSTRING\fR or \fBUCSTRING\fR and multiple
-words are inserted in the field value, then every occurrence
+If field type is \fBSTRING\fR or \fBUCSTRING\fR, then every occurrence
 .BI %{ field_id }
 in \fBaction{}\fR will be substituted as the following examples:
 
@@ -438,28 +434,25 @@ c | c | c
 C | L | L.
 \fBoption\fR@Value in field@Command executed
 =
--a@one@mycmd -a one
--a@one two@mycmd -a one -a two
--b"@one@mycmd -b "one"
--b"@one two@mycmd -b "one two"
--b'@one@mycmd -b 'one'
--b'@one two three@mycmd -b 'one two three'
---option-c@one@mycmd --option-c one
---option-c@one two@mycmd --option-c one --option-c two
---option-d="@one@mycmd --option-d="one"
---option-d="@one two@mycmd --option-d="one two"
---option-d='@one@mycmd --option-d='one'
---option-d='@one two@mycmd --option-d='one two'
---option-e=@one@mycmd --option-e=one
---option-e=@one two@mycmd --option-e=one --option-e=two
+-a@one@mycmd -a 'one'
+-a@one two@mycmd -a 'one two'
+--option-c@one@mycmd --option-c 'one'
+--option-c@one two@mycmd --option-c 'one two'
+--option-e=@one@mycmd --option-e='one'
+--option-e=@one two@mycmd --option-e='one two'
 .TE
+
+A value with blanks is one argument. To give several words to the command, make
+the field a \fBmulti-val\fR pick-list: each selected value is then
+\fIoption\fR followed by one quoted word.
 
 .RE
 .PP
 Obviously, multiple fields with \fBoption\fP attribute can appear in a form definition,
 mixed with fields without it, so the user can enter options and
 arguments requested by the command defined in the \fBaction\fP of the form.
-Please note that a \fIblank\fP character is insterted before every occurrence, so it is advisable
+Please note that a \fIblank\fP character is inserted before the text of a field that has
+an \fBoption\fP attribute (a field without one gives the quoted value alone), so it is advisable
 to not insert blanks between option referenced by token
 .BI %{ field_id }
 in the \fBaction{}\fP of the form. For example, it is preferable the syntax
@@ -1044,50 +1037,9 @@ if specified, the corresponding value of the \fBdefault\fR field attribute.
 .TP
 .B Diagnostics and form-post control
 If the \fBinit {}\fR block produces some standard error, it will be displayed in a pop-up window.
-If the \fBinit {}\fR block produces an exit status greater than zero, then the form will not be posted.
-so you can decide to BLAH, BLAH...
-
-    DIAGNOSTICA:
-      Se i comandi in init{}
-      - producono stderr, questo verra' visualizzato in una finestra pop-up.
-      - producono un exit status > 0, allora non verra' presentata la form
-        appena chiamata.
-      Questo consente quindi di impedire all'utente di proseguire nel caso
-      init{} sia eseguito con errori gravi, oppure di ignorarli.
-      La diagnostica puo' essere disabilitata semplicemente redirezionando
-      su /dev/null l'stderr dei comandi in init{}.
-  Opzionale: Si
-  Osservazioni: Per come vengono eseguiti i comandi specificati, l'eventuale
-                presenza di un apice singolo va specificata con la sintassi '\''
-                Ad esempio, il comando bash:
-                  echo "Utente gia' definito nel sistema" > /dev/stderr
-                diventa
-                  echo "Utente gia'\'' definito nel sistema" > /dev/stderr
-
-                Preferire l'uso del costrutto $() anziche' `` per l'esecuzione
-                di comandi in subshell.
-  FORM DINAMICHE:
-    E' possibile rimuovere, disabilitare ed abilitare arbitrariamente campi dalla form
-    assegnandone gli ID separati da virgole rispettivamente alle seguenti variabili
-    fittizie:
-      CCFE_REMOVE_FIELDS
-      CCFE_ENABLE_FIELDS
-      CCFE_DISABLE_FIELDS
-    Ad esempio
-      init { command:
-        echo CCFE_REMOVE_FIELDS=F1,F3
-      }
-    rimuove dalla form i campi con ID F1 e F3
-
-  Esempio:
-    init { command:
-      if grep -qw $1 /etc/passwd; then
-        echo "Utente gia'\'' definito nel sistema" > /dev/stderr
-        exit 1     # Impedisce chiamata form successiva
-      else
-        echo UNAME=$1
-      fi
-    }
+If the \fBinit {}\fR block produces an exit status greater than zero, then the form will not be posted,
+so the init block can stop the user from going on after a serious error.
+Redirect the standard error of the commands to \fI/dev/null\fR to ignore them.
 .PP
 Please see also the \fBdefault\fR field attribute.
 
@@ -1147,10 +1099,8 @@ the form: in this case the syntax is the following:
 .fi
 .RE
 
-NB: con l'item selector posso specificare solamente action
-   semplici su una sola linea: questo costrutto va utilizzato
-   per selezionare la form successiva da una form comune
-   (vedi esempio).
+With \fBselect-item\fR only simple actions on a single line can be given: use
+it to select the next form from a common form (see the example below).
 
 Where:
 
@@ -1184,8 +1134,8 @@ All the
 not passed as arguments have a null string value.
 In the called form an argument is quoted like a field value (see
 \fBSUBSTITUTION AND QUOTING\fR).
-Before the name of form, you can specify a path relative to LIB_DIR_PLACEHOLDER
-directory (for example \fBusers.d/ask_user\fR).
+The name may include a directory below the folders of the object search path
+(for example \fBusers.d/ask_user\fR).
 A value that contains blanks is passed as one argument, so
 \fB%{ARGV1}\fR of the called form holds the whole value; a value that is
 empty adds no argument.
@@ -1209,8 +1159,10 @@ return in \fBccfe\fR.
 Terminate \fBccfe\fR and executes \fIaction-args\fR.
 This is useful to return to Operating System after calling external commands
 or applications, using \fBccfe\fR as application launcher.
-Be aware that \fIaction-args\fR are executed directly instead of via a command
-shell, so invocation errors may not be reported.
+A command without shell syntax is started directly; one with shell syntax is
+handed to \fB/bin/sh -c\fR. A program that cannot be found is reported in a
+pop-up before \fBccfe\fR ends. In restricted mode the command is never given to
+a shell.
 .RE
 
 \fIoptions\fP is a comma-separated list of one or more of the following
@@ -1224,8 +1176,11 @@ The option highlighted by default is "No" (not confirm).
 
 .TP
 .B log
-Save in the logfile the output of the execution of the action.
-Not valid for \fIaction-type\fR\fB=system\fR.
+Write the command of the action to the logfile (with the date and the form it
+was run from; the value of a hidden field is written as \fB****\fR). The output
+of the action is written by the \fBlog_level\fR setting (see
+.BR ccfe.conf (5)),
+for every action. Nothing is logged for \fIaction-type\fR\fB=system\fR.
 
 .TP
 .B wait_key
@@ -1361,7 +1316,7 @@ Ask the user to confirm its request to enable the wireless network:
 \fB  action { run(confirm):sudo /usr/local/scripts/iw-up 2>&1 }\fP
 
 .IP 3. 3
-Call the form \fBLIB_DIR_PLACEHOLDER/ldap.d/chage.form\fR
+Call the form \fBldap.d/chage.form\fR
 passing it the value of the fields with attribute \fBid\fR SUBTREE and USERNAME,
 which are processed as \fB%{ARGV1}\fR and \fB%{ARGV2}\fR by the \fBinit{}\fR
 attribute of the form \fBchage.form\fR to assign the initial
@@ -1382,7 +1337,7 @@ so the user can see if
 .BR passwd (1)
 command changed or not the password:
 .PP
-\fB  action { system:/usr/bin/passwd(wait_key) %{USERNAME} }\fP
+\fB  action { system(wait_key):/usr/bin/passwd %{USERNAME} }\fP
 .PP
 If \fBccfe\fR is not running by root user, then he can change only its own password.
 
@@ -1494,9 +1449,107 @@ item {
 
 
 
+.SH CALLING AN EXTERNAL CLI
+A form is often the front of a command-line program that takes hosts and
+arguments (the worked example here is \fBctrl-exec-cli\fR, the client of a
+remote command dispatcher; nothing in \fBccfe\fR depends on it). This section
+gathers what such a form has to get right.
+.SS Quoting
+.IP \(bu 3
+\fB%{ID}\fR is the field value as one quoted shell word, so a value with blanks,
+\fB;\fR or \fB$(...)\fR is still one argument. Do not put it inside quotes.
+.IP \(bu 3
+\fB%r{ID}\fR is the raw text. Use it only where the words of the value are meant
+to split, and only for a value the author controls.
+.IP \(bu 3
+\fB$CCFE_FIELD_\fIID\fR in the environment holds the value as typed; a script
+that reads it needs no substitution at all.
+.IP \(bu 3
+A field that may be empty and must then add no argument needs an \fBoption\fR (an
+empty value adds nothing) or \fB${CCFE_FIELD_ID:+"$CCFE_FIELD_ID"}\fR; a bare
+\fB%{ID}\fR gives an empty argument.
+.PP
+\fBccfe -k\fR warns about a placeholder inside quotes; \fBccfe -k -W\fR makes
+the warning an error, for use in a build or CI job.
+.SS Which verb
+.TP
+.B run:
+Output in the output browser. The command goes to the shell set by \fBshell\fR
+in
+.BR ccfe.conf (5).
+.TP
+.B run(argv):
+The same without a shell: the first word is the program, the other words its
+arguments, and \fB;\fR, \fB|\fR, \fB$(\fR and \fB*\fR are plain text. This is the
+verb for a command whose arguments come from fields; with it a value cannot add
+an argument or a command even if it were raw. A program that is not found ends
+with status 127 in the browser.
+.TP
+.B system:
+\fBccfe\fR leaves the screen and the command runs on the terminal (an editor, a
+pager, a command that asks questions). \fBwait_key\fR keeps the screen until a
+key is pressed; a non-zero status waits in any case.
+.PP
+The command of a \fBrun\fR action does not have the terminal. Its standard input
+is a pipe that \fBccfe\fR never writes to and does not close while the command
+runs, so a program that reads a prompt waits until \fB<Ctrl>+C\fR interrupts it.
+Give such a program its answer on the command line, or use \fBsystem:\fR. The
+commands of pick-lists, defaults and \fBinit {}\fR blocks have an empty standard
+input: a read ends at once.
+.SS PATH
+Commands run with the \fBPATH\fR that \fBccfe\fR builds, not the one of the shell
+that started it: \fB/usr/bin:/bin:/usr/local/bin:/sbin:/usr/sbin\fR, the \fBpath\fR
+of
+.BR ccfe.conf (5),
+and the \fBpath {}\fR of the form. Put the directory of the program in
+\fBpath\fR, or write its absolute name in the action.
+.SS Exit status
+The output browser shows \fBOk\fR for status 0, \fBFAILED\fR with \fB[ES=\fIn\fB]\fR
+for any other status, and \fBSIGNAL \fIN\fR when the command was killed by
+signal \fIN\fR, whose status is 128+\fIN\fR. For \fBsystem:\fR a non-zero status is
+shown after the command ends.
+.SS Output, pick-lists and confirmation
+.IP \(bu 3
+\fBfilter { json }\fR shows a command's JSON output as a table (see FORM OUTPUT
+FILTER); the \fBv\fR key shows the raw output.
+.IP \(bu 3
+\fBlist_cmd = json(value=KEY,descr=KEY,path=a.b):\fR\fIcommand\fR fills a
+pick-list from JSON (see \fBJSON sources\fR). The command may use other fields,
+as \fB%{ID}\fR or \fB$CCFE_FIELD_ID\fR, so a list can depend on a field above
+it (the hosts that report a script, once the script is chosen). A list that
+comes out empty, or a command that fails, leaves the field as it was.
+.IP \(bu 3
+\fBrun(confirm):\fR asks Yes or No before the command runs; the default answer is
+No. Use it for anything that changes a system.
+.IP \(bu 3
+\fBlog\fR writes the command, with the values of hidden fields as \fB****\fR, to
+the log (see
+.BR ccfe.conf (5),
+\fBlog_level\fR); the output is logged when \fBlog_level\fR includes it.
+.SS Restricted mode
+With \fBccfe -R\fR (or \fBrestricted = yes\fR) a \fBrun\fR action and a
+\fBcommand\fR or \fBjson(...)\fR pick-list never go through a shell. The program
+must be in \fBrestricted_allow\fR (a bare name found in a root-owned directory of
+the \fBPATH\fR, or an absolute name), and shell syntax in the command is refused,
+so write the action as \fBrun(argv)\fR with one program and its arguments. An
+external output filter must be allowed too; \fBjson\fR always is. The form files
+themselves must be in a trusted directory, owned by root and not writable by
+group or others. See
+.BR ccfe.conf (5).
+.SS Generating the forms
+\fBccfe-gen ctrl-exec\fR writes a menu and one form per script from the output
+of \fBctrl-exec-cli discovery --json\fR, following the rules above; see
+.BR ccfe-gen (1).
+.SS Installing the tree as an instance
+A menu tree kept in another repository is installed as an instance of \fBccfe\fR
+with \fBccfe-build install-instance\fR, which checks every file with
+\fBccfe -k -W\fR first (see
+.BR ccfe (1),
+\fBAPPLICATION INSTANCES\fR, and the README).
+
 .SH FORM ARGUMENTS
-TODO!
-.\"  Fare?!? direi di no...
+A form called with arguments (the \fBform\fR action type) reads them as
+\fB%{ARGV1}\fR, \fB%{ARGV2}\fR, ... in its \fBinit {}\fR and \fBaction {}\fR.
 
 .SH DYNAMIC FORMS
 It is possible to create forms that change runtime: for example, when the

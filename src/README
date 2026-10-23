@@ -94,7 +94,10 @@ PREREQUISITES
 
 INSTALLING
 
-RPM and DEB packages are available for Linux systems that support these formats.
+RPM and DEB packages (and recipes for Alpine and OpenWrt) are available for
+Linux systems that support these formats; they install the program tree under
+/usr/lib/ccfe, link ccfe, ccfe-build, ccfe-gen and ccfe-login into /usr/bin and
+keep the system configuration in /etc/ccfe/ccfe.conf.
 For all UNIX systems:
 
  gzip -d < ccfe-X.YY.tar.gz | tar xvf -
@@ -128,16 +131,17 @@ You can update the current installation with a new version by selecting
 where search for ccfeinstall.conf file, then the CCFE installation program will
 read from it the directories where the files to update are.
 
-The update process will not modify all user customized files (configurations,
-messages, etc.), but only:
+The update process does not touch the configuration, the messages, the menus
+and forms or the themes, but only:
 
-    * The ccfe Perl script
+    * The ccfe Perl script, its helper tools (ccfe-build, ccfe-gen,
+      ccfe-login) and its Perl modules
     * All CCFE manpages
-    * All README files (README, ChangeLog, AUTHORS, etc.)
+    * The README, COPYING and AUTHORS files and the samples
 
-If configuration and/or messages files are provided with a new release, they
-will be installed with the release number as filename extension, so your current
-configuration will be preserved. Please refer to README file for specific notes.
+so your current configuration is preserved. A new release may ship new
+configuration or menu files that an update does not install: compare with the
+ones in the source tree.
 
 It is possible to make a batch update with the following command:
 
@@ -147,6 +151,20 @@ where <ConfigurationPath> is the directory of the CCFE configuration (.conf):
 for example:
 
  ./install.sh -b -u /etc/ccfe
+
+
+
+LOGIN KIOSK
+
+The "Login / shell setup" menu (ccfe-login) starts ccfe from the user's own
+shell profile. That is a convenience, not a security boundary: the user can
+bypass it (ssh -t host bash, editing ~/.profile, creating ~/.bash_profile,
+~/.ssh/rc). For a kiosk, make sshd run ccfe itself: in sshd_config, a Match
+block for the account with "ForceCommand /usr/bin/ccfe -R" (no sftp subsystem
+for it, no forwarding, a login shell that does only "exec /usr/bin/ccfe -R",
+configuration and menus owned by root and not writable by group or others, a
+home directory without writable startup files). The README.MD of the source
+tree and ccfe(1) describe it in full.
 
 
 
