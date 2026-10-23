@@ -26,7 +26,7 @@ require "$src/ccfe.pl";
 no warnings 'once';    # @main::mf_path is a package global inside ccfe.pl
 @main::mf_path = ( $src, $plugin );
 
-# load_menu now fills a caller-provided hashref (M7 Phase 2), not a global.
+# load_menu now fills a caller-provided hashref, not a global.
 my %menu;
 
 # ---- static menu file --------------------------------------------------
@@ -59,7 +59,7 @@ is( $act{SAR}, 'form:sysmon.d/sar', '  SAR item -> form: action' );
 is( $act{TOP}, 'system:top',        '  TOP item -> system: action' );
 
 # ---- form files --------------------------------------------------------
-# load_form now fills a caller-provided hashref (M7 Phase 3), not a global;
+# load_form now fills a caller-provided hashref, not a global;
 # the second arg is the dir scalar-ref (here a throwaway).
 my %form;
 my $dir_ref;

@@ -1,8 +1,8 @@
 #!/usr/bin/perl
 #
-# Unit tests for the pure CCFE::Layout form-geometry helpers (ROADMAP M7).
+# Unit tests for the pure CCFE::Layout form-geometry helpers.
 #
-# The value-column geometry and the page-advance arithmetic (worked out in M6)
+# The value-column geometry and the page-advance arithmetic
 # were written out twice in ccfe.pl -- once in do_form's initial layout and
 # again, byte for byte, in resize_form's reflow.  That maths is pure, so it now
 # lives in CCFE::Layout and the two sites share it.  These drive the helpers

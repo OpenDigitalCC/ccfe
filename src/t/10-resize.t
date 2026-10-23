@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# Terminal resize reflow (ROADMAP M6).
+# Terminal resize reflow.
 #
 # Before this, KEY_RESIZE only did refresh(curscr) -- repainting the old
 # geometry, so the content did not reflow. do_menu now rebuilds its windows

@@ -1,15 +1,14 @@
 #!/usr/bin/perl
 #
-# Form init command -> field value population (regression for M7 Phase 1).
+# Form init command -> field value population (regression guard).
 #
 # A form's `init { command:... }` block runs a command whose `id=value` stdout
 # lines pre-fill the form's fields.  Those values flow through do_form's
-# per-form field-value map -- the `%field_vals` that M7 Phase 1 turned from a
-# `local` global into an explicit per-call lexical threaded into
-# load_persistent().  The existing pty tests only navigate a form of default
+# per-form field-value map -- the `%field_vals`, an explicit per-call lexical
+# threaded into load_persistent().  The existing pty tests only navigate a form of default
 # (empty) fields, so this drives the populated path end to end: it asserts the
 # init command's value actually renders in the field, which exercises the
-# field_vals write (init parse) and read (field creation) sites Phase 1 changed.
+# field_vals write (init parse) and read (field creation) sites.
 #
 use strict;
 use warnings;

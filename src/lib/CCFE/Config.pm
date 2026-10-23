@@ -1,6 +1,6 @@
 package CCFE::Config;
 
-# Pure tokenizer for CCFE `.conf` content (ROADMAP M7, docs/history/REFACTOR.md §3).
+# Pure tokenizer for CCFE `.conf` content (see docs/history/REFACTOR.md).
 #
 # parse($text) walks the top-level `SECTION { ... }` blocks of an already
 # comment-stripped config and returns them in file order as a plain list, with
@@ -111,6 +111,6 @@ here).
 
 =head1 SEE ALSO
 
-L<ccfe.conf(5)>, F<docs/history/REFACTOR.md> section 3.
+L<ccfe.conf(5)>, F<docs/history/REFACTOR.md>.
 
 =cut

@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# Unit tests for the pure CCFE::Action parser (ROADMAP M7).
+# Unit tests for the pure CCFE::Action parser.
 #
 # An action string `VERB[(opt,opt,...)]:ARGS` was parsed by the same five-line
 # split/regex duplicated in do_menu() and do_form().  That parse is now a pure

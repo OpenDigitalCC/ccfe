@@ -1,11 +1,11 @@
 package CCFE::Layout;
 
-# Pure form-geometry helpers (ROADMAP M7, docs/history/REFACTOR.md §3).
+# Pure form-geometry helpers (see docs/history/REFACTOR.md).
 #
 # The value-column geometry and the page-advance arithmetic were worked out in
-# M6 (right-aligned "classic SMIT" value column that expands on a wide screen,
-# with the label wrapping onto its own line(s) when a long label on a narrow
-# terminal would otherwise collide with the value).  That maths was written
+# with a right-aligned "classic SMIT" value column that expands on a wide screen,
+# and the label wrapping onto its own line(s) when a long label on a narrow
+# terminal would otherwise collide with the value.  That maths was written
 # out twice -- once when do_form() first lays the form out, and again, byte for
 # byte, when resize_form() reflows it for a new $LINES/$COLS.  It is pure
 # (numbers in, numbers out: no curses, no globals), so it lives here and the
@@ -156,6 +156,6 @@ value/marker row) and C<page_start> (true when this field opens a new page).
 
 =head1 SEE ALSO
 
-L<ccfe_form(5)>, F<docs/history/REFACTOR.md> section 3.
+L<ccfe_form(5)>, F<docs/history/REFACTOR.md>.
 
 =cut

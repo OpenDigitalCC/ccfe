@@ -83,19 +83,28 @@ find(
     },
     "$root/src", "$root/packaging"
 );
+# Local task references (the feature-request and technical-debt lists) and the
+# names of the planning milestones, phases and sections that are archived under
+# docs/history: a comment says what the code does, or points at the archive.
+my $LOCAL_REF = qr{
+    FEATURE-REQUESTS | \bCX-\d+ | \bTD-\d+
+  | ROADMAP\s+M\d | \bM\d+\s+(?:Phase|audit|de-globalisation)
+  | \bPhases?\s+\d | REFACTOR\.md,?\s+(?:section|§) | §\s?\d
+  | \([AB]\d\) | \bA\d\s+->\s+B\d
+}x;
 my @bad;
 for my $f (@shipped) {
+
     next if $f eq __FILE__ or $f =~ m{/78-docs\.t$};
     next if -B $f;
     my $text = slurp($f);
     my $n    = 0;
     for my $line ( split /\n/, $text ) {
         $n++;
-        push @bad, "$f:$n"
-          if $line =~ /FEATURE-REQUESTS|\bCX-\d+|\bTD-\d+/;
+        push @bad, "$f:$n" if $line =~ $LOCAL_REF;
     }
 }
-is_deeply( \@bad, [], 'no shipped file cites FEATURE-REQUESTS, CX- or TD- refs' )
+is_deeply( \@bad, [], 'no shipped file cites a local task reference or a milestone name' )
   or diag join "\n", @bad;
 
 # ---- the archived planning documents ------------------------------------------

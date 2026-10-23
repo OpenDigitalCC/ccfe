@@ -1,6 +1,6 @@
 package CCFE::MenuFile;
 
-# Pure parser for CCFE `.menu` / `.item` content (ROADMAP M7, docs/history/REFACTOR.md §3).
+# Pure parser for CCFE `.menu` / `.item` content (see docs/history/REFACTOR.md).
 #
 # parse($text) turns the (comment-stripped, concatenated) text of a menu --
 # title/top/bottom/path blocks and any number of item blocks -- into a plain
@@ -149,6 +149,6 @@ still counts, matching the original parser).
 
 =head1 SEE ALSO
 
-L<ccfe_menu(5)>, L<CCFE::Action>, F<docs/history/REFACTOR.md> section 3.
+L<ccfe_menu(5)>, L<CCFE::Action>, F<docs/history/REFACTOR.md>.
 
 =cut

@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# Opt-in mouse support (ROADMAP M6).
+# Opt-in mouse support.
 #
 # With `mouse = YES` in the config, do_menu grabs left clicks: a single click
 # moves the selection to the clicked item, a double click activates it (same as

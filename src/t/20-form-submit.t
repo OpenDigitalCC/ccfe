@@ -1,14 +1,13 @@
 #!/usr/bin/perl
 #
-# Form submit -> action substitution + run (regression for M7 Phase 3).
+# Form submit -> action substitution + run (regression guard).
 #
 # Submitting a form (Enter) runs its `action`, with each `%{FIELDID}` replaced
 # by that field's current value.  That path fires do_form's nested helper
 # closures -- sync_fields_val (read the field buffers) and prepare_action
-# (substitute %{...} from the field values) -- which M7 Phase 3 turned from
-# `local`-global-reading named subs into anonymous closures over do_form's
-# per-call %form/@fp/$cform.  The other pty tests only open/navigate a form;
-# this one submits it, so the submit-path closures actually run against the
+# (substitute %{...} from the field values) -- which are anonymous closures
+# over do_form's per-call %form/@fp/$cform.  The other pty tests only
+# open/navigate a form; this one submits it, so the submit-path closures actually run against the
 # lexical state.
 #
 use strict;

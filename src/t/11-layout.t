@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# Compact form layout (ROADMAP M6): in NORMAL layout the value column sits
+# Compact form layout: in NORMAL layout the value column sits
 # just right of the page's longest label (a short dot run, ~4 columns), not
 # right-aligned to the screen edge.  This keeps forms narrow so values stay
 # on-screen on smaller terminals.  A value too wide to fit at that shared

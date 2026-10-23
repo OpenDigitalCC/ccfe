@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# Unit tests for the pure CCFE::Config section tokenizer (ROADMAP M7).
+# Unit tests for the pure CCFE::Config section tokenizer.
 #
 # The top-level `SECTION { ... }` walk was lifted out of load_config() -- the
 # third copy of the same extract_bracketed loop -- into a pure, terminal-free

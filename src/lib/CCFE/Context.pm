@@ -1,6 +1,6 @@
 package CCFE::Context;
 
-# The CCFE run-state container (ROADMAP M7, docs/history/REFACTOR.md §3.2).
+# The CCFE run-state container (see docs/history/REFACTOR.md).
 #
 # De-globalisation replaces ccfe.pl's package globals and `local` dynamic scope
 # with one explicit state object, threaded through the screen subs instead of
@@ -8,14 +8,15 @@ package CCFE::Context;
 # hashref (deliberately not blessed -- callers use $ctx->{...} directly) built
 # once at startup and passed down the call chain.
 #
-# It is introduced empty in Phase 0; each later phase moves one structure onto
-# it so the change is mechanical and test-gated, never a big-bang rewrite:
+# It holds two things:
 #
-#   cfg        config settings filled by load_config           (Phase 4)
-#   state      mutable shared run-state (current screen dir,    (Phase 5)
+#   cfg        config settings filled by load_config
+#   state      mutable shared run-state (current screen dir,
 #              last selected item, output-pad lines, ...)
-#   field_vals / menu / form / fp / ...   per-screen run state  (Phases 1-3,
-#              held as per-call lexicals, not on $ctx -- see the plan)
+#
+# The per-screen run state (the field values, the menu and form being shown,
+# the field pointers) is held in per-call lexicals, not on $ctx; see
+# docs/history/M7-CTX-PLAN.md.
 #
 # Centralising construction means a future fresh/child context -- the explicit
 # replacement for the `local %form/%menu/...` nested-screen recursion -- has one
@@ -26,8 +27,7 @@ use v5.36;
 our $VERSION = '2.4';
 
 # Return a fresh, empty run-state container.  The cfg and state sub-hashes are
-# seeded so load_config (Phase 4) and the run-state readers (Phase 5) can assume
-# they exist.
+# seeded so load_config and the run-state readers can assume they exist.
 sub new {
     return { cfg => {}, state => {} };
 }
@@ -49,7 +49,7 @@ CCFE::Context - the CCFE run-state container
 
 =head1 DESCRIPTION
 
-De-globalisation (ROADMAP M7) replaces F<ccfe.pl>'s package globals and C<local>
+De-globalisation replaces F<ccfe.pl>'s package globals and C<local>
 dynamic scope with one explicit state object, threaded through the screen subs
 instead of being read and written at a distance. This module is that object's
 single home: a plain, deliberately unblessed hashref (callers use
@@ -88,6 +88,6 @@ readers can assume they exist.
 
 =head1 SEE ALSO
 
-L<ccfe(1)>, F<docs/history/REFACTOR.md> section 3.2.
+L<ccfe(1)>, F<docs/history/REFACTOR.md>.2.
 
 =cut

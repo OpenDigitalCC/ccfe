@@ -1,11 +1,10 @@
 #!/usr/bin/perl
 #
-# Unit tests for the CCFE::Context run-state container (ROADMAP M7, Phase 0).
+# Unit tests for the CCFE::Context run-state container.
 #
-# The container is introduced empty: de-globalisation moves one structure onto
-# it per phase.  For now it just has to construct a fresh, independent hashref
-# with a seeded cfg sub-hash, so the later phases (and load_config) can assume
-# $ctx->{cfg} exists.
+# The container is built empty.  It has to construct a fresh, independent
+# hashref with a seeded cfg sub-hash, so load_config and the run-state readers
+# can assume $ctx->{cfg} exists.
 #
 use strict;
 use warnings;

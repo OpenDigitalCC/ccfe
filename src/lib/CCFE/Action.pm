@@ -1,6 +1,6 @@
 package CCFE::Action;
 
-# Pure parser for a CCFE action string (ROADMAP M7, docs/history/REFACTOR.md §3).
+# Pure parser for a CCFE action string (see docs/history/REFACTOR.md).
 #
 # An action string is `VERB[(opt,opt,...)]:ARGS` -- e.g. "run:ls -l",
 # "menu:submenu", "system(confirm,wait_key):reboot".  parse() splits it into
@@ -161,6 +161,6 @@ returns the problem texts, empty when the action is well formed.
 
 =head1 SEE ALSO
 
-L<ccfe_menu(5)>, L<ccfe_form(5)>, F<docs/history/REFACTOR.md> section 3.
+L<ccfe_menu(5)>, L<ccfe_form(5)>, F<docs/history/REFACTOR.md>.
 
 =cut
