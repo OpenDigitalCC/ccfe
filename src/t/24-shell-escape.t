@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# F7 shell escape (TD-2 coverage gap).
+# F7 shell escape (coverage gap).
 #
 # The F7 shell escape (call_shell) suspends curses, runs an interactive subshell
 # in the raw terminal, and resumes the TUI on `exit`. Its RESTRICTED-mode

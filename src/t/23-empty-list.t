@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# Issue #1 end-to-end regression (TD-2): pressing the list key (F2) on a field
+# Issue #1 end-to-end regression: pressing the list key (F2) on a field
 # whose list_cmd yields nothing must NOT crash.
 #
 # Root cause (fixed in v1.60): do_list() built a curses menu from an empty item

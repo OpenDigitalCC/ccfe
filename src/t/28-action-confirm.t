@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# Action `confirm` option (TD-2 coverage; guards the TD-3 opts de-dup).
+# Action `confirm` option (coverage; guards the shared option handling).
 #
 # An action with the `confirm` option pops a Yes/No list before running; No
 # aborts it. This path (do_menu/do_form -> the confirm do_list) was untested.

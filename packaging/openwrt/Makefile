@@ -1,5 +1,5 @@
 #
-# OpenWrt package for CCFE (FEATURE-REQUESTS E1).
+# OpenWrt package for CCFE.
 #
 # Drop this directory into an OpenWrt buildroot / SDK as a package (e.g.
 # package/utils/ccfe, or via a custom feed), then:
@@ -10,7 +10,7 @@
 # (under /usr/lib/ccfe, with a /usr/bin/ccfe symlink) and CCFE resolves its
 # paths at runtime from the binary location, so nothing is templated into code.
 #
-# Caveats (see FEATURE-REQUESTS.md, item E1):
+# Caveats:
 #  * perl-curses -- CCFE needs the Curses XS binding.  Confirm `perl-curses` is
 #    available in your feeds (the `packages` feed) or build it; without it ccfe
 #    will not start.  This is the main porting risk.

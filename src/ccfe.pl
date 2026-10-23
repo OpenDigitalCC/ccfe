@@ -193,9 +193,9 @@ our (
 # single-byte locale.  See disp_width() below.
 our $HAVE_CHARWIDTH = eval { require Text::CharWidth; 1 };
 
-# The explicit run-state container (M7 de-globalisation, REFACTOR.md §3.2).
+# The explicit run-state container (M7 de-globalisation, docs/history/REFACTOR.md §3.2).
 # Built first so the config defaults and load_config below fill $ctx->{cfg}
-# rather than scattered package globals; see M7-CTX-PLAN.md (Phase 4).
+# rather than scattered package globals; see docs/history/M7-CTX-PLAN.md (Phase 4).
 our $ctx = CCFE::Context::new();
 
 $VERSION      = '2.4';
@@ -360,7 +360,7 @@ $SR_BUFF_SIZE = 512;
 
 # Base for synthetic key codes assigned to functions bound only to Meta/Ctrl/
 # plain keys (no F-key), so the `$ch == {code}` dispatch still matches once
-# read_key() has translated the chord (FEATURE-REQUESTS A3).  Well above every
+# read_key() has translated the chord.  Well above every
 # real ncurses keycode (KEY_MAX is ~0777) so it can never collide.
 $SYNTH_KEY_BASE = 0x10000000;
 
@@ -467,7 +467,7 @@ sub color_pair {
 }
 
 # Resolve a config attribute expression to its numeric value WITHOUT eval
-# (M8/TD-1d: a config *_attr value is data, never code).  Accepts the documented
+# (a config *_attr value is data, never code).  Accepts the documented
 # grammar -- the A_* video attributes, COLOR_PAIR(n), color_pair('fg','bg'), a
 # bare integer, and `|`-combinations of those -- and returns undef on anything
 # else, so a malformed config value is ignored (the caller keeps the default)
@@ -583,7 +583,7 @@ sub ralign {
 # metacharacter, or an empty command -- so the check never blocks a valid
 # action; a genuine failure of those is still caught by the exec() fallback.
 # Used to show a clear "command not found" pop-up while the TUI is still up,
-# before exec: tears curses down (FEATURE-REQUESTS item 6).
+# before exec: tears curses down.
 sub exec_prog_missing {
     my ($cmd) = @_;
     if ( $ctx->{cfg}{RESTRICTED} ) {
@@ -635,7 +635,7 @@ sub valid_shell {
 # When RESTRICTED is enabled (via the GLOBAL config) CCFE is a constrained
 # front-end: the menu user must only be able to do what the menus allow.
 # These helpers are consulted at every escape-capable site so the policy
-# lives in one place.  See REFACTOR.md section 2.
+# lives in one place.  See docs/history/REFACTOR.md section 2.
 
 # Thin tracing wrappers over the pure CCFE::Restrict policy: the decisions
 # live in the module (unit-tested headlessly), the program just supplies its
@@ -840,7 +840,7 @@ sub default_log_fname {
     }
 
     # Append a pre-formatted string to the log, holding the handle open across
-    # calls (TD-5).  Autoflush keeps every line on disk immediately, but
+    # calls.  Autoflush keeps every line on disk immediately, but
     # without the per-line syscalls in a streaming command's output capture.
     # Values of hidden fields are masked.  Shared by trace() and the
     # $SIG{__WARN__} handler.
@@ -902,7 +902,7 @@ sub trace {
     my ( $msg, $log_level ) = @_;
     $log_level //= 0; # no level given -> 0 (logged only under DEBUG, as before)
 
-    # TD-5: gate on LOG_FNAME and the log level *before* doing any timestamp or
+    # gate on LOG_FNAME and the log level *before* doing any timestamp or
     # caller work -- there is nothing to format if the line will not be logged.
     return unless $ctx->{cfg}{LOG_FNAME};
 
@@ -1123,7 +1123,7 @@ sub set_msg {
 # to the command TEMPLATE where it enters (a menu action, a form's action / init
 # / list_cmd / default command), before any field value is substituted: a field
 # value that reads `$NAME` must reach the command as typed, never pull in a
-# variable.  (FEATURE-REQUESTS item 3.)
+# variable.
 sub expand_vars {
     my ($str) = @_;
     return $str unless defined $str;
@@ -1389,7 +1389,7 @@ sub call_system {
 
     if ( $ctx->{cfg}{RESTRICTED} ) {
 
-        # Shell-free under RESTRICTED (TD-1c): parse to argv and exec directly,
+        # Shell-free under RESTRICTED: parse to argv and exec directly,
         # so the allowlisted program name is what actually runs -- no `;`/`&&`/
         # `$()`/backtick chaining and no %{field} metacharacter injection slip
         # through /bin/sh.  run: stays the explicit shell verb.
@@ -1764,7 +1764,7 @@ sub load_menu {
 }
 
 # Resolve each parsed field's effective default and fill in its omitted
-# attributes (TD-3), extracted from load_form's post-parse processing.  The
+# attributes, extracted from load_form's post-parse processing.  The
 # pure CCFE::FormFile parser leaves a field's `default` as its raw
 # `const:`/`command:` spec; here a const default is taken verbatim, a command
 # default is run (cwd = the form's dir) and its output captured, and a boolean
@@ -1997,7 +1997,7 @@ sub load_form {
     return $res;
 }
 
-# TD-3: the colour/attribute settings in the field_attr{} / active_field_attr{}
+# the colour/attribute settings in the field_attr{} / active_field_attr{}
 # / menu_global{} / browser_global{} config sections were ~20 copies of the same
 # one-line idiom -- look up a config key, parse its value with attr_value(),
 # keep the previous value when the parse fails.  These maps drive that
@@ -2230,7 +2230,7 @@ sub load_config {
                                     elsif (/^NOTIFY_FILE$/) {
 
                                       # File polled for notifications to surface
-                                      # in the TUI (FEATURE-REQUESTS D1).  A
+                                      # in the TUI.  A
                                       # leading ~ is expanded; empty disables.
                                         my $nf = $attrv;
                                         $nf =~ s/^\s+//;
@@ -2244,7 +2244,7 @@ sub load_config {
                                     # Pull in a named colour/style theme from
                                     # THEMEDIR by appending its config file to
                                     # the path, so it is read like any other
-                                    # config (FEATURE-REQUESTS A2).  Read after
+                                    # config.  Read after
                                     # the file that selected it, so the theme
                                     # defines the look; the runtime switcher
                                     # persists a choice by writing this line to
@@ -2701,12 +2701,11 @@ sub load_config {
                         }
                         elsif (/^VARIABLES$/) {
 
-                           # User-defined config variables (FEATURE-REQUESTS
-                           # item 3): `NAME = value` lines, collected raw here
-                           # and resolved (cross-references expanded) once after
-                           # all config files are read.  Names are kept
-                           # case-sensitively (they are referenced as $NAME in
-                           # actions); a value may be optionally quoted.
+            # User-defined config variables: `NAME = value` lines, collected raw
+            # here and resolved (cross-references expanded) once after
+            # all config files are read.  Names are kept
+            # case-sensitively (they are referenced as $NAME in
+            # actions); a value may be optionally quoted.
                             foreach my $line ( split /\s*\n\s*/, $val ) {
                                 next if $line =~ /^\s*$/;
                                 my ( $vn, $vv ) = split /\s*=\s*/, $line, 2;
@@ -2722,7 +2721,7 @@ sub load_config {
                         }
                         elsif (/^KEYMAP$/) {
 
-                        # Explicit key bindings (FEATURE-REQUESTS A3):
+                        # Explicit key bindings:
                         # `FUNCTION = SPEC[, SPEC ...]` lines, where each SPEC
                         # is F1..F12, M-<char> (Meta/Alt), ^<A-Z> (Ctrl) or a
                         # bare printable key.  The first spec is the primary
@@ -2770,8 +2769,7 @@ sub load_config {
     # ($NAME / ${NAME}) with a few fixpoint passes, so each variable's stored
     # value is fully expanded before actions reference it.  A reference to an
     # undefined name is left verbatim; a circular reference stops at the pass
-    # cap (and simply stays unresolved rather than looping).  (FEATURE-REQUESTS
-    # item 3.)
+    # cap (and simply stays unresolved rather than looping).
     if ( my $vars = $ctx->{cfg}{vars} ) {
         for ( 1 .. 10 ) {
             my $changed = 0;
@@ -2863,7 +2861,7 @@ sub reset_key_codes {
     return;
 }
 
-# --- keymap engine (FEATURE-REQUESTS A3) ---------------------------------
+# --- keymap engine ---------------------------------
 #
 # Each bindable function carries a list of "event tokens" it answers to, in
 # addition to the historical single F-key.  A token is a small normalised
@@ -2888,7 +2886,7 @@ sub key_spec_label ($tok) {
     return $tok;    # tokens are already in their display form
 }
 
-# Bind a function to a list of key specs (FEATURE-REQUESTS A3).  $replace
+# Bind a function to a list of key specs.  $replace
 # rewrites the function's event list (a keymap{} line / preset); otherwise the
 # tokens are appended (a legacy `key_fN = fn` line).  The function's {code} is
 # its primary native keycode -- a real KEY_F(n) when an F-key is bound, else a
@@ -2962,7 +2960,7 @@ sub event_token ($ch) {
 }
 
 # Map a key event to a bound function's keycode if one is bound, else return it
-# unchanged (FEATURE-REQUESTS A3).  This lets a Meta/Ctrl/char binding reach the
+# unchanged.  This lets a Meta/Ctrl/char binding reach the
 # same `$ch == {code}` arm an F-key would, so the per-loop dispatch is untouched.
 sub translate_key ($ch) {
     my $tok = event_token($ch);
@@ -2995,7 +2993,7 @@ sub read_key ($win) {
     return translate_key($ch);
 }
 
-# Runtime configuration reload (FEATURE-REQUESTS A1).  Re-read the config files
+# Runtime configuration reload.  Re-read the config files
 # and re-apply everything that can change without rebuilding the terminal:
 # colours / *_attr, key bindings, behaviour toggles and `variables {}`.  The
 # caller (a menu `reload:` action or a bound `reload` key) rebuilds the current
@@ -3050,7 +3048,7 @@ sub reload_config {
 }
 
 # Apply an action's options (confirm / log / wait_key), shared by do_menu and
-# do_form (TD-3 de-dup).  Sets the global $LOG_REQUESTED; `confirm` pops a
+# do_form (de-dup).  Sets the global $LOG_REQUESTED; `confirm` pops a
 # Yes/No list titled $title.  Returns ($wait_key, $aborted, $es): $aborted is
 # true when the user declined the confirmation, and $es is the confirmation
 # list's status (undef when there was no `confirm` option) so the caller can
@@ -3076,7 +3074,7 @@ sub apply_action_opts {
     return ( $wait_key, $aborted, $es );
 }
 
-# do_menu's action dispatch (TD-3), extracted from the event loop -- the menu
+# do_menu's action dispatch, extracted from the event loop -- the menu
 # analogue of run_form_submit.  Parses the selected item's action string,
 # applies its confirm/log/wait_key options, then dispatches menu/form/system/
 # exec/run.  $es is threaded in and returned (a nested do_menu/do_form,
@@ -3166,7 +3164,7 @@ sub run_menu_action ( $action_str, $descr, $menuname, $menu_path, $win, $es,
     }
     elsif ( $action eq 'reload' ) {
 
-        # Re-read the configuration at runtime (FEATURE-REQUESTS A1).  Flag the
+        # Re-read the configuration at runtime.  Flag the
         # reload so do_menu rebuilds the current menu with the new attributes
         # once we return; the pop-up confirms and lists what needs a restart.
         reload_config();
@@ -3175,13 +3173,13 @@ sub run_menu_action ( $action_str, $descr, $menuname, $menu_path, $win, $es,
     }
     elsif ( $action eq 'theme' ) {
 
-        # Pick a colour theme, persist it to the user config and apply it now
-        # (FEATURE-REQUESTS A2).  Sets cfg_reloaded so do_menu repaints.
+        # Pick a colour theme, persist it to the user config and apply it now.
+        # Sets cfg_reloaded so do_menu repaints.
         run_theme_picker($win);
     }
     elsif ( $action eq 'keymap' ) {
 
-        # Pick a keymap preset and apply it now (FEATURE-REQUESTS A3).
+        # Pick a keymap preset and apply it now.
         run_keymap_picker($win);
     }
     elsif ( $action eq 'search' ) {
@@ -3295,7 +3293,7 @@ sub run_keymap_picker ($win) {
     );
 }
 
-# --- object search (FEATURE-REQUESTS B1) ---------------------------------
+# --- object search ---------------------------------
 #
 # Walk the menu/form search path and return the distinct objects on it as
 # { name, type } records (type 'menu' or 'form'; a *.menu directory is a dynamic
@@ -3362,7 +3360,7 @@ sub object_info ( $name, $type ) {
     };
 }
 
-# Object search (FEATURE-REQUESTS B1).  Prompt for a pattern, scan every object
+# Object search.  Prompt for a pattern, scan every object
 # on the search path -- titles, top/bottom text, item descriptions and form
 # field labels -- and offer the matches in a pop-up; opening one jumps straight
 # to that menu/form.  The pattern is matched literally and case-insensitively
@@ -3419,7 +3417,7 @@ sub run_menu_search ($win) {
     return;
 }
 
-# Notifications display (FEATURE-REQUESTS D1, minimal file-poll version).  If a
+# Notifications display (minimal file-poll version).  If a
 # `notify_file` is configured and is non-empty, surface its contents as a pop-up
 # banner -- checked each time a menu screen is entered.  A per-(mtime,size)
 # signature means each notification is shown once: a fresh write (new mtime)
@@ -3563,7 +3561,7 @@ sub do_menu {
         };
 
         # Tear down and rebuild the menu windows in place -- used on a terminal
-        # resize and after a runtime config reload (FEATURE-REQUESTS A1) so new
+        # resize and after a runtime config reload so new
         # colours/attrs paint.  Re-applies the menu fore/back attributes too,
         # since those are set at menu creation (outside $draw_menu) and a reload
         # may have changed them.
@@ -3662,7 +3660,7 @@ sub do_menu {
                 and $ch == $ctx->{cfg}{keys}{reload}{code} )
             {
                 # Bound `reload` key: re-read config, rebuild this menu with the
-                # new attributes, then confirm (FEATURE-REQUESTS A1).
+                # new attributes, then confirm.
                 reload_config();
                 $rebuild_menu->();
                 disp_msg( $win, $RELOAD_MSG, $RELOAD_TITLE );
@@ -3670,8 +3668,7 @@ sub do_menu {
             elsif ( $ctx->{cfg}{keys}{search}{code} != -1
                 and $ch == $ctx->{cfg}{keys}{search}{code} )
             {
-                # Bound `search` key: search the object path and jump to a match
-                # (FEATURE-REQUESTS B1).
+               # Bound `search` key: search the object path and jump to a match.
                 run_menu_search($win);
                 refresh($win);
             }
@@ -3710,7 +3707,7 @@ sub do_menu {
                     last if ( $es // 0 ) == $ES_EXIT;
 
                     # A `reload:` action re-read the config; rebuild this menu
-                    # so the new colours/attrs paint (FEATURE-REQUESTS A1).
+                    # so the new colours/attrs paint.
                     $rebuild_menu->() if delete $ctx->{state}{cfg_reloaded};
                     $LOG_REQUESTED = $NO;
                 }
@@ -3760,7 +3757,7 @@ sub in {
     return $NO;
 }
 
-# do_list's per-type setup (TD-3): choose the footer keys and the top message
+# do_list's per-type setup: choose the footer keys and the top message
 # for the list type, and -- for a 'display' list -- wrap long lines in place to
 # the pop-up width.  Returns (\@top_msg, \@lw_keys, $mark); an empty list for an
 # unknown type (the caller then bails exactly as the inline SWITCH did).
@@ -4131,7 +4128,7 @@ sub redraw_form_page {
     return;
 }
 
-# Run a form's `init { command:... }` before it is drawn (TD-3: lifted out of
+# Run a form's `init { command:... }` before it is drawn (lifted out of
 # do_form).  The command's `id=value` stdout pre-fills the field-value map; the
 # special CCFE_{REMOVE,ENABLE,DISABLE}_FIELDS ids accumulate into the caller's
 # lists; stderr is shown in a pop-up.  Returns true when the command failed
@@ -4205,7 +4202,7 @@ sub run_form_init {
     return $ctx->{state}{child_es} ? 1 : 0;
 }
 
-# Build the curses fields for a forms logical fields (TD-3: lifted out of
+# Build the curses fields for a forms logical fields (lifted out of
 # do_form -- its single largest block).  Per field it creates the 7 curses
 # fields (label, the two flag markers, the two value delimiters, the dot leader
 # and the value), pushing them onto \@{$fp}/\@{$fset} and recording geometry
@@ -4484,7 +4481,7 @@ sub build_form_fields {
     return ( $npages, $all_ids );
 }
 
-# Reflow and rebuild a form for a new terminal size (TD-3: lifted out of
+# Reflow and rebuild a form for a new terminal size (lifted out of
 # do_form).  Re-lays-out every field for the current $LINES/$COLS (re-right-
 # aligning and re-wrapping values, recreating the width-dependent label/dot
 # fields and moving the fixed ones), rebuilds the window/sub-window/panel and
@@ -4697,26 +4694,26 @@ sub resize_form {
     return ( $win, $fsub, $pan, $cform, $fields_buf, $npages, $mwinr );
 }
 
-# do_form's Enter/submit handler, extracted from the event loop (TD-3).  Syncs
+# do_form's Enter/submit handler, extracted from the event loop.  Syncs
 # the visible field buffers into the field values, refuses an empty required
 # field, then parses and dispatches the form's action (run/form/system/exec)
 # exactly as the inline arm did.  $es is threaded in and returned (run_browse /
 # a nested do_form / a confirm-abort can change it); exec selection is recorded
 # on the shared $ctx as before.  The three per-form closures are passed in
 # because they capture this call's %form/$cform/@fp.
-# do_form's value-list (F2) handler, extracted from the event loop (TD-3).
+# do_form's value-list (F2) handler, extracted from the event loop.
 # Resolves the current field's list_cmd (a `command:` run with %{ID} field
 # substitution, or a `const:` literal list), pops the chooser, and writes the
 # selection back into the field.  Returns ($es, $break): $break is true when
 # the chooser asked to quit the whole UI (ES_EXIT), so the caller exits the
 # event loop exactly as the inline `last` did.  $check_val_changes is passed in
 # (it captures this call's %form/$cform/@fp).
-# do_form's TAB / Shift-TAB handler, extracted from the event loop (TD-3).  For
+# do_form's TAB / Shift-TAB handler, extracted from the event loop.  For
 # a field with a `const:single-val` list_cmd it cycles the field through the
 # list's values in place (forward on TAB, backward on Shift-TAB), wrapping
 # round; any other list_cmd kind beeps.  Mutates the field buffer directly;
 # $check_val_changes (which captures this call's %form/$cform/@fp) is passed in.
-# do_form's Save handler, extracted from the event loop (TD-3).  Syncs the
+# do_form's Save handler, extracted from the event loop.  Syncs the
 # visible field buffers into the field values and writes a labelled, aligned
 # dump of every non-separator field to the log, then confirms (or reports a log
 # write error).  $sync_fields_val (capturing this call's %form/$cform) is passed
@@ -5731,7 +5728,7 @@ sub round {
     return sprintf( "%.0f", $num );
 }
 
-# Output-browser helpers (TD-3): hoisted out of run_browse, where they were
+# Output-browser helpers: hoisted out of run_browse, where they were
 # nested *named* subs.  They operate only on the package-global pad state that
 # run_browse `local`-ises -- $p (the pad), $search_string, $mwinr, $tmpfh -- so
 # moving them to file scope is behaviour-identical (a named sub already compiles
@@ -5832,7 +5829,7 @@ sub load_pad {
     }
 }
 
-# run_browse's Save handler (TD-3), extracted from the output-browser event
+# run_browse's Save handler, extracted from the output-browser event
 # loop.  Pops the save-type chooser (simple / detailed / -- unless RESTRICTED --
 # runnable script), asks for a filename and writes the captured output to it.
 # Reads the per-run state it needs by value; the pad/temp-file/exec-time package
@@ -5994,7 +5991,7 @@ sub browser_save (
     return ( $es, ( ( $es // 0 ) == $ES_EXIT ) ? $TRUE : $FALSE );
 }
 
-# run_browse's output capture phase (TD-3), extracted from the event loop.
+# run_browse's output capture phase, extracted from the event loop.
 # Spawns $cmd via open3, multiplexes the child's stdout and stderr through
 # IO::Select into the output pad (live, to $mwin) and the capture temp file
 # ($tmpfh), counting lines per stream and buffering a trailing partial line
@@ -7029,7 +7026,7 @@ $es_str[$ES_FOPEN_ERR]  = $ES_FOPEN_ERR_MSG;
 $es_str[$ES_NOT_FOUND]  = $ES_NOT_FOUND_MSG;
 $es_str[$ES_NO_ITEMS]   = $ES_NO_ITEMS_MSG;
 
-# Canonical per-function key labels (FEATURE-REQUESTS A3): what each bindable
+# Canonical per-function key labels: what each bindable
 # function is called in the footer, independent of which key triggers it.  The
 # values follow the conventional default keymap's F-key labels (so the default
 # footer is unchanged) but are now keyed by the function, so a Meta/remapped
@@ -7147,8 +7144,8 @@ $ctx->{cfg}{keys} = {
 POSIX::setlocale( POSIX::LC_CTYPE(), '' );
 
 # Keep the wait after a bare ESC short so "cancel" stays snappy while still
-# leaving room to detect an ESC-prefixed Meta/Alt chord (FEATURE-REQUESTS A3:
-# read_key peeks for the following byte).  ncurses reads $ESCDELAY at init; only
+# leaving room to detect an ESC-prefixed Meta/Alt chord (read_key
+# peeks for the following byte).  ncurses reads $ESCDELAY at init; only
 # set a default so an explicit environment value still wins.
 $ENV{ESCDELAY} = '25' unless defined $ENV{ESCDELAY} and $ENV{ESCDELAY} ne '';
 
@@ -7163,7 +7160,7 @@ $CURSES_ACTIVE = $YES;
 $SIG{__WARN__} = sub {
     my ($w) = @_;
     return print STDERR $w unless $CURSES_ACTIVE;
-    _log_write($w);    # TD-5: shares trace()'s persistent, autoflushed handle
+    _log_write($w);    # shares trace()'s persistent, autoflushed handle
     return;
 };
 
@@ -7207,7 +7204,7 @@ trace( 'Changed CWD to ' . getcwd() );
 
 # Baseline configuration; load_config() overrides from the config files.  The
 # defaults live in set_cfg_defaults() so reload_config() can reset to the same
-# clean slate before a runtime re-read (FEATURE-REQUESTS A1).
+# clean slate before a runtime re-read.
 set_cfg_defaults();
 
 # Genuine runtime-state globals (not config the reload resets): the live mouse
@@ -7223,7 +7220,7 @@ $HAS_COLOR       = $NO;
 @cnf_path_base = @cnf_path;
 
 # `-R`/`--restricted`: force the kiosk sandbox for this run.  Set BEFORE
-# load_config so the user-writable-config skip (TD-1a) also applies -- a launcher
+# load_config so the user-writable-config skip also applies -- a launcher
 # (e.g. the login-shell setup) can lock a session down without a system config.
 # It can only tighten: there is no flag to turn restricted off.
 $ctx->{cfg}{RESTRICTED} = $YES if defined $options{R};
@@ -7320,7 +7317,7 @@ if ( $ctx->{cfg}{RESTRICTED} ) {
 # look): the *_attr eval ran at config-load time, before start_color(), so each
 # such call only reserved a pair number -- init_dynamic_pairs() creates them
 # here.  Otherwise nothing changes and the appearance is exactly as before.
-# See CCFE::Theme / REFACTOR.md.
+# See CCFE::Theme / docs/history/REFACTOR.md.
 if ( has_colors() and !$ENV{NO_COLOR} and $ctx->{cfg}{LAYOUT} != $SIMPLE ) {
     start_color();
     eval { use_default_colors() };    # lets pairs use the terminal's own bg
@@ -7354,7 +7351,7 @@ if ( ( $ctx->{cfg}{keys}{back}{code} // -1 ) == -1 ) {
 }
 
 # Flatten the per-function event tokens into the event->code map the dispatch
-# consults via read_key/translate_key (FEATURE-REQUESTS A3).
+# consults via read_key/translate_key.
 build_keymap();
 
 $ovl_mode       = $ctx->{cfg}{INITIAL_OVL_MODE};
@@ -7440,7 +7437,7 @@ if ( $shcut_type = get_shortcut($shcut) ) {
 
         # exec() only returns on failure, and curses is already torn down here,
         # so report on STDERR rather than leaving the terminal cleared with no
-        # explanation (FEATURE-REQUESTS item 6; the pre-flight modal catches the
+        # explanation (the pre-flight modal catches the
         # common case while the TUI is still up).  The `or do` keeps the failure
         # path in the same statement (no "unreachable code after exec" warning).
         exec($exec_args) or do {

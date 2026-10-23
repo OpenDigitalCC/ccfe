@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# Runtime configuration reload (FEATURE-REQUESTS A1).
+# Runtime configuration reload.
 #
 # A `reload:` menu action (and a bound `reload` key) re-reads the config files
 # at runtime and re-applies what can change without rebuilding the terminal --

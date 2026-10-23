@@ -31,13 +31,13 @@ by the Curses Command Front-end and some other features.
 The \fIccfe configuration file\fR contains entries in the form:
 .PP
 .RS
-.nf
-\fCglobal {}
+.EX
+global {}
 menu_global {}
 form_global {}
 field_attr {}
-browser_global {}\fP
-.fi
+browser_global {}
+.EE
 .RE
 .PP
 The order in which they appear is not important.
@@ -48,14 +48,14 @@ Every \fIconfiguration section\fR is a collection of \fIparameters\fR with the f
 .LP
 .PD .1v
 .RS
-.nf
-\fC  configuration_section {
+.EX
+  configuration_section {
     parameter = value
     parameter = value
      ...
     parameter = value
-  }\fP
-.fi
+  }
+.EE
 .PD
 .RE
 .PP
@@ -76,7 +76,10 @@ The \fB""\fR value represents the null value.
 .br
 .RE
 .SS Program instances
-Implemented, but not yet documented!
+\fBccfe\fR takes its configuration files, its menus and forms and its messages
+from the name it is called by. A link to the program under another name is an
+\fIinstance\fR; see \fBAPPLICATION INSTANCES\fR in
+.BR ccfe (1).
 
 .SS Configuration overrides
 It is possible to run CCFE by
@@ -87,10 +90,13 @@ it with the \fBsmit\fR command, so your operations people can have a similar
 interface to administer both AIX and both Linux hosts.
 In this case you simply need to make symbolic link (or a hard link) called
 \fBsmit\fR to \fBccfe\fR, so CCFE will refer all its objects with the
-name used to call it: it read the global configuration file \fBccfe.conf\fR
-and next the \fIinstance configuration file\fR smit.conf, then it refers for
-menus and forms to the directory $PREFIX/lib/smit instead the default
-\fC$PREFIX/lib/ccfe\fR, then load the default menu \fC$PREFIX/lib/smit/ccfe.menu\fR
+name used to call it: it reads the global configuration file \fBccfe.conf\fR
+and next the \fIinstance configuration file\fR \fBsmit.conf\fR (each from the
+system configuration directory, then from the user's, see \fBFILES\fR); for
+menus and forms it searches the folder \fBsmit\fR of the objects directory
+(\fI<prefix>/share/ccfe/objects/smit\fR, then \fI~/.local/share/ccfe/smit\fR)
+instead of the default folder \fBccfe\fR; and it loads \fBsmit.menu\fR, or
+\fBccfe.menu\fR from the same folders when there is no \fBsmit.menu\fR.
 
 .SH GLOBAL CONFIGURATION SECTION
 The
@@ -126,9 +132,42 @@ Values:
 Required: No
 
 .SS path
+The directories added to the \fBPATH\fR of the commands that \fBccfe\fR runs.
 .PP
-Values:
-.BR YES | NO
+\fBccfe\fR does not pass its own \fBPATH\fR on. The \fBPATH\fR of a \fBrun\fR
+action and of the commands of pick-lists, defaults and \fBinit {}\fR blocks is
+built as follows, in this order:
+.IP \(bu 3
+\fB/usr/bin:/bin:/usr/local/bin:/sbin:/usr/sbin\fR;
+.IP \(bu 3
+the value of this parameter;
+.IP \(bu 3
+for a \fBrun\fR action, \fB.\fR (the folder of the menu or form, which is the
+working directory of the command); for the other commands, that folder by its
+full name;
+.IP \(bu 3
+the directories of the \fBpath {}\fR attribute of the menu or form (see
+.BR ccfe_menu (5)
+and
+.BR ccfe_form (5)),
+a relative one taken from the folder of the menu or form.
+.PP
+A \fBsystem\fR action gets the first two entries only; an \fBexec\fR action keeps
+the \fBPATH\fR \fBccfe\fR was started with.
+.PP
+In restricted mode the bare names of \fBrestricted_allow\fR are looked up in the
+first two entries, without any directory under \fB$HOME\fR, any relative entry
+and \fB.\fR. The \fBPATH\fR the command itself runs with is that list, plus the
+folder of the menu or form and the directories of its \fBpath {}\fR when they
+are absolute, owned by root and not world-writable. A program
+that \fBccfe\fR is to start by its bare name, such as \fBctrl-exec-cli\fR,
+needs its directory in this parameter (or its absolute name in the action), and
+in restricted mode also an entry in \fBrestricted_allow\fR.
+.PP
+Values: a colon-separated list of absolute directories. The setting replaces
+the default.
+.br
+Default: \fB$HOME/bin\fR
 .br
 Required: No
 
@@ -160,7 +199,7 @@ Required: No
 
 .SS notify_file
 .PP
-Path of a file polled for notifications (FEATURE-REQUESTS D1). Whenever a menu
+Path of a file polled for notifications. Whenever a menu
 screen is entered, if the file exists and is non-empty its contents are shown as
 a pop-up banner. Each distinct write is shown once \(em the file is identified
 by its modification time and size, so rewriting it (or appending) re-notifies,
@@ -215,11 +254,13 @@ Required: No
 
 .SS shell
 .PP
-The shell used for the execution of every command string specified in forms
-and menus.
+The shell that runs the command string of a \fBrun\fR action and the commands of
+pick-lists, defaults and \fBinit {}\fR blocks (default \fB/bin/sh\fR); the
+command is passed to it with \fB-c\fR. In restricted mode a \fBrun\fR action and a
+pick-list are not run through a shell.
 .B WARNING: no check is actually made on the validity of the shell:
 for example, it is not verified that it is listed in
-\fC/etc/shells\fR
+\fB/etc/shells\fR
 system file.
 
 .SS user_shell
@@ -228,8 +269,8 @@ The shell called when user presses
 .B <shell_escape key>
 key.
 If \fBuser_shell\fR is not present in configuration file, then the user's shell
-in \fC/etc/passwd\fR system file will be used. Else, if it is present 
-but it is not valid (that is, not listed in \fC/etc/shells\fR system
+in \fB/etc/passwd\fR system file will be used. Else, if it is present
+but it is not valid (that is, not listed in \fB/etc/shells\fR system
 file), then the message with ID \fBBAD_SHELL_MSG\fR (see the \fBMULTILINGUAL SUPPORT\fR
 section in
 .BR ccfe (1)
@@ -248,15 +289,17 @@ user_shell = DISABLED
 
 .SS log_level
 Define the verbosity of the log file.
-The default configuration only log actions with \fBlog\fR option.
+At the default level the log holds only what the \fBlog\fR option of a form action asks for (see below).
 Except the first level, which can be used to trace user activity, all other details are useful for debugging purposes during new menus or forms development.
 Invoking \fBccfe\fR with \fB-d\fR option enables the maximum log detail,
 depending by \fBpermit_debug\fR parameter explained below.
 
 .TP
 .BR 1 " (LOG_NORMAL)"
-Write to logfile the commands executed by the actions with the \fBlog\fR attribute
-specified.
+Write to logfile the command executed by a form action that has the \fBlog\fR
+option (with the date and the form it was run from; the value of a hidden field
+is written as \fB****\fR), and the field values saved with the \fB<save key>\fR.
+The \fBlog\fR option of a menu item adds nothing at this level.
 .TP
 .BR 2 " (LOG_LIST_CMD)"
 Write to logfile informations related \fBlist_cmd\fR of type \fBcommand\fR attributes:
@@ -276,7 +319,8 @@ Write to logfile the value of fields before execute action blocks.
 Write to logfile selections in menus and pop-up menus.
 .TP
 .BR 64 " (LOG_ACTION_OUT)"
-Write to logfile the output of executed action blocks.
+Write to logfile the output of executed action blocks. Every \fBrun\fR action is
+logged, whether or not it has the \fBlog\fR option.
 .TP
 .BR 128 " (LOG_SYSCALL_ENV)"
 Write to logfile the environment used to execute external commands.
@@ -290,17 +334,17 @@ Write to logfile the output of executed init blocks.
 
 Examples:
 
-.nf
-\fC  log_level = 1    # Log only actions with \fBlog\fR attribute
+.EX
+  log_level = 1    # Log only actions with \fBlog\fR attribute
 
-  log_level = 577  # 577 = 1 + 64 + 512\fR
-.fi
+  log_level = 577  # 577 = 1 + 64 + 512
+.EE
 
 
 .SS log_fname
 .PP
 The log file. By default each user logs to a private file,
-\fC$XDG_STATE_HOME/ccfe/ccfe.log\fR (\fC~/.local/state/ccfe/ccfe.log\fR), in a
+\fB$XDG_STATE_HOME/ccfe/ccfe.log\fR (\fB~/.local/state/ccfe/ccfe.log\fR), in a
 directory created with mode 0700; the file has mode 0600 and is never opened
 through a symbolic link. A path set here replaces the default. If the log
 cannot be opened, \fBccfe\fR says so at start-up.
@@ -353,12 +397,17 @@ group or others, under no writable directory; the per-user files in
 \fI~/.config/ccfe\fR and \fI~/.ccfe\fR are skipped outright, whatever their
 permissions), the same rule applies to the menu and form directories and to a
 configuration reload, the \fBCCFE_*_DIR\fR environment overrides are ignored,
-the temporary shell escape is disabled (and removed
-from the key bar), and the \fBsystem\fR and \fBexec\fR action verbs are refused
-unless the command is allowlisted with \fBrestricted_allow\fR (see below). The
-\fBrun\fR verb remains an explicit, unconstrained shell command and is \fInot\fR
-constrained by the allowlist. To make this a real boundary the system
-configuration must own the object and configuration directories; please see the
+the temporary shell escape and the save of an action as a script are disabled
+(and removed from the key bar), and the \fBsystem\fR, \fBexec\fR and \fBrun\fR
+action verbs are refused unless the command is allowlisted with
+\fBrestricted_allow\fR (see below). None of them, and no \fBcommand\fR or
+\fBjson(...)\fR pick-list, is run through a shell. A form's \fBinit {}\fR block
+and a field's \fBdefault = command:\fR are the exception: they still run through
+the shell, because they are written in the form files, which come from trusted
+directories only. The option \fB-d\fR is refused unless \fBpermit_debug\fR is
+set to \fBYES\fR by a trusted configuration file. To make this a real boundary
+the system configuration must own the object and configuration directories;
+please see the
 .B SECURITY
 section of the
 .BR ccfe (1)
@@ -371,8 +420,9 @@ Required: No
 
 .SS restricted_allow
 .PP
-Comma-separated allowlist of program names permitted as \fBsystem\fR and
-\fBexec\fR action targets when \fBrestricted\fR is enabled. An entry is a bare
+Comma-separated allowlist of program names permitted as \fBsystem\fR,
+\fBexec\fR and \fBrun\fR action targets, and as \fBcommand\fR pick-lists, when
+\fBrestricted\fR is enabled. An entry is a bare
 program name or an absolute path. The command's first word is resolved against
 the restricted \fBPATH\fR only (the system directories, without any
 \fB$HOME\fR, \fB.\fR or relative entry). A bare name matches only a program
@@ -398,9 +448,9 @@ or editor with a shell escape should not be allowlisted. Has no effect unless
 .PP
 Example:
 .PP
-.nf
-\fC  restricted_allow = df, uptime, /usr/bin/who\fP
-.fi
+.EX
+  restricted_allow = df, uptime, /usr/bin/who
+.EE
 .PP
 Required: No
 
@@ -515,20 +565,20 @@ In a \fIoutput browser screen\fP, displays a pop-up window with the executed act
 Please note that these parameters does not change the label of the function
 key on the screens: you have to modify the corrisponding definition
 \fBKEY_xxxx_LABEL\fR in the \fIglobal messages configuration file\fR
-\fCMSG_DIR_PLACEHOLDER/LOCALE_ID/ccfe\fR.
+\fBMSG_DIR_PLACEHOLDER/LOCALE_ID/ccfe\fR.
 .PP
 Example:
 
-.nf
-\fC  In /etc/ccfe/ccfe.conf:
-.fi
+.EX
+  In /etc/ccfe/ccfe.conf:
+.EE
 .RS
 .B key_f10 = exit
 .RE
 .PP
-.nf
-\fC  and in /usr/lib/ccfe/msg/C/ccfe:
-.fi
+.EX
+  and in /usr/lib/ccfe/msg/C/ccfe:
+.EE
 .RS
 .B KEY_F10_LABEL = """Quit"""
 .RE
@@ -627,12 +677,12 @@ of letters, digits and underscores.
 .PP
 Example:
 .PP
-.nf
-\fC  variables {
+.EX
+  variables {
     DOCKER_DIR = /srv/docker
     COMPOSE    = cd $DOCKER_DIR && docker compose
-  }\fP
-.fi
+  }
+.EE
 .PP
 A menu item could then use
 .BR "action = run:$COMPOSE up -d" \fR,
@@ -648,10 +698,10 @@ the substitution writes the variable's value into the command string, so the
 variables are as trusted as the menus and forms themselves.  Under
 .B restricted
 mode the configuration is locked to trusted system-owned files, so unprivileged users
-cannot define or change them; and the restricted command allow-list is still
-checked against the command as written, so a bare
-.B $VAR
-program name is refused unless allow-listed.
+cannot define or change them; and the restricted rules (the allow-list, and the
+refusal of shell syntax) apply to the command after the variables have been
+expanded, so a variable cannot be used to start a program that is not
+allow-listed.
 .PP
 Required: No
 
@@ -916,9 +966,9 @@ String to show at the end of the output produced by \fBaction{}\fR block.
 \fBinfo_attr\fR is used as video attribute.
 .br
 To disable it, please set it to a null value:
-.nf
-\fC  end_marker =
-.fi
+.EX
+  end_marker =
+.EE
 .PP
 Values: \fIstring value\fR
 .br
@@ -969,9 +1019,9 @@ Required: No
 .SH TERMINAL-DEPENDENT SETTINGS
 Some settings can depend on terminal type used to run \fBccfe\fP. For example
 
-.nf
-\fC  form_global { field_pad.linux = "_" }\fP
-.fi
+.EX
+  form_global { field_pad.linux = "_" }
+.EE
 
 sets the parameter \fBfield_pad\fP only for terminals of type \fBlinux\fP.
 The \fIterminal ID\fR to use is the same of the environment variable TERM,
@@ -982,26 +1032,26 @@ for example:
 .IP \(bu 3
 Sets \fBfield_pad=" "\fP for all terminal types except \fBlinux\fP field_pad="_".
 
-.nf
-\fC  form_global {
+.EX
+  form_global {
     field_pad        = " "
     field_pad.linux  = "_"
     hidden_field_pad = "*"
-  }\fP
-.fi
+  }
+.EE
 
 .IP \(bu 3
 Sets \fBfield_pad=" "\fP for every terminal type: the \fBfield_pad\fP overrides
 the preceding \fBfield_pad.xterm\fP and \fBfield_pad.linux\fP:
 
-.nf
-\fC  form_global {
+.EX
+  form_global {
     field_pad.linux  = "_"
     field_pad.xterm  = "."
     field_pad        = " "
     hidden_field_pad = "*"
-  }\fP
-.fi
+  }
+.EE
 
 .PP
 Terminal-dependent settings are:
@@ -1014,8 +1064,8 @@ active_field_attr {}
 
 .SH EXAMPLES
 .PP
-.nf
-\fC  # The Curses Command Front-end default configuration file.
+.EX
+  # The Curses Command Front-end default configuration file.
 
   global {
     screen_layout       = Normal
@@ -1071,32 +1121,34 @@ active_field_attr {}
     value_bg         = A_REVERSE
     changed_value_fg = A_NORMAL
     changed_value_bg = A_REVERSE
-  }\fP
-.fi
+  }
+.EE
 .PP
 
 .SH FILES
 
 .TP
-\fCETC_DIR_PLACEHOLDER/ccfe.conf\fR
+\fBETC_DIR_PLACEHOLDER/ccfe.conf\fR
 Global configuration.
 
 .TP
-\fCETC_DIR_PLACEHOLDER/CALLNAME.conf\fR
-Instance configuration. For example: \fCETC_DIR_PLACEHOLDER/foo.conf\fR,
-\fCETC_DIR_PLACEHOLDER/bar.conf\fR
+\fBETC_DIR_PLACEHOLDER/CALLNAME.conf\fR
+Instance configuration. For example: \fBETC_DIR_PLACEHOLDER/foo.conf\fR,
+\fBETC_DIR_PLACEHOLDER/bar.conf\fR
 
 .TP
-\fC$HOME/.ccfe/ccfe.conf\fR
-User global preferences.
+\fB$XDG_CONFIG_HOME/ccfe/ccfe.conf\fR
+User global preferences (\fI~/.config/ccfe/ccfe.conf\fR by default).
+\fI~/.ccfe/ccfe.conf\fR is read after it.
 
 .TP
-\fC$HOME/.ccfe/CALLNAME.conf\fR
+\fB$XDG_CONFIG_HOME/ccfe/CALLNAME.conf\fR
 User instance preferences.
-For example: \fC$HOME/.ccfe/foo.conf\fR
+For example: \fB~/.config/ccfe/foo.conf\fR (and \fB~/.ccfe/foo.conf\fR).
+These files are not read in restricted mode.
 
 .TP
-\fCMSG_DIR_PLACEHOLDER/LOCALE_ID/CALLNAME\fR
+\fBMSG_DIR_PLACEHOLDER/LOCALE_ID/CALLNAME\fR
 Instance messages configuration.
 
 .SH SEE ALSO

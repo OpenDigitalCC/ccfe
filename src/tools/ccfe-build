@@ -635,7 +635,7 @@ case "$cmd" in
     fi | sort -u
     ;;
 
-  chown)          # change ownership of one of MY objects (FEATURE-REQUESTS C1)
+  chown)          # change ownership of one of MY objects
     name=${1:-}; owner=${2:-}
     valid_name "$name" || die "invalid object name \"$name\""
     # USER, USER:GROUP or :GROUP, restricted characters (no shell metachars,

@@ -1,6 +1,6 @@
 package CCFE::FormFile;
 
-# Pure parser for CCFE `.form` content (ROADMAP M7, REFACTOR.md §3).
+# Pure parser for CCFE `.form` content (ROADMAP M7, docs/history/REFACTOR.md §3).
 #
 # parse($text, \%opt) turns the (comment-stripped, concatenated) text of a form
 # -- title/top/bottom/path/init/action/filter blocks plus any number of field and
@@ -279,6 +279,6 @@ The number of field and separator blocks seen.
 
 =head1 SEE ALSO
 
-L<ccfe_form(5)>, L<CCFE::Layout>, L<CCFE::Action>, F<REFACTOR.md> section 3.
+L<ccfe_form(5)>, L<CCFE::Layout>, L<CCFE::Action>, F<docs/history/REFACTOR.md> section 3.
 
 =cut

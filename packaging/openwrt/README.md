@@ -1,6 +1,6 @@
 # CCFE — OpenWrt package
 
-`Makefile` is an OpenWrt package recipe for CCFE (FEATURE-REQUESTS **E1**).
+`Makefile` is an OpenWrt package recipe for CCFE.
 
 CCFE is a Perl program plus declarative data files, so the package compiles
 nothing — the bundled installer stages the same self-contained tree the `.deb`

@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# Meta/Alt key bindings via the keymap engine (FEATURE-REQUESTS A3).
+# Meta/Alt key bindings via the keymap engine.
 #
 # A `keymap { }` section binds a function to one or more key specs, where a spec
 # may be an F-key, a Meta chord (M-x), a Ctrl chord (^X) or a plain key.  Here

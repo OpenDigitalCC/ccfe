@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# RESTRICTED shell-free execution (TD-1c).
+# RESTRICTED shell-free execution.
 #
 # Under `restricted = yes`, system:/exec: are run via argv (system { $prog }
 # @argv), not /bin/sh -c, so the allowlisted program name is what actually
@@ -47,7 +47,7 @@ item {
 MENU
 close($mf);
 
-# TD-1b refuses user-writable object dirs under RESTRICTED, so a real kiosk
+# Restricted mode refuses user-writable object dirs, so a real kiosk
 # keeps its objects system-owned and read-only.  Mirror that here: drop the
 # owner-write bit so the dir is not -w and stays on the search path.
 # Extra single-item menus: each drives one hostile action.  A marker file or

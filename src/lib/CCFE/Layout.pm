@@ -1,6 +1,6 @@
 package CCFE::Layout;
 
-# Pure form-geometry helpers (ROADMAP M7, REFACTOR.md §3).
+# Pure form-geometry helpers (ROADMAP M7, docs/history/REFACTOR.md §3).
 #
 # The value-column geometry and the page-advance arithmetic were worked out in
 # M6 (right-aligned "classic SMIT" value column that expands on a wide screen,
@@ -156,6 +156,6 @@ value/marker row) and C<page_start> (true when this field opens a new page).
 
 =head1 SEE ALSO
 
-L<ccfe_form(5)>, F<REFACTOR.md> section 3.
+L<ccfe_form(5)>, F<docs/history/REFACTOR.md> section 3.
 
 =cut

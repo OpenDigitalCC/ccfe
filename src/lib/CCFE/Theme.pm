@@ -15,7 +15,7 @@ package CCFE::Theme;
 # the one effectful function (it calls Curses::init_pair) and must run after
 # start_color()/use_default_colors().
 #
-# See REFACTOR.md section 5.
+# See docs/history/REFACTOR.md section 5.
 
 use v5.36;
 use Curses ();
@@ -213,6 +213,6 @@ standard set.
 
 =head1 SEE ALSO
 
-L<ccfe.conf(5)>, L<curs_color(3X)>, F<REFACTOR.md> section 5.
+L<ccfe.conf(5)>, L<curs_color(3X)>, F<docs/history/REFACTOR.md> section 5.
 
 =cut

@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# Output-browser search (TD-2 coverage gap).
+# Output-browser search (coverage gap).
 #
 # A run: action streams its output into a curses pad (run_browse); `/` prompts
 # for a pattern and jumps to the first match, `n` to the next. That search

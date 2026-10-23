@@ -65,12 +65,11 @@ Empty lines are ignored.
 \fBtitle { STRING }\fR
 Title of the menu to display.
 .br
-It is also used as \fIfast path description\fR when \fBccfe(1)\fR is called with
-\fB-f\fR option.
+It is also the description of the menu in the list printed by \fBccfe -s\fR.
 .br
 If title attribute is omitted, it will be used the \fIdescription\fR of the
-item selected from the calling menu, but if omitted in a menu called with a
-\fIfast path\fR (see ccfe(1)), then no title will be used.
+item selected from the calling menu, but if omitted in a menu called as a
+\fIshortcut\fR (see ccfe(1)), then no title will be used.
 .br
 Optional: Yes
 .br
@@ -92,9 +91,7 @@ or
 \fBtop { STRING1\\nSTRING2 }\fR
 Text lines (max 2) to display on the bottom of the menu, between the
 title and the items of the menu.
-If omitted, the lines of the parameter \fIform_top_msg\fR in
-.BR ccfe.conf (5)
-will be displayed.
+If omitted, the message \fBMENU_TOP_MSG\fR of the messages file is displayed.
 .br
 Optional: Yes
 .br
@@ -109,7 +106,7 @@ Examples:
 
 .TP
 \fBbottom { STRING1\\nSTRING2 }\fR
-Not yet implemented.
+Accepted, but not displayed yet; the search function reads it.
 .PP
 
 .TP
@@ -120,10 +117,10 @@ Note: \fBpath{}\fR is used only to search binaries, and not for forms and menus.
 .br
 Optional: Yes
 .br
-Formato:
-  - LIST:OF:PATHNAMES has the character ':' as separator;
-  - LIST:OF:PATHNAMES can contain relative and absolute subdirectories;
-  - le directory con path relativo sono relativizzate a $SCREEN_DIR
+Format:
+LIST:OF:PATHNAMES has the character ':' as separator and can contain relative
+and absolute directories; a relative directory is taken from the directory the
+menu was loaded from.
 .br
 Examples:
 .nf
@@ -132,8 +129,6 @@ Examples:
 .fi
 .PP
 
-
-NB: XX_abc_XX indica una frase da rivedere o tradurre.
 
 .SH ITEM DEFINITION
 .B item {}
@@ -234,7 +229,7 @@ see the
 manpage).
 \fIaction-args\fR can be a simple command or a complete script which will
 be passed to a command shell for parsing (with "sh -c"). The shell used is the one specified in
-the \fBshell\fR parameter of the \fCccfe.conf\fR configuration file.
+the \fBshell\fR parameter of the \fBccfe.conf\fR configuration file.
 The Output Browser status line shows \fBOk\fR when the command exits with status 0
 and \fBFAILED\fR otherwise, followed by the exit status as \fB[ES=\fIn\fB]\fR.
 A command killed by signal \fIN\fR has exit status 128+\fIN\fR (for example 137 for
@@ -243,16 +238,19 @@ SIGKILL, 143 for SIGTERM) and the status line then reads \fBSIGNAL \fIN\fR inste
 .TP
 .B menu
 Load and display the specified menu.
-Before the name of menu, you can specify a path relative to LIB_DIR_PLACEHOLDER
-directory (for example \fCdemo.d/sysmon\fR).
+The name may include a directory below the folders of the object search path
+(for example \fBdemo.d/sysmon\fR).
 
 .TP
 .B form
 Load and post the specified form.
-Note that it is not possible to pass arguments as when calling a form from
-another form.
-Before the name of form, you can specify a path relative to LIB_DIR_PLACEHOLDER
-directory (for example \fCusers.d/ask_user\fR).
+Arguments may follow the name of the form, separated by blanks: the called form
+reads them as \fB%{ARGV1}\fR, \fB%{ARGV2}\fR, ... (see
+.BR ccfe_form (5)).
+A menu has no field values, so each blank-separated word is one argument, quotes
+are not interpreted and a \fB%{...}\fR stays as written.
+The name may include a directory below the folders of the object search path
+(for example \fBusers.d/ask_user\fR).
 
 .TP
 .B system
@@ -270,8 +268,35 @@ return in \fBccfe\fR.
 Terminate \fBccfe\fR and executes \fIaction-args\fR.
 This is useful to return to Operating System after calling external commands
 or applications.
-Be aware that \fIaction-args\fR are executed directly instead of via a command
-shell, so invocation errors may not be reported.
+A command without shell syntax is started directly; one with shell syntax is
+handed to \fB/bin/sh -c\fR. A program that cannot be found is reported in a
+pop-up before \fBccfe\fR ends. In restricted mode the command is never given to
+a shell.
+
+.TP
+.B reload
+No argument. Re-read the configuration files and apply what can change while
+\fBccfe\fR runs (see the \fBreload\fR key function in
+.BR ccfe.conf (5)).
+A pop-up confirms it.
+
+.TP
+.B theme
+No argument. List the installed colour themes, save the one picked as the
+\fBtheme\fR of the user configuration and apply it at once. Refused in
+restricted mode.
+
+.TP
+.B keymap
+No argument. The same for the key map presets, with the \fBkeymap\fR parameter.
+
+.TP
+.B search
+No argument. Ask for a pattern, list the menus and forms of the search path that
+match it and open the one picked (the \fBsearch\fR key function).
+.PP
+The verbs \fBreload\fR, \fBtheme\fR, \fBkeymap\fR and \fBsearch\fR belong to
+menus; a form action cannot use them, nor \fBmenu\fR.
 .RE
 .PP
 \fIoptions\fP is a comma-separated list of one or more of the following
@@ -285,7 +310,11 @@ The option highlighted by default is "No" (not confirm).
 
 .TP
 .B log
-Save in the logfile the output of the execution of the action.
+Accepted by every verb. For a menu item it records nothing: the output of
+actions is written to the log by the \fBlog_level\fR setting, for every action
+(see
+.BR ccfe.conf (5)).
+A form action with \fBlog\fR logs its command.
 
 .TP
 .B wait_key
@@ -309,7 +338,7 @@ every \fBrun\fR is executed this way (see \fBccfe.conf\fR(5)).
 Required: No
 
 .SS filter
-An optional filter for the output of a \fBrun\fR action: \fCfilter = \fIname-or-command\fR.
+An optional filter for the output of a \fBrun\fR action: \fBfilter = \fIname-or-command\fR.
 When the command has finished, its stdout is passed through the filter and the
 filtered text is shown first. The \fBv\fR key of the Output Browser switches to
 the raw output and back, and saving asks which of the two to save.
@@ -344,38 +373,41 @@ by the name of their files definition.
 At least one \fB.item\fP file must exists.
 .PP
 For example, the dynamic menu \fIdemo\fP is defined by the following files:
-.nf
-\fC  /usr/lib/ccfe/ccfe/demo.menu/
-  /usr/lib/ccfe/ccfe/demo.menu/definition
-  /usr/lib/ccfe/ccfe/demo.menu/recursive.item
-  /usr/lib/ccfe/ccfe/demo.menu/sysmon.item\fP
-.fi
+.EX
+  <prefix>/share/ccfe/objects/ccfe/demo.menu/
+  <prefix>/share/ccfe/objects/ccfe/demo.menu/definition
+  <prefix>/share/ccfe/objects/ccfe/demo.menu/recursive.item
+  <prefix>/share/ccfe/objects/ccfe/demo.menu/sysmon.item
+.EE
 
 where
 .IP \(bu 3
-\fC/usr/lib/ccfe/ccfe/demo.menu/definition\fP content is:
-.nf
-\fC  title {
+\fB<prefix>/share/ccfe/objects/ccfe/demo.menu/definition\fP content is:
+.EX
+  title {
     CCFE Demo Menu
-  }\fP
+  }
+.EE
 
 .IP \(bu 3
-\fC/usr/lib/ccfe/ccfe/demo.menu/recursive.item\fP content is:
-.nf
-\fC  item {
+\fB<prefix>/share/ccfe/objects/ccfe/demo.menu/recursive.item\fP content is:
+.EX
+  item {
     id     = RECURSIVE
     descr  = Test form recursivity
     action = form:demo.d/recursive
-  }\fP
+  }
+.EE
 
 .IP \(bu 3
-\fC/usr/lib/ccfe/ccfe/demo.menu/sysmon.item\fP content is:
-.nf
-\fC  item {
+\fB<prefix>/share/ccfe/objects/ccfe/demo.menu/sysmon.item\fP content is:
+.EX
+  item {
     id     = SYSMON
     descr  = System resources usage monitors
     action = menu:sysmon
-  }\fP
+  }
+.EE
 .PP
 Please see the samples included in the CCFE distribution package.
 

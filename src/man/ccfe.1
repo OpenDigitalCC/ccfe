@@ -41,7 +41,10 @@ Print some configuration parameters and exit. May be useful in pre-installation 
 Enable verbose logging for debugging. It depends from the value of the
 \fBpermit_debug\fR parameter in the
 .BR ccfe.conf (5)
-configuration file.
+configuration file: where that parameter is not set, \fB-d\fR is accepted,
+except in restricted mode, where it is refused unless a trusted configuration
+file sets \fBpermit_debug = yes\fR. A refused \fB-d\fR writes no debug lines to
+the log; the log says only that debugging is disabled by the configuration.
 .TP
 \fB-D \fINAME\fR\fR, \fB--dump \fINAME\fR\fR
 Parse the menu or form \fINAME\fR and dump its internal representation as JSON
@@ -59,13 +62,15 @@ build pipelines.
 Each mistake is an \fBERROR\fR line with the file and line where known, and
 the exit status is 1. The mistakes are: a parse error; an empty title; an
 item with no description; an item or form with no action; an unknown action
-verb, or an option the verb does not take (\fCrnu:\fR, \fCrun(cnofirm):\fR;
+verb, or an option the verb does not take (\fBrnu:\fR, \fBrun(cnofirm):\fR;
 \fBargv\fR is for \fBrun\fR, \fBwait_key\fR for \fBsystem\fR); a verb that
 needs an argument and has none; a form action using a verb only menus have; a
 \fBlist_cmd\fR whose source is not \fBcommand\fR, \fBconst\fR or
-\fBjson(...)\fR.
+\fBjson(...)\fR, or whose list type is not \fBsingle-val\fR or \fBmulti-val\fR.
+\fB-k\fR reads the files only: it runs nothing and does not check that the
+program named by an action exists.
 For a form it also prints a \fBWARNING\fR line with the file and line for each
-placeholder written inside shell quotes (such as \fC'%{ID}'\fR) and for each field
+placeholder written inside shell quotes (such as \fB'%{ID}'\fR) and for each field
 option that ends in a quote character: both would quote a value twice, because a
 placeholder is replaced by a safely quoted shell word (see
 .BR ccfe_form (5)).
@@ -75,22 +80,22 @@ A warning leaves the exit status at 0 unless \fB-W\fR is given.
 With \fB-k\fR, treat a warning as an error: the exit status is 1.
 .TP
 \fB-l \fIPATH\fR\fR
-Override the configured library directories (global and user) to search for menus and forms to load:
-for example, you can create in the current directory the form \fCmyapp.form\fR
-as frontend to run the script \fCmyapp.sh\fR and then run it by
+Search \fIPATH\fR, and only \fIPATH\fR, for the menus and forms to load, instead
+of the objects directories of the search path (see \fBFILES\fR). \fIPATH\fR is
+the directory that holds the \fB.menu\fR and \fB.form\fR files themselves: it is
+used as given for every \fBccfe\fP instance, and the name of the instance is not
+added to it. For example, with the form \fBmyapp.form\fR in the current
+directory,
 
-.nf
-\fC  ccfe -l . myapp\fP
-.fi
+.EX
+  ccfe -l . myapp
+.EE
 
-Only one path can be specified.
-This can be useful to distribute software with \fBccfe\fP as front-end,
-or if you want to use forms and menus in a directory alternative
-to default.
-.br
-Note that \fIPATH\fR is absolute for every \fBccfe\fP instance.
-.br
-Please see also the explanation of the \fBCCFE_LIB_DIR\fP environment variable.
+opens it. Only one path can be specified. This can be useful to distribute
+software with \fBccfe\fP as front-end, or to try the files of a directory
+before installing them. In restricted mode \fIPATH\fR is used only if it is a
+trusted directory (see \fB-R\fR). The \fBCCFE_OBJ_DIR\fP environment variable
+moves the whole objects directory instead (see \fBENVIRONMENT\fR).
 .TP
 \fB-P\fP, \fB--plugins\fP
 List the installed \fBccfe\fP plugins found on the object search path, with their
@@ -98,10 +103,11 @@ name and version, then exit.
 .TP
 \fB-R\fP, \fB--restricted\fP
 Force restricted (kiosk) mode for this run, regardless of configuration: the
-shell escape and save-to-script are disabled and \fBsystem:\fP/\fBexec:\fP
-actions run shell-free (never through a shell, even when a command is empty,
-unparsable or missing) and limited to the configured allow-list, resolved
-against a restricted \fBPATH\fP with no \fB$HOME\fP, \fB.\fP or relative entry.
+shell escape and save-to-script are disabled and \fBsystem:\fP, \fBexec:\fP and
+\fBrun:\fP actions, and \fBcommand\fP pick-lists, run shell-free (never through
+a shell, even when a command is empty, unparsable or missing) and limited to
+the configured allow-list, resolved against a restricted \fBPATH\fP with no
+\fB$HOME\fP, \fB.\fP or relative entry.
 Children get \fBLESSSECURE=1\fP, and \fBSHELL\fP, \fBEDITOR\fP, \fBVISUAL\fP
 and \fBPAGER\fP are set to \fB/bin/false\fP, \fB/bin/false\fP, \fB/bin/false\fP
 and \fBcat\fP (see \fBrestricted_allow\fP in
@@ -122,7 +128,7 @@ installs.
 \fB-s\fP
 Print ordered list of available shortcuts to forms or menus and exit.
 A tilde character ("\fB~\fP") after shortcut name means that menu or form is user private and located
-in its home directory.
+in the user's data directory (\fI~/.local/share/ccfe\fR).
 .TP
 \fB-v\fP
 Print version and exit.
@@ -256,10 +262,10 @@ They can be viewed by scrolling the data pressing the
 Here is described the function of the keys enabled in the \fBccfe\fR screens.
 Note that the meaning of the function keys
 .BR <F1> ,..., <F10>
-can be remapped in the \fCccfe.conf\fR configuration file. They are referred
+can be remapped in the \fBccfe.conf\fR configuration file. They are referred
 by their function definition:
 for example, if the key \fB<F5>\fR is defined as \fBkey_f5 = back\fR in
-\fCccfe.conf\fR, below it will be referred as \fB<back key>\fR instead
+\fBccfe.conf\fR, below it will be referred as \fB<back key>\fR instead
 \fB<F5>\fR. Please see the 
 .BR key_f1 ,..., key_f10
 parameters in the
@@ -269,7 +275,7 @@ man page.
 .TP
 .B Common Commands
 The following keys are available in every kind of screen, but enabled
-in agreement with \fCccfe.conf\fR configuration:
+in agreement with \fBccfe.conf\fR configuration:
 .RS
 .TP
 .B <help key>
@@ -357,11 +363,11 @@ Browse (forward and backward) the list of accepted values in a field of type
 \fBlist_cmd\fP has \fIsource-type\fP \fBconst\fP and
 \fIlist-type\fP \fBsingle-val\fP, for example:
 
-.nf
-\fC  list_cmd = const:single-val:"K : Kilobytes",
+.EX
+  list_cmd = const:single-val:"K : Kilobytes",
                               "M : Megabytes",
-                              "G : Gigabytes"\fP
-.fi
+                              "G : Gigabytes"
+.EE
 
 Please see also the \fBlist_cmd\fR attribute description of the
 .BR ccfe_form (5)
@@ -415,7 +421,8 @@ Save the current value of the fields in the logfile.
 .TP
 .B <Ctrl>+C
 This combination of keys is available only during the execution of
-an action: sends a SIGINT signal to the running process.
+an action: it interrupts the running process (\fBccfe\fR sends it SIGTERM, and
+the terminal's SIGINT reaches it too).
 .TP
 .B </>
 Find a string in the output shown in the browser, starting from the current
@@ -442,67 +449,76 @@ with \fB.\fR), the file is saved in \fI$XDG_DATA_HOME/ccfe/saved\fR (by default
 .RE
 
 .SH INVOCATION
-When \fBccfe\fR is started with its name, it executes the following ordered operations:
+When \fBccfe\fR is started with its own name, it does the following, in order:
 .IP 1. 3
-Read the main configuration file \fCETC_DIR_PLACEHOLDER/ccfe.conf\fR
+Reads the configuration files that exist, each one overriding what the earlier
+ones set: \fBETC_DIR_PLACEHOLDER/ccfe.conf\fR, then the user's
+\fI$XDG_CONFIG_HOME/ccfe/ccfe.conf\fR (by default
+\fI~/.config/ccfe/ccfe.conf\fR), then the old \fI~/.ccfe/ccfe.conf\fR.
 .IP 2. 3
-If exists, read the user configuration file \fC$HOME/.ccfe/ccfe.conf\fR
-.IP 3. 3
-If exists, load the main menu \fCLIB_DIR_PLACEHOLDER/ccfe.menu\fR, else
-load (if present) the user menu \fC$HOME/.ccfe/ccfe.menu\fR
+Looks for the initial menu or form along the \fIobject search path\fR, which is,
+for the name \fIccfe\fR:
+.RS
+.IP \(bu 3
+the system objects directory \fIOBJ_DIR\fR\fB/ccfe\fR, where \fIOBJ_DIR\fR is
+\fI<prefix>/share/ccfe/objects\fR unless \fBCCFE_OBJ_DIR\fR says otherwise (the
+output of \fBccfe -c\fR shows it);
+.IP \(bu 3
+the user's \fI$XDG_DATA_HOME/ccfe/ccfe\fR (by default
+\fI~/.local/share/ccfe/ccfe\fR);
+.IP \(bu 3
+the old \fI~/.ccfe/ccfe\fR.
+.RE
+.IP
+In each directory \fIname\fB.menu\fR is tried before \fIname\fB.form\fR, and the
+first directory that has either wins. The initial object is the
+\fISHORTCUT\fR if one was given, otherwise \fBccfe.menu\fR.
 .PP
-When you specify a \fIshortcut\fR (for example \fBfoo\fR), instead to perform
-step 3 \fBccfe\fR searches the following objects in the order in which they
-appear and loads the first that matches:
-.\"If \fBccfe\fR is invoked with a \fIshortcut\fR, for example \fBfoo\fR,
-.\"in step 3, instead to search \fCccfe.menu\fR, it search the following objects
-.\"in the order in which they appear:
-.IP \(bu 3
-\fCLIB_DIR_PLACEHOLDER/\fCfoo.menu\fR
-.IP \(bu 3
-\fCLIB_DIR_PLACEHOLDER/\fCfoo.form\fR
-.IP \(bu 3
-\fC$HOME/.ccfe/\fCfoo.menu\fR
-.IP \(bu 3
-\fC$HOME/.ccfe/\fCfoo.form\fR
+\fB-l\fR \fIPATH\fR replaces the whole search path by the single directory
+\fIPATH\fR. In restricted mode (\fB-R\fR, or \fBrestricted = yes\fR) only
+trusted configuration files and directories are read, the user's directories
+never are, and the \fBCCFE_*_DIR\fR variables are ignored: see \fBSECURITY\fR.
+The per-user directories are part of the search path outside restricted mode.
 .PP
-If any configuration file is found, then \fBccfe\fR starts with its predefined configuration;
-if any \fIccfe main menu\fR or \fIshortcut\fR is found, \fBccfe\fR exits.
-Private user configuration and forms/menus are read depending by \fBload_user_objects\fP
-parameter in \fCETC_DIR_PLACEHOLDER/ccfe.conf\fP file.
-.PP
-If \fBccfe\fR is started whith a different name because are configured one or more
-application instances, its behavior is different: please see the
+If \fBccfe\fR is started with a different name, because one or more application
+instances are configured, its behavior is different: please see the
 .B APPLICATION INSTANCES
 paragraph below.
 
-.SH SHORTCUTS 
-It is possible to load directly a specific menu or form instead the default menu (\fCccfe.menu\fR)
-when \fBccfe\fR is invoked.
-You have to specify the desired form o menu file name (without the extension),
-and it will be searched through the following ordered list of directories:
-.IP \(bu 3
-\fC$CCFE_LIB_DIR/$CALLNAME\fR  (for example \fC/usr/local/lib/ccfe\fR)
-.IP \(bu 3
-\fC$HOME/.ccfe/$CALLNAME\fR  (for example \fC/home/foo/.ccfe/ccfe\fR)
+.SH SHORTCUTS
+It is possible to load directly a specific menu or form instead of the default
+menu (\fBccfe.menu\fR) when \fBccfe\fR is invoked.
+You have to specify the desired form or menu file name without the extension,
+and it is looked for along the object search path described in
+\fBINVOCATION\fR. The name may include a directory below the search path, for
+example \fBdemo.d/recursive\fR. If a menu and a form in the same directory have
+identical filename, the menu is loaded. Run \fBccfe -s\fR to list the
+shortcuts that are available.
 .PP
-If a menu and a form in the same directory have identical filename, then the
-menu will be loaded. \fI$CALLNAME\fR is the name used for \fBccfe\fR
-invocation, please see \fBAPPLICATION INSTANCES\fR.
-
+\fICALLNAME\fR is the name used for the \fBccfe\fR invocation: please see
+\fBAPPLICATION INSTANCES\fR.
 
 .SH MULTILINGUAL SUPPORT
 Not yet supported. Actually, you can only translate messages in the
-\fIccfe messages definition file\fR \fCMSG_DIR_PLACEHOLDER/C/ccfe\fR.
+\fIccfe messages definition file\fR \fBMSG_DIR_PLACEHOLDER/C/ccfe\fR.
 
 .SH APPLICATION INSTANCES
 \fBccfe\fR takes its menu search path and its configuration file from the name
 it is called by. A link to the program under another name, for example
-\fCops\fR, is an \fIinstance\fR: it reads \fCETC_DIR_PLACEHOLDER/ops.conf\fR and
-the user's \fIops.conf\fR, and searches the \fIops\fR folder of the system
-objects directory, then of the user's. With no \fISHORTCUT\fR it opens
-\fIops.menu\fR or \fIops.form\fR when there is one, otherwise \fIccfe.menu\fR.
-Messages come from \fCMSG_DIR_PLACEHOLDER/LOCALE_ID/ops\fR when that file exists,
+\fBops\fR, is an \fIinstance\fR: it reads the \fIccfe.conf\fR files first and
+then \fBops.conf\fR, from \fBETC_DIR_PLACEHOLDER\fR, from the user's
+configuration directory and from \fI~/.ccfe\fR, and searches the \fIops\fR
+folder of the system objects directory, then of the user's
+(\fI~/.local/share/ccfe/ops\fR, then \fI~/.ccfe/ops\fR). With no
+\fISHORTCUT\fR it opens \fIops.menu\fR or \fIops.form\fR when there is one,
+otherwise \fIccfe.menu\fR from the same folders.
+.PP
+The commands an instance runs get \fBccfe\fR's own \fBPATH\fR, not the one of the
+shell that started it: \fB/usr/bin:/bin:/usr/local/bin:/sbin:/usr/sbin\fR followed by
+the \fBpath\fR parameter of \fBccfe.conf\fR(5) (default \fB$HOME/bin\fR). The helper
+programs of an instance must therefore be in one of those directories, or their
+directory must be added with \fBpath\fR in the instance's configuration file.
+Messages come from \fBMSG_DIR_PLACEHOLDER/LOCALE_ID/ops\fR when that file exists,
 otherwise from the default set.
 .PP
 .B ccfe-build install-instance
@@ -517,24 +533,27 @@ See the README for the details.
 
 .SH LOGGING
 .B ccfe
-logging can be used by users to record the their actions, but is
-generally used to records detailed trace information useful when developing
+logging can be used by users to record their actions, but is
+generally used to record detailed trace information useful when developing
 new menus or forms.
-Every user have a separate and private log file,
-\fC$XDG_STATE_HOME/ccfe/ccfe.log\fR (see \fBlog_fname\fR in
+Every user has a separate and private log file,
+\fB$XDG_STATE_HOME/ccfe/ccfe.log\fR (see \fBlog_fname\fR in
 .BR ccfe.conf (5)),
-and the detail of the informations recorded can be specified
+and the detail of the information recorded can be specified
 in the \fBlog_level\fR parameter of the
 .BR ccfe.conf (5)
 configuration file.
-Normally is logged only the output of actions with the \fBlog\fR option
-specified (please see
+At the default level the log receives the command of a form action that has the
+\fBlog\fR option (see
+.BR ccfe_form (5)),
+with the date and the screen it was run from, and the field values saved with
+the \fB<save key>\fR; the value of a hidden field is written as \fB****\fR.
+The output of the actions is logged only when \fBlog_level\fR includes it, and
+then for every action. When \fBccfe\fR is called with the \fB-d\fR option and the
+value of \fBpermit_debug\fR in
 .BR ccfe.conf (5)
-manpage), but when \fBccfe\fR is called with \fB-d\fR option, according with
-the value of attribute \fBpermit_debug\fR in
-.BR ccfe.conf (5),
-it switches in
-"debug mode" and the maximum level of information are logged.
+allows it, it switches to "debug mode" and the maximum level of information is
+logged.
 
 .SH PLUGINS
 .B ccfe
@@ -547,33 +566,30 @@ forms and all shell scripts required by actions).
 Example of simple plugin: if your \fBccfe\fR main menu is a \fIdynamic menu\fR,
 to add the new function \fItop\fR which call the
 .BR top (1)
-command, you only have to put the file \fCLIB_DIR_PLACEHOLDER/ccfe/ccfe.menu/top.item\fR
-which the following content:
+command, you only have to put the file \fIOBJ_DIR\fB/ccfe/ccfe.menu/top.item\fR
+with the following content:
 
-.nf
-\fC  item {
+.EX
+  item {
     id     = TOP
     descr  = Display O.S. tasks
     action = system:top
-  }\fP
-.fi
+  }
+.EE
 
-In a hypothetical pre-installation script of a plugin package, you can call \fBccfe\fR to
-know the prefix directory where to install the plugin files, for example, the line:
+In a hypothetical pre-installation script of a plugin package, you can call
+\fBccfe\fR to know the directory where to install the plugin files. \fBccfe -c\fR
+prints the directories as \fINAME\fB=\fIvalue\fR lines (\fBETC_DIR\fR,
+\fBLIB_DIR\fR, \fBOBJ_DIR\fR, \fBTHEME_DIR\fR and \fBMSG_DIR\fR); the menus and
+forms go under \fBOBJ_DIR\fR. For example, the line
 
-.nf
-\fC  eval $(ccfe -c | grep LIB)\fP
+.EX
+  eval $(ccfe -c | grep OBJ)
+.EE
 
-.fi
-sets up the variable LIB_DIR with value \fI/usr/local/ccfe/lib\fP (for example), or
-the line
-
-.nf
-\fC  eval CCFE_$(ccfe -c  | grep LIB)\fP
-.fi
-
-sets up the variable CCFE_LIB_DIR.
-
+sets up the variable \fBOBJ_DIR\fR with a value such as
+\fI/usr/local/ccfe/share/ccfe/objects\fR. \fBLIB_DIR\fR is the old name for 1.x
+plugins and is no longer the directory of the menus and forms.
 
 .BR "ccfe instances" " supports " plugins.
 Please see also the
@@ -583,89 +599,123 @@ section in the
 manpage and the samples provided with \fBccfe\fR package for a more
 complex examples of \fBplugin\fR.
 
-
 .SH ENVIRONMENT
-Before the execution of an \fBaction {}\fR block, \fBccfe\fR sets up the following
-environment variables:
-
+.SS Variables that \fBccfe\fR reads
 .TP
-.B CCFE_LIB_DIR
-The \fIccfe library directory\fR (for example \fC/usr/local/ccfe/lib\fR).
-It can be used in scripts called by \fBccfe\fR to refer to absolute pathnames.
-You can also define this variable before run \fBccfe\fR to change the
-default library directory; it is an alternative to option "-l": for example,
-to load a form in current directory:
-
-.nf
-\fC  ccfe -l . myform\fR
-.fi
-
-is equivalent to
-
-.nf
-\fC  CCFE_LIB_DIR=. ccfe myform\fR
-.fi
-
-or
-
-.nf
-\fC  CCFE_LIB_DIR=. ; export CCFE_LIB_DIR
-  ccfe myform\fR
-.fi
-
+.B CCFE_PREFIX
+The directory above the \fBbin\fR directory \fBccfe\fR was started from (symbolic
+links resolved). The other variables name the directories below it; each
+defaults as shown.
+.TP
+.B CCFE_ETC_DIR
+Configuration files (\fI<prefix>/etc\fR).
+.TP
+.B CCFE_BIN_DIR
+\fBccfe\fR and its helpers (\fI<prefix>/bin\fR).
+.TP
+.B CCFE_MSG_DIR
+Message files (\fI<prefix>/msg\fR).
+.TP
+.B CCFE_OBJ_DIR
+Menus and forms (\fI<prefix>/share/ccfe/objects\fR). The search path holds
+\fICCFE_OBJ_DIR\fB/\fICALLNAME\fR, not the directory itself; to search one
+directory as it is, use \fB-l\fR.
+.TP
+.B CCFE_THEME_DIR
+Colour themes (\fI<prefix>/share/ccfe/themes\fR).
+.TP
+.B CCFE_KEYMAP_DIR
+Key map presets (\fI<prefix>/share/ccfe/keymaps\fR).
+.TP
+.B CCFE_LOG_DIR
+When set, a directory that holds the log as \fI<user>.log\fR instead of the
+private file in the XDG state directory (a \fBlog_fname\fR still wins).
+.PP
+All the \fBCCFE_*_DIR\fR variables and \fBCCFE_PREFIX\fR are ignored in
+restricted mode. If the configuration (not \fB-R\fR) turns restricted mode on
+while one of them is set, \fBccfe\fR starts itself again as \fBccfe -R\fR without
+them. \fBCCFE_LIB_DIR\fR, which 1.x read, is not read any more.
+.PP
+\fBXDG_CONFIG_HOME\fR (\fI~/.config\fR), \fBXDG_DATA_HOME\fR
+(\fI~/.local/share\fR) and \fBXDG_STATE_HOME\fR (\fI~/.local/state\fR) move the
+per-user directories; \fBNO_COLOR\fR switches colour off; \fBESCDELAY\fR is the
+time in milliseconds that \fBccfe\fR waits after an \fB<Esc>\fR for the rest of
+a Meta chord (default 25).
+.SS Variables that \fBccfe\fR sets for the commands it runs
 .TP
 .B CCFE_IWD
 \fICcfe invocation directory\fR, the current working directory of the shell
 when invoked \fBccfe\fP.
+.TP
+.B CCFE_OBJ_DIR
+The objects directory in use (the \fB-l\fR path with that option). It can be
+used in scripts called by \fBccfe\fR to refer to absolute pathnames.
+.TP
+.B CCFE_BIN_DIR
+The directory of \fBccfe\fR and its helpers, such as \fBccfe-build\fR.
+.TP
+.B CCFE_LIB_DIR
+\fI<prefix>/lib\fR, kept for plugins written for 1.x.
+.TP
+.B CCFE_FIELD_\fIID\fR
+The value of the field \fIID\fR of the form being run; see
+.BR ccfe_form (5).
+.TP
+.B CCFE_RESTRICTED
+Set to 1 in restricted mode, so that helpers such as \fBccfe-login\fR and
+\fBccfe-build\fR refuse to change the setup.
 
 .SH FILES
 .TP
-\fCETC_DIR_PLACEHOLDER/ccfe.conf\fR
+\fBETC_DIR_PLACEHOLDER/ccfe.conf\fR
 Global configuration.
 
 .TP
-\fCETC_DIR_PLACEHOLDER/CALLNAME.conf\fR
-Instance configuration. For example: \fCETC_DIR_PLACEHOLDER/foo.conf\fR,
-\fCETC_DIR_PLACEHOLDER/bar.conf\fR
+\fBETC_DIR_PLACEHOLDER/CALLNAME.conf\fR
+Instance configuration. For example: \fBETC_DIR_PLACEHOLDER/foo.conf\fR,
+\fBETC_DIR_PLACEHOLDER/bar.conf\fR
 
 .TP
-\fC$HOME/.ccfe/ccfe.conf\fR
-User global preferences.
+\fB$XDG_CONFIG_HOME/ccfe/ccfe.conf\fR, \fB$XDG_CONFIG_HOME/ccfe/CALLNAME.conf\fR
+User global and instance preferences (\fI~/.config/ccfe\fR by default).
+\fI~/.ccfe/ccfe.conf\fR and \fI~/.ccfe/CALLNAME.conf\fR are read too.
 
 .TP
-\fC$HOME/.ccfe/persistent/\fR
-Persistent forms data.
+\fIOBJ_DIR\fB/ccfe/\fR
+CCFE forms, menus and objects used by them, when CCFE is invoked as \fBccfe\fP
+(\fIOBJ_DIR\fR is \fI<prefix>/share/ccfe/objects\fR; see \fBccfe -c\fR).
 
 .TP
-\fC$HOME/.ccfe/CALLNAME.conf\fR
-User instance preferences.
-For example: \fC$HOME/.ccfe/foo.conf\fR
+\fIOBJ_DIR\fB/foo/\fR, \fIOBJ_DIR\fB/bar/\fR
+Instance objects: forms, menus and objects used by them when CCFE is invoked as
+\fBfoo\fP or \fBbar\fP.
 
 .TP
-\fCLIB_DIR_PLACEHOLDER/ccfe/\fR
-CCFE forms, menu and objects used by them.
-Forms, menus and objects used by them when CCFE is invoked as \fBccfe\fP.
+\fB$XDG_DATA_HOME/ccfe/CALLNAME/\fR
+The user's own forms and menus (\fI~/.local/share/ccfe/ccfe\fR for \fBccfe\fR).
+\fI~/.ccfe/CALLNAME/\fR is searched after it.
 
 .TP
-\fCLIB_DIR_PLACEHOLDER/foo/\fR
-Instance configuration: forms, menus and objects used by them when CCFE is invoked as \fBfoo\fP.
+\fB$XDG_DATA_HOME/ccfe/persistent/\fR
+Persistent forms data: one file per form, created mode 0600 (the directories
+are created when missing), never written through a symbolic link.
 
 .TP
-\fCLIB_DIR_PLACEHOLDER/bar/\fR
-Instance configuration: forms, menus and objects used by them when CCFE is invoked as \fBbar\fP.
+\fB$XDG_DATA_HOME/ccfe/saved/\fR
+Where the output browser saves a file in restricted mode.
 
 .TP
-\fCMSG_DIR_PLACEHOLDER/LOCALE_ID/ccfe\fR
+\fBMSG_DIR_PLACEHOLDER/LOCALE_ID/ccfe\fR
 Global messages configuration.
-For example: \fCMSG_DIR_PLACEHOLDER/C/ccfe\fR
+For example: \fBMSG_DIR_PLACEHOLDER/C/ccfe\fR
 
 .TP
-\fCMSG_DIR_PLACEHOLDER/LOCALE_ID/CALLNAME\fR
+\fBMSG_DIR_PLACEHOLDER/LOCALE_ID/CALLNAME\fR
 Instance messages configuration.
-For example: \fCMSG_DIR_PLACEHOLDER/C/foo\fR
+For example: \fBMSG_DIR_PLACEHOLDER/C/foo\fR
 
 .TP
-\fC$XDG_STATE_HOME/ccfe/ccfe.log\fR
+\fB$XDG_STATE_HOME/ccfe/ccfe.log\fR
 User activity logs (if enabled), useful for debug developing new forms and menus,
 form field values backup before changes and audit.
 
@@ -676,30 +726,42 @@ Execution of privileged commands is possible, for example, by using tools as
 .BR sudo (1)
 in the \fBaction\fR section of forms and menus.
 .PP
-It is possible to deny users to make their own
-.B ccfe
-interfaces and disable the temporary shell escape: please see the \fBload_user_objects\fR and
-the \fBuser_shell\fR parameters in the 
-.BR ccfe.conf (5)
-manual page.
+A field value reaches an action as one quoted shell word (see
+.BR ccfe_form (5)),
+so it cannot add an argument or a command.
 .PP
-In restricted mode (\fB-R\fP, or \fBrestricted = yes\fP) only trusted
+Restricted mode (\fB-R\fP, or \fBrestricted = yes\fP) denies the temporary shell
+escape and limits the programs an action may start. Only trusted
 configuration files and menu/form directories are read: owned by root (or by the
 owner of the installed program), not writable by group or others, and under no
 writable directory. The per-user directories are never read. The environment
 variables \fBCCFE_PREFIX\fP, \fBCCFE_ETC_DIR\fP, \fBCCFE_BIN_DIR\fP,
 \fBCCFE_LOG_DIR\fP, \fBCCFE_MSG_DIR\fP, \fBCCFE_OBJ_DIR\fP,
 \fBCCFE_THEME_DIR\fP and \fBCCFE_KEYMAP_DIR\fP, which relocate the installed
-directories, are ignored.
+directories, are ignored. A form's \fBinit {}\fR block and a field's
+\fBdefault = command:\fR still run through the shell: they belong to the form
+files, which are read only from trusted directories, and a form argument
+reaches \fBinit {}\fR as one quoted word. See
+.BR ccfe.conf (5)
+for the allow-list.
+.PP
+Restricted mode limits what \fBccfe\fR itself will do. It does not stop a user
+from running another program: a login that starts \fBccfe -R\fR from the user's
+own shell profile can be bypassed, for example with \fBssh -t host bash\fR. A kiosk
+needs the login itself configured to run \fBccfe -R\fR: see the section on the
+login kiosk in the README of the distribution (\fBDOC_DIR_PLACEHOLDER/README\fR)
+and the \fBccfe-login\fR helper.
+.PP
+To keep users from making their own menus and forms, use restricted mode.
 
 .SH SEE ALSO
 .BR ccfe.conf (5),
 .BR ccfe_form (5),
 .BR ccfe_menu (5),
+.BR ccfe-gen (1),
 .BR sudo (1).
-.TP
-\fCDOC_DIR_PLACEHOLDER/\fR
-.\".SH BUGS
+.PP
+The README in \fBDOC_DIR_PLACEHOLDER/\fR.
 
 .SH AUTHOR
 Massimo Loschi <\fIccfedevel@gmail.com\fR>

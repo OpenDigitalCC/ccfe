@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# Notifications display (FEATURE-REQUESTS D1, minimal file-poll version).
+# Notifications display (minimal file-poll version).
 #
 # When `notify_file` names a non-empty file, its contents are shown as a pop-up
 # banner each time a menu screen is entered, and each distinct write is shown

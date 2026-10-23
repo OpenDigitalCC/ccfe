@@ -1,11 +1,11 @@
 #!/usr/bin/perl
 #
-# RESTRICTED is a real boundary: config-lock (TD-1a) + user-dir refusal (TD-1b).
+# RESTRICTED is a real boundary: config-lock + user-dir refusal.
 #
 # Strengthened `restricted = yes`:
-#  - TD-1a: a system (non-user-writable) config that sets restricted=yes locks
+#  - config lock: a system config that sets restricted=yes locks
 #    it; a later user-writable config cannot turn it off.
-#  - TD-1b: under restricted, object dirs the user can write are dropped from
+#  - object dirs: under restricted, directories the user can write are dropped from
 #    the search path, so a user-authored `run:` (unconstrained) menu is not
 #    loaded.
 #
@@ -54,7 +54,7 @@ close($um);
 
 plan tests => 3;
 
-# TD-1a: the user config's `restricted = no` is ignored, so the F7 shell-escape
+# the user config's `restricted = no` is ignored, so the F7 shell-escape
 # key stays disabled -- it is removed from the on-screen key bar.
 my $p1 = CCFE::Test::Pty->spawn( 80, 24, "$prefix/bin/ccfe", 'demo' );
 $p1->pump(1.3);
@@ -63,7 +63,7 @@ unlike( $p1->screen, qr/\bShell\b/,
 $p1->send("\e");
 $p1->pump(0.2);
 
-# TD-1b: the user-authored escape.menu in the user-writable object dir is not
+# the user-authored escape.menu in the user-writable object dir is not
 # loaded under restricted (the dir is dropped from the path).
 my $p2 = CCFE::Test::Pty->spawn( 80, 24, "$prefix/bin/ccfe", 'escape' );
 $p2->pump(1.3);

@@ -8,7 +8,7 @@
 # linked ncurses + a 2020 Perl, on the theory that issue #1 ("segfault on
 # forms") needed a static Curses.  It did not: the crash was a Perl logic
 # bug (building a curses menu from an empty item list), fixed in v1.60.
-# See REFACTOR.md for the analysis.  This image therefore just installs
+# See docs/history/REFACTOR.md for the analysis.  This image therefore just installs
 # the distro packages and runs the program.
 
 FROM debian:stable-slim

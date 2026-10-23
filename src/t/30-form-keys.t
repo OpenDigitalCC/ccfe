@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# do_form value-list (F2) and action preview (F5) -- event-loop coverage (TD-2),
+# do_form value-list (F2) and action preview (F5) -- event-loop coverage,
 # strengthening the net before the do_form event-loop extraction.
 #
 # F2 (list) on a field with a list_cmd pops a chooser of the command's items and

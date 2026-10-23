@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# attr_value(): eval-free parsing of config *_attr values (TD-1d).
+# attr_value(): eval-free parsing of config *_attr values.
 #
 # Colour/attribute config settings used to be applied with
 # `eval "$VAR = <config value>"`, which executes arbitrary Perl from the config

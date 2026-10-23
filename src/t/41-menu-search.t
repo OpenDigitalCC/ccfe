@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# Object search across the menu/form path (FEATURE-REQUESTS B1).
+# Object search across the menu/form path.
 #
 # The `search:` action prompts for a pattern, scans every menu/form on the
 # search path (titles, top/bottom text, item descriptions, form field labels)

@@ -1,6 +1,6 @@
 package CCFE::Context;
 
-# The CCFE run-state container (ROADMAP M7, REFACTOR.md §3.2).
+# The CCFE run-state container (ROADMAP M7, docs/history/REFACTOR.md §3.2).
 #
 # De-globalisation replaces ccfe.pl's package globals and `local` dynamic scope
 # with one explicit state object, threaded through the screen subs instead of
@@ -88,6 +88,6 @@ readers can assume they exist.
 
 =head1 SEE ALSO
 
-L<ccfe(1)>, F<REFACTOR.md> section 3.2.
+L<ccfe(1)>, F<docs/history/REFACTOR.md> section 3.2.
 
 =cut
