@@ -1,14 +1,26 @@
 # CCFE developer tasks.  Standard Debian packages only:
-#   perl libcurses-perl libperl-critic-perl perltidy
+#   perl libcurses-perl ncurses-base libperl-critic-perl perltidy shellcheck
 #
-#   make test        run the test suite
-#   make critic      Perl::Critic: modules (sev 3) + ccfe.pl (sev 5, legacy)
+#   make check       THE GATE: test + critic + tidy-check + shellcheck.  CI runs
+#                    exactly this, so a green `make check` is a green CI (bar
+#                    perltidy version drift, see tidy-check below).  It sets
+#                    CCFE_REQUIRE_PTY=1, so a test that would skip for lack of a
+#                    pty fails instead: a green gate never means "skipped quietly".
+#   make test        run the test suite only, four files at a time (a missing
+#                    pty skips, not fails; each test file has its own temp HOME)
+#   make critic      Perl::Critic: modules + test helpers (sev 3), ccfe.pl
+#                    (.perlcriticrc-ccfe, legacy)
 #   make tidy        reformat the modules and ccfe.pl in place (keeps .bak)
-#   make tidy-check  fail if the modules or ccfe.pl are not tidy
-#   make check       test + critic + tidy-check (what CI runs)
+#   make tidy-check  fail if the modules or ccfe.pl are not tidy (same file list
+#                    as `make tidy`)
+#   make shellcheck  shellcheck src/tools/* (POSIX sh)
 #   make deb         build the .deb and store it (with .buildinfo/.changes)
 #                    under dist/, which is tracked in git
 #   make rpm         build the .rpm (needs rpmbuild) and store it under dist/
+#
+# Environment:
+#   CCFE_REQUIRE_PTY=1   a test that needs a pseudo-terminal fails, not skips,
+#                        when none is available (set by `make check`)
 
 SRC = src
 
@@ -18,27 +30,37 @@ TIDY_FILES = $(SRC)/lib/CCFE/*.pm $(SRC)/ccfe.pl
 # Package version, read from debian/changelog.
 VERSION = $(shell dpkg-parsechangelog -SVersion 2>/dev/null)
 
-.PHONY: test critic tidy tidy-check check deb rpm
+.PHONY: test critic tidy tidy-check shellcheck check deb rpm
+
+# The gate requires a pty (see the header); target-specific, so it also covers
+# the prerequisites of check.
+check: export CCFE_REQUIRE_PTY = 1
 
 test:
-	cd $(SRC) && prove -lr t/
+	cd $(SRC) && prove -j4 -lr t/
 
 critic:
-	perlcritic --profile .perlcriticrc $(SRC)/lib
+	perlcritic --profile .perlcriticrc $(SRC)/lib $(SRC)/t/lib
 	perlcritic --profile .perlcriticrc-ccfe $(SRC)/ccfe.pl
 
 tidy:
 	perltidy --profile=.perltidyrc -b $(TIDY_FILES)
 
+# CI installs Ubuntu's perltidy, which can differ from a developer's: a diff
+# that only CI reports means the two versions format differently; reformat with
+# the CI version (or loosen .perltidyrc) rather than hand-editing around it.
 tidy-check:
 	@status=0; \
-	for f in $$(find $(SRC)/lib -name '*.pm') $(SRC)/ccfe.pl; do \
+	for f in $(TIDY_FILES); do \
 	  perltidy --profile=.perltidyrc -st $$f 2>/dev/null | diff -q - $$f >/dev/null \
 	    || { echo "Not tidy: $$f (run: make tidy)"; status=1; }; \
 	done; \
 	exit $$status
 
-check: test critic tidy-check
+shellcheck:
+	shellcheck $(SRC)/tools/*
+
+check: test critic tidy-check shellcheck
 
 # Build the binary package (unsigned) and collect the artifacts in dist/.
 # dpkg-buildpackage writes to the parent dir; we move them in and then clean

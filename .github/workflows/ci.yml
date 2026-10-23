@@ -10,39 +10,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install dependencies (standard Debian packages only)
+      - name: Install dependencies (standard Ubuntu packages only)
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            perl libcurses-perl ncurses-base ncurses-term \
-            libperl-critic-perl perltidy
+            make perl libcurses-perl ncurses-base ncurses-term \
+            libperl-critic-perl perltidy shellcheck
 
-      - name: Compile check
-        working-directory: src
-        run: perl -c ccfe.pl
-
-      - name: Test suite
-        working-directory: src
-        # The pty-driven tty test (t/03) skips itself automatically when no
-        # Linux pseudo-terminal is available; the rest run headlessly.
-        run: prove -lr t/
-
-      - name: Perl::Critic (modules sev 3, ccfe.pl sev 5)
-        # src/lib is held to severity 3; the legacy main script ccfe.pl is now
-        # in the gate too, at severity 5 with its documented legacy idioms
-        # exempted (see .perlcriticrc-ccfe and REFACTOR.md / TECH-DEBT.md).
-        run: |
-          perlcritic --profile .perlcriticrc src/lib
-          perlcritic --profile .perlcriticrc-ccfe src/ccfe.pl
-
-      - name: Formatting check (perltidy on modules and ccfe.pl)
-        run: |
-          status=0
-          for f in $(find src/lib -name '*.pm') src/ccfe.pl; do
-            if ! perltidy --profile=.perltidyrc -st "$f" 2>/dev/null \
-                 | diff -q - "$f" >/dev/null; then
-              echo "Not tidy: $f (run: perltidy --profile=.perltidyrc -b $f)"
-              status=1
-            fi
-          done
-          exit $status
+      # The Makefile is the single definition of the gate: tests (with
+      # CCFE_REQUIRE_PTY=1, so nothing that needs a pty is skipped quietly),
+      # perlcritic, perltidy and shellcheck.  Do not re-implement its steps
+      # here.  The runner's perltidy can be a different version from a
+      # developer's; if only CI reports "Not tidy", the two versions format
+      # differently.
+      - name: Gate (make check)
+        run: make check
