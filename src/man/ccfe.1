@@ -496,7 +496,24 @@ Not yet supported. Actually, you can only translate messages in the
 \fIccfe messages definition file\fR \fCMSG_DIR_PLACEHOLDER/C/ccfe\fR.
 
 .SH APPLICATION INSTANCES
-Implemented, bud not yet documented!
+\fBccfe\fR takes its menu search path and its configuration file from the name
+it is called by. A link to the program under another name, for example
+\fCops\fR, is an \fIinstance\fR: it reads \fCETC_DIR_PLACEHOLDER/ops.conf\fR and
+the user's \fIops.conf\fR, and searches the \fIops\fR folder of the system
+objects directory, then of the user's. With no \fISHORTCUT\fR it opens
+\fIops.menu\fR or \fIops.form\fR when there is one, otherwise \fIccfe.menu\fR.
+Messages come from \fCMSG_DIR_PLACEHOLDER/LOCALE_ID/ops\fR when that file exists,
+otherwise from the default set.
+.PP
+.B ccfe-build install-instance
+\fINAME\fR \fB--from\fR \fIDIR\fR [\fB--system\fR|\fB--user\fR]
+[\fB--restricted\fR] [\fB--bin\fR \fIDIR\fR]
+installs a menu tree kept elsewhere as an instance: it checks the tree with
+\fBccfe -k -W\fR, copies it, writes \fINAME\fR.conf and links \fINAME\fR to
+the program. With \fB--system\fR (root only) the tree is root-owned and checked
+against the rule restricted mode applies to object directories.
+\fBccfe-build uninstall-instance\fR \fINAME\fR removes what the install made.
+See the README for the details.
 
 .SH LOGGING
 .B ccfe

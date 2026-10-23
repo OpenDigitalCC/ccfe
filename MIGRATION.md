@@ -179,3 +179,22 @@ A field that may be empty and must then add no argument needs an `option`
   untouched. The user config is written mode 0600.
 - Under restricted mode (`CCFE_RESTRICTED=1`, set by `ccfe -R`) every verb that
   writes is refused.
+- `install-instance NAME --from DIR` installs a menu tree kept elsewhere as an
+  instance, `uninstall-instance NAME` takes it away, and `check-trusted PATH`
+  applies the restricted-mode trust rule to a path (see *Running a menu tree as
+  its own instance* in the README).
+
+## Checking menus and forms
+
+`ccfe -k NAME` now exits 1 for an item or form with no action, an item with no
+`descr`, an empty title, an unknown action verb or verb option (`rnu:`,
+`run(cnofirm):`), a verb that needs an argument and has none, and a list field
+whose `list_cmd` is not `command:`, `const:` or `json(...):`. Each is an `ERROR`
+line with the file and line. An old menu written as `item { id=A descr=B
+action=run:ls }` on one line parsed as an item whose id was the whole line; it
+fails the check now, and each attribute goes on its own line. `-W` (`--strict`)
+makes the quoting warnings fail the check too; use it in CI.
+
+An instance (ccfe linked under another name) opens `NAME.menu` or `NAME.form`
+when its object path has one, and takes the default messages when it has no
+`msg/<lang>/NAME` file.

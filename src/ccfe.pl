@@ -941,6 +941,9 @@ sub load_msgs {
     my $id;
     my $fname = "$MSGDIR/$LANG_ID/$CALLNAME";
 
+    # An instance without messages of its own uses the default ones.
+    $fname = "$MSGDIR/$LANG_ID/$REALNAME" unless -f $fname;
+
     my @msg_id = qw(NULL_LIST_MSG
       NULL_LIST_TITLE
       EMPTY_LIST_MSG
@@ -7329,6 +7332,13 @@ $ovl_mode       = $ctx->{cfg}{INITIAL_OVL_MODE};
 $ASKS_FIELD_PAD = $ctx->{cfg}{FIELD_PAD};
 
 log_open_notice();
+
+# An instance (ccfe linked under another name) opens its own NAME menu or form
+# when its object path has one, and the default menu otherwise.
+$shcut = $CALLNAME
+  if !$ARGV[0]
+  and $CALLNAME ne $REALNAME
+  and get_shortcut($CALLNAME);
 if ( $shcut_type = get_shortcut($shcut) ) {
     noecho;
     curs_set($OFF) if $ctx->{cfg}{HIDE_CURSOR};
