@@ -17,8 +17,9 @@ use Test::More;
 
 my $src = "$Bin/..";
 
-eval { require CCFE::Test::Pty; 1 } or plan skip_all => "pty helper: $@";
-plan skip_all => 'no Linux pseudo-terminal' unless CCFE::Test::Pty->available;
+use CCFE::Test::Pty;
+use CCFE::Test::LogGate;
+CCFE::Test::Pty->require_pty;
 plan skip_all => 'Curses not installed'     unless eval { require Curses; 1 };
 plan skip_all => 'no installer' unless -f "$src/install.sh";
 
@@ -27,10 +28,12 @@ my $ilog   = `cd "$src" && sh install.sh -b -p "$prefix" 2>&1`;
 plan skip_all => "install failed: $ilog"
   unless $? == 0 && -x "$prefix/bin/ccfe";
 
-plan tests => 10;
+plan tests => 11;
 
 my $objs   = "$prefix/share/ccfe/objects/ccfe";
 my $logf   = "$prefix/log/" . ( $ENV{USER} || getpwuid($<) ) . ".log";
+
+my @logged;    # Perl warnings seen in any run's log
 
 # Run a form under -d on a pty and return its screen plus the debug log.
 sub run_form {
@@ -50,6 +53,7 @@ sub run_form {
     $pty->wait(3);
     my $log = '';
     if ( open( my $fh, '<', $logf ) ) { local $/; $log = <$fh>; close($fh) }
+    push @logged, CCFE::Test::LogGate->warnings_in_text($log);
     return ( $screen, $log );
 }
 
@@ -166,3 +170,5 @@ SKIP: {
     unlike( $screen, qr/\. \./,
         'show_dots = NO suppresses the dot run between label and value' );
 }
+
+CCFE::Test::LogGate->no_warnings( \@logged, 'no Perl warnings in the ccfe log' );

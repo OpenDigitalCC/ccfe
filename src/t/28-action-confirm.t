@@ -16,8 +16,9 @@ use Test::More;
 
 my $src = "$Bin/..";
 
-eval { require CCFE::Test::Pty; 1 } or plan skip_all => "pty helper: $@";
-plan skip_all => 'no Linux pseudo-terminal' unless CCFE::Test::Pty->available;
+use CCFE::Test::Pty;
+use CCFE::Test::LogGate;
+CCFE::Test::Pty->require_pty;
 plan skip_all => 'Curses not installed'     unless eval { require Curses; 1 };
 plan skip_all => 'no installer' unless -f "$src/install.sh";
 
@@ -37,7 +38,7 @@ item {
 MENU
 close($mf);
 
-plan tests => 3;
+plan tests => 4;
 
 # --- decline: No aborts the action --------------------------------------
 my $p = CCFE::Test::Pty->spawn( 80, 24, "$prefix/bin/ccfe", 'cmenu' );
@@ -68,3 +69,6 @@ like( $p2->screen, qr/CONFIRMED_RAN/,
 $p2->send(" ");
 $p2->pump(0.2);
 $p2->send("\e");
+
+# Warnings ccfe routed to its log while curses owned the screen.
+CCFE::Test::LogGate->no_warnings( $prefix, 'no Perl warnings in the ccfe log' );

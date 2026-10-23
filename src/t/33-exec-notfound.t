@@ -18,8 +18,9 @@ use Test::More;
 
 my $src = "$Bin/..";
 
-eval { require CCFE::Test::Pty; 1 } or plan skip_all => "pty helper: $@";
-plan skip_all => 'no Linux pseudo-terminal' unless CCFE::Test::Pty->available;
+use CCFE::Test::Pty;
+use CCFE::Test::LogGate;
+CCFE::Test::Pty->require_pty;
 plan skip_all => 'Curses not installed'     unless eval { require Curses; 1 };
 plan skip_all => 'no installer' unless -f "$src/install.sh";
 
@@ -51,7 +52,7 @@ item {
 MENU
 close($good);
 
-plan tests => 3;
+plan tests => 4;
 
 # --- missing command: pop-up, and we are still in the TUI ----------------
 my $p = CCFE::Test::Pty->spawn( 80, 24, "$prefix/bin/ccfe", 'execbad' );
@@ -76,3 +77,6 @@ unlike( $p2->screen, qr/not found or not executable|COMMAND NOT FOUND/i,
     'a real command does not trip the not-found check' );
 $p2->send("\e");
 $p2->pump(0.3);
+
+# Warnings ccfe routed to its log while curses owned the screen.
+CCFE::Test::LogGate->no_warnings( $prefix, 'no Perl warnings in the ccfe log' );
