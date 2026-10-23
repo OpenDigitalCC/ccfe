@@ -3,7 +3,7 @@ package CCFE::FormFile;
 # Pure parser for CCFE `.form` content (ROADMAP M7, REFACTOR.md §3).
 #
 # parse($text, \%opt) turns the (comment-stripped, concatenated) text of a form
-# -- title/top/bottom/path/init/action blocks plus any number of field and
+# -- title/top/bottom/path/init/action/filter blocks plus any number of field and
 # separator blocks -- into a plain data structure, with no terminal, no globals
 # and no I/O.  load_form() in ccfe.pl keeps the file finding/reading and owns
 # the rest: the (effectful) command/boolean default processing, the
@@ -19,7 +19,7 @@ package CCFE::FormFile;
 #     no        => $NO }              # the boolean-false constant
 #
 # Returns ($form, $status, \@warnings, $field_count):
-#   $form  = { title, top => [..], bottom => [..], path, init, action,
+#   $form  = { title, top => [..], bottom => [..], path, init, action, filter,
 #              fields => [ { id, label, len, type, ... } ] }
 #   $status = 'ok' | 'syntax_error'
 #   each separator field carries {sep_type} and the raw {label}; the caller
@@ -30,8 +30,13 @@ use Text::Balanced qw(extract_bracketed);
 
 our $VERSION = '2.4';
 
-my %SCALAR_BLOCK =
-  ( title => 'title', path => 'path', init => 'init', action => 'action' );
+my %SCALAR_BLOCK = (
+    title  => 'title',
+    path   => 'path',
+    init   => 'init',
+    action => 'action',
+    filter => 'filter',
+);
 my %LIST_BLOCK = ( top => 'top', bottom => 'bottom' );
 
 # --- field attribute handlers: name => sub($field, $value, $ctx) ---------

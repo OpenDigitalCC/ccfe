@@ -11,7 +11,7 @@ package CCFE::MenuFile;
 #
 # Returns ($menu, $status, \@warnings, $item_count):
 #   $menu       = { title => str, top => [..], bottom => [..], path => str,
-#                   items => [ { id => .., descr => .., action => .. }, .. ] }
+#                   items => [ { id => .., descr => .., action => .., filter => .. }, .. ] }
 #   $status     = 'ok' | 'syntax_error'   (an empty item list is the caller's
 #                 concern -- it owns the "no items" status code)
 #   warnings    = human-readable notes (duplicate id, unknown attribute, ...)
@@ -28,6 +28,9 @@ our $VERSION = '2.4';
 # this way keeps the dispatch flat instead of a long if/elsif cascade.
 my %SCALAR_BLOCK = ( title => 'title', path   => 'path' );
 my %LIST_BLOCK   = ( top   => 'top',   bottom => 'bottom' );
+
+# Item attributes stored verbatim (id has its duplicate check, so is separate).
+my %ITEM_ATTR = map { $_ => 1 } qw( descr action filter );
 
 sub parse ($text) {
     my %menu = ( top => [], items => [] );
@@ -78,11 +81,8 @@ sub _parse_item ( $menu, $ic, $val, $warn, $status ) {
               for grep { ( $menu->{items}[$_]{id} // '' ) eq $av } 0 .. $ic - 1;
             $menu->{items}[$ic]{id} = $av;
         }
-        elsif ( $a eq 'descr' ) {
-            $menu->{items}[$ic]{descr} = $av;
-        }
-        elsif ( $a eq 'action' ) {
-            $menu->{items}[$ic]{action} = $av;
+        elsif ( $ITEM_ATTR{$a} ) {
+            $menu->{items}[$ic]{$a} = $av;
         }
         else {
             push @{$warn}, "unknown item attribute \"$ak\"";
@@ -128,7 +128,7 @@ Returns a four-element list:
 =item C<$menu>
 
 C<< { title => str, top => [..], bottom => [..], path => str,
-items => [ { id => .., descr => .., action => .. }, .. ] } >>.
+items => [ { id => .., descr => .., action => .., filter => .. }, .. ] } >>.
 
 =item C<$status>
 
