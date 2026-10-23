@@ -129,6 +129,24 @@ A field that may be empty and must then add no argument needs an `option`
   are part of the command. Plain `run:` outside restricted mode still goes
   through the shell.
 
+## Instances and configuration
+
+- `theme = NAME` in an instance's configuration now falls back to the shipped
+  `ccfe.conf.NAME` when there is no `<instance>.conf.NAME`. The theme switcher
+  lists the union. An instance that copied a shipped theme's settings inline
+  can name the theme instead.
+- `load_user_objects = no` now keeps the per-user object directories
+  (`~/.local/share/ccfe/NAME`, `~/.ccfe/NAME`) out of the search path; before
+  it did nothing. The default stays `yes`. A `no` in a system configuration
+  file cannot be undone by a user configuration; a reload applies the same
+  rule. A configuration that said `load_user_objects = yes` in a user config no
+  longer reads that file a second time (it used to loop).
+- The Shell key (F7 by default) leaves the menu, form and output key bars when
+  the shell escape cannot work: `user_shell = DISABLED`, a `user_shell` that is
+  not listed in `/etc/shells`, or restricted mode. A `user_shell` path is
+  matched literally against `/etc/shells`, and an unreadable `/etc/shells` now
+  means "not a valid shell" instead of an error.
+
 ## Output filter
 
 - A menu item may carry `filter = json` (or a command line) and a form a

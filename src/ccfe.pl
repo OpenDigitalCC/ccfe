@@ -166,6 +166,7 @@ our (
     @FORM_TOP_MSG,         @FSKeys,                @LW_DISPLAY_TOP_MSG,
     @LW_MULTIVAL_TOP_MSG,  @LW_SINGLEVAL_TOP_MSG,  @MENU_TOP_MSG,
     @MSKeys,               @RSKeys,                @cnf_path,
+    @MSKeys_all,           @FSKeys_all,            @RSKeys_all,
     @cnf_path_base,        @es_str,                @flist,
     @fn_key_functions,     @lines,                 @mf_path,
     @mf_path_base,         %FN_LABEL,              %bool_vals,
@@ -619,14 +620,19 @@ sub prog_not_found {
 sub valid_shell {
     my ($shell) = @_;
 
+    return $NO if !defined $shell or $shell eq '';
     my $shells = '/etc/shells';
-    my $found  = $NO;
-    open( SHELLS, '<', $shells ) || die("Error opening $shells:\n$!");
-    while (<SHELLS>) {
-        chop;
-        $found = $YES if /^$shell$/;
+    my $fh;
+    if ( !open( $fh, '<', $shells ) ) {
+        trace("cannot read $shells ($!): \"$shell\" is not a valid shell");
+        return $NO;
     }
-    close(SHELLS);
+    my $found = $NO;
+    while ( my $line = <$fh> ) {
+        chomp $line;
+        $found = $YES if $line =~ /^\Q$shell\E$/;
+    }
+    close($fh);
     return $found;
 }
 
@@ -2095,6 +2101,86 @@ sub ignore_env_dirs {
     return @was;
 }
 
+# Theme files live in THEMEDIR as <callname>.conf.NAME.  An instance (callname
+# differing from the program's own name) also sees the shipped
+# <realname>.conf.NAME themes; its own file of the same name comes first.
+sub theme_bases {
+    my %seen;
+    return grep { !$seen{$_}++ } $CALLNAME, $REALNAME;
+}
+
+# The file for theme NAME, or undef.
+sub theme_file ($tname) {
+    for my $base ( theme_bases() ) {
+        my $f = "$THEMEDIR/$base.conf.$tname";
+        return $f if -f $f;
+    }
+    return;
+}
+
+# Every theme name on offer, instance themes first, each name once.
+sub theme_names () {
+    my ( %seen, @names );
+    for my $base ( theme_bases() ) {
+        my @found =
+          sort map { $_ =~ qr{\Q$base\E\.conf\.([\w.+-]+)$} ? $1 : () }
+          glob("$THEMEDIR/*");
+        push @names, grep { !$seen{$_}++ } @found;
+    }
+    return @names;
+}
+
+# True for a path under the per-user configuration or data directories.
+sub is_user_path ($path) {
+    for my $dir ( $USR_CFG, $USR_OBJ, $LEGACY_DIR ) {
+        return 1 if index( $path, "$dir/" ) == 0;
+    }
+    return 0;
+}
+
+# `load_user_objects = no` takes the per-user object dirs off the search path.
+# A system configuration's `no` is final (a user config cannot say `yes` again);
+# a user config may say `no` for itself.  Applied at the end of every
+# load_config, so start-up and a reload agree.
+sub apply_object_dir_policy {
+    if ( !$ctx->{cfg}{LOAD_USER_OBJECTS} ) {
+        my %user = map { $_ => 1 } "$USR_OBJ/$CALLNAME",
+          "$LEGACY_DIR/$CALLNAME";
+        my @kept = grep { !$user{$_} } @mf_path;
+        if ( @kept != @mf_path ) {
+            trace("load_user_objects = no: user object dirs not searched");
+            @mf_path = @kept;
+        }
+    }
+    trace("object dirs: @mf_path");
+    return;
+}
+
+# Which functions can work at all, as a hash of the ones that cannot.  The key
+# bars leave those out (the key handlers still refuse them: defence in depth).
+# Today that is the shell escape: restricted mode, `user_shell = DISABLED` or a
+# user_shell that is not in /etc/shells.
+sub unavailable_functions {
+    my %off;
+    my $sh = $ctx->{cfg}{USER_SHELL};
+    $off{shell_escape} = 1
+      if $ctx->{cfg}{RESTRICTED}
+      or !defined $sh
+      or uc($sh) eq 'DISABLED'
+      or !valid_shell($sh);
+    return %off;
+}
+
+# Rebuild the menu, form and browser key bars from the full lists.
+sub filter_key_bars {
+    my %off = unavailable_functions();
+    @MSKeys = grep { !$off{$_} } @MSKeys_all;
+    @FSKeys = grep { !$off{$_} } @FSKeys_all;
+    @RSKeys = grep { !$off{$_} } @RSKeys_all;
+    trace( "key bars without: " . join( ', ', sort keys %off ) ) if %off;
+    return;
+}
+
 sub load_config {
     my ( $key, $val, $text, $found, $res );
     my @lines;
@@ -2260,20 +2346,17 @@ sub load_config {
                                             $ctx->{cfg}{THEME} = '';
                                         }
                                         elsif ( $tname =~ /^[\w.+-]+$/ ) {
-                                            my $tfile =
-                                              "$THEMEDIR/$CALLNAME.conf.$tname";
-                                            if ( -f $tfile
-                                                and !$theme_seen{$tname}++ )
-                                            {
+                                            my $tfile = theme_file($tname);
+                                            if ( !defined $tfile ) {
+                                                trace(
+                                                    "theme \"$tname\" not found in $THEMEDIR"
+                                                );
+                                            }
+                                            elsif ( !$theme_seen{$tname}++ ) {
                                                 $ctx->{cfg}{THEME} = $tname;
                                                 push @cnf_path, $tfile;
                                                 trace(
                                                     "theme \"$tname\": queued $tfile"
-                                                );
-                                            }
-                                            elsif ( !-f $tfile ) {
-                                                trace(
-                                                    "theme \"$tname\" not found at $tfile"
                                                 );
                                             }
                                         }
@@ -2387,17 +2470,23 @@ sub load_config {
                                             defined( $bool_vals{ lc($attrv) } )
                                           )
                                         {
-                                            if ( $bool_vals{ lc($attrv) } ) {
-
-                                                # v2 searches the user dirs by
-                                                # default; kept so existing
-                                                # configs still parse.
-                                                push @mf_path,
-                                                  "$USR_OBJ/$CALLNAME",
-                                                  "$LEGACY_DIR/$CALLNAME";
-                                                push @cnf_path,
-                                                  "$USR_CFG/$CALLNAME.conf",
-                                                  "$LEGACY_DIR/$CALLNAME.conf";
+                                            my $on   = $bool_vals{ lc($attrv) };
+                                            my $user = is_user_path($fname);
+                                            if (    $on
+                                                and $user
+                                                and $ctx->{cfg}
+                                                {LOAD_USER_OBJECTS_FINAL} )
+                                            {
+                                                trace(
+                                                    "load_user_objects = yes in \"$fname\" ignored: the system configuration said no"
+                                                );
+                                            }
+                                            else {
+                                                $ctx->{cfg}{LOAD_USER_OBJECTS}
+                                                  = $on;
+                                                $ctx->{cfg}
+                                                  {LOAD_USER_OBJECTS_FINAL} =
+                                                  ( $user or $on ) ? $NO : $YES;
                                             }
                                         }
                                         else {
@@ -2788,6 +2877,8 @@ sub load_config {
           for sort keys %{$vars};
     }
 
+    apply_object_dir_policy();
+
     return $res;
 }
 
@@ -2804,31 +2895,33 @@ sub set_cfg_defaults {
 
     # Mouse is opt-in (config `mouse = YES`): grabbing mouse events stops the
     # terminal's own click-to-select text, which keyboard-first users may want.
-    $ctx->{cfg}{ENABLE_MOUSE}     = $NO;
-    $ctx->{cfg}{FIELD_PAD}        = 95;
-    $ctx->{cfg}{HFIELD_PAD}       = 42;
-    $ctx->{cfg}{SHOW_CHGD_FIELDS} = $YES;
-    $ctx->{cfg}{SHOW_FIELD_FLAGS} = $YES;
-    $ctx->{cfg}{SHOW_DOTS}        = $YES;
-    $ctx->{cfg}{MARK_NOACT_ITEMS} = $NO;
-    $ctx->{cfg}{MAX_PAD_LINES}    = 5000;
-    $ctx->{cfg}{RS_INFO_ATTR}     = A_REVERSE;
-    $ctx->{cfg}{RS_STDERR_ATTR}   = A_BOLD;
-    $ctx->{cfg}{RS_STDOUT_ATTR}   = A_NORMAL;
-    $ctx->{cfg}{END_MARKER}       = '';
-    $ctx->{cfg}{LAYOUT}           = $NORMAL;
-    $ctx->{cfg}{OPEN3_SHELL}      = '/bin/sh';
-    $ctx->{cfg}{USER_SHELL}       = ( getpwuid($>) )[8];
-    $ctx->{cfg}{fval_delim}       = [ ' ', ' ' ];
-    $ctx->{cfg}{FIELD_VALUE_POS}  = -1;
-    $ctx->{cfg}{RESTRICTED}       = $NO;
-    $ctx->{cfg}{RESTRICTED_ALLOW} = [];
-    $ctx->{cfg}{vars}             = {};
-    $ctx->{cfg}{THEME}            = '';
-    $ctx->{cfg}{KEYMAP}           = '';
-    $ctx->{cfg}{event2code}       = {};
-    $ctx->{cfg}{NOTIFY_FILE}      = '';
-    $ctx->{cfg}{LOG_FNAME}        = default_log_fname()
+    $ctx->{cfg}{ENABLE_MOUSE}            = $NO;
+    $ctx->{cfg}{FIELD_PAD}               = 95;
+    $ctx->{cfg}{HFIELD_PAD}              = 42;
+    $ctx->{cfg}{SHOW_CHGD_FIELDS}        = $YES;
+    $ctx->{cfg}{SHOW_FIELD_FLAGS}        = $YES;
+    $ctx->{cfg}{SHOW_DOTS}               = $YES;
+    $ctx->{cfg}{MARK_NOACT_ITEMS}        = $NO;
+    $ctx->{cfg}{MAX_PAD_LINES}           = 5000;
+    $ctx->{cfg}{RS_INFO_ATTR}            = A_REVERSE;
+    $ctx->{cfg}{RS_STDERR_ATTR}          = A_BOLD;
+    $ctx->{cfg}{RS_STDOUT_ATTR}          = A_NORMAL;
+    $ctx->{cfg}{END_MARKER}              = '';
+    $ctx->{cfg}{LAYOUT}                  = $NORMAL;
+    $ctx->{cfg}{OPEN3_SHELL}             = '/bin/sh';
+    $ctx->{cfg}{USER_SHELL}              = ( getpwuid($>) )[8];
+    $ctx->{cfg}{fval_delim}              = [ ' ', ' ' ];
+    $ctx->{cfg}{FIELD_VALUE_POS}         = -1;
+    $ctx->{cfg}{RESTRICTED}              = $NO;
+    $ctx->{cfg}{RESTRICTED_ALLOW}        = [];
+    $ctx->{cfg}{vars}                    = {};
+    $ctx->{cfg}{THEME}                   = '';
+    $ctx->{cfg}{LOAD_USER_OBJECTS}       = $YES;
+    $ctx->{cfg}{LOAD_USER_OBJECTS_FINAL} = $NO;
+    $ctx->{cfg}{KEYMAP}                  = '';
+    $ctx->{cfg}{event2code}              = {};
+    $ctx->{cfg}{NOTIFY_FILE}             = '';
+    $ctx->{cfg}{LOG_FNAME}               = default_log_fname()
       if $ctx->{cfg}{LOG_LEVEL};
 
     # Menu/screen theme attributes.  Defaults preserve the historical
@@ -3024,6 +3117,7 @@ sub reload_config {
     # The re-read may have added user object dirs (load_user_objects): apply
     # the same trust rule as at start-up.
     prune_restricted_object_dirs();
+    filter_key_bars();
 
     harden_child_env();
 
@@ -3197,20 +3291,19 @@ sub run_menu_action ( $action_str, $descr, $menuname, $menu_path, $win, $es,
 }
 
 # Generic runtime "named config fragment" switcher, shared by the colour-theme
-# (A2) and keymap-preset (A3) pickers.  Enumerate the fragment files in $dir
-# matching $name_re (capturing the name), let the user pick one from a pop-up,
+# (A2) and keymap-preset (A3) pickers.  Take the fragment names in $names
+# (an array ref), let the user pick one from a pop-up,
 # persist the choice to the user config as a `$cfgkey = NAME` global (via
 # ccfe-build, the block-aware writer) and apply it immediately by reloading.
 # Picking "default" clears the choice.  Disabled under RESTRICTED, where the
 # user config is ignored anyway.  $msgs = { pick, set, none, title }.
-sub run_config_picker ( $win, $dir, $name_re, $cfgkey, $active, $msgs ) {
+sub run_config_picker ( $win, $names, $cfgkey, $active, $msgs ) {
     if ( $ctx->{cfg}{RESTRICTED} ) {
         disp_msg( $win, $RESTRICTED_MSG, $RESTRICTED_TITLE );
         return;
     }
 
-    my @names =
-      sort map { $_ =~ $name_re ? $1 : () } glob("$dir/*");
+    my @names = @{$names};
     if ( !@names ) {
         disp_msg( $win, $msgs->{none}, $msgs->{title} );
         return;
@@ -3258,12 +3351,12 @@ sub run_config_picker ( $win, $dir, $name_re, $cfgkey, $active, $msgs ) {
     return;
 }
 
-# The colour-theme switcher (A2): themes are <callname>.conf.<name> in THEMEDIR.
+# The colour-theme switcher (A2): themes are <callname>.conf.<name> in THEMEDIR,
+# and for an instance the shipped <realname>.conf.<name> ones as well.
 sub run_theme_picker ($win) {
     return run_config_picker(
         $win,
-        $THEMEDIR,
-        qr{\Q$CALLNAME\E\.conf\.([\w.+-]+)$},
+        [ theme_names() ],
         'theme',
         $ctx->{cfg}{THEME},
         {
@@ -3280,8 +3373,10 @@ sub run_theme_picker ($win) {
 sub run_keymap_picker ($win) {
     return run_config_picker(
         $win,
-        $KEYMAPDIR,
-        qr{\Q$CALLNAME\E\.keys\.([\w.+-]+)$},
+        [
+            sort map { $_ =~ qr{\Q$CALLNAME\E\.keys\.([\w.+-]+)$} ? $1 : () }
+              glob("$KEYMAPDIR/*")
+        ],
         'keymap',
         $ctx->{cfg}{KEYMAP},
         {
@@ -7141,6 +7236,9 @@ $ctx->{cfg}{keys} = {
   qw( help redraw back list reset_field show_action save shell_escape exit do );
 @RSKeys =
   qw( help redraw back show_action save shell_escape exit find find_next);
+@MSKeys_all = @MSKeys;
+@FSKeys_all = @FSKeys;
+@RSKeys_all = @RSKeys;
 
 # Adopt the environment's character locale so ncursesw renders multi-byte
 # (UTF-8) text by display column, in step with disp_width().  LC_CTYPE only --
@@ -7292,12 +7390,6 @@ if ( $ctx->{cfg}{RESTRICTED} ) {
     $ctx->{cfg}{PATH} =
       CCFE::Restrict::safe_path( $ctx->{cfg}{PATH}, $ENV{HOME} );
 
-    # Hide the now-inert escape keys from the on-screen key bars; the key
-    # handlers also enforce the policy, so this is defence in depth + UX.
-    @MSKeys = grep { $_ ne 'shell_escape' } @MSKeys;
-    @FSKeys = grep { $_ ne 'shell_escape' } @FSKeys;
-    @RSKeys = grep { $_ ne 'shell_escape' } @RSKeys;
-
     # Refuse menu/form object dirs that are not trusted -- a restricted user
     # must not be able to drop a `run:` (unconstrained) menu into
     # ~/.local/share/ccfe or ~/.ccfe and have it loaded, however they set the
@@ -7315,6 +7407,11 @@ if ( $ctx->{cfg}{RESTRICTED} ) {
         join( ', ', @{ $ctx->{cfg}{RESTRICTED_ALLOW} } ) || 'nothing'
     );
 }
+
+# Hide the keys of functions that cannot work from the on-screen key bars (the
+# shell escape under restricted mode or a disabled user_shell); the key handlers
+# also enforce the policy, so this is defence in depth + UX.
+filter_key_bars();
 
 # Optional colour.  Purely additive: when the terminal supports colour (and
 # NO_COLOR is not set and we are not in the SIMPLE monochrome layout) we
