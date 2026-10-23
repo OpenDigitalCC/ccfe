@@ -1119,6 +1119,9 @@ All the
 not passed as arguments have a null string value.
 Before the name of form, you can specify a path relative to LIB_DIR_PLACEHOLDER
 directory (for example \fCusers.d/ask_user\fR).
+A value that contains blanks is passed as one argument, so
+\fC%{ARGV1}\fR of the called form holds the whole value; a value that is
+empty adds no argument.
 A form can call another form which can call another form and so on: it
 is useful when you want to ask for parameters with special treatment
 before the final action execution.
@@ -1207,9 +1210,17 @@ before the execution of the action.
 .I field_id
 are case senstitive.
 
-This solution was preferred instead to use environment variables
-(like $CCFE_FIELD_ID) to pass values to action so to not change the child
-process environment.
+A placeholder is replaced once: a value (or a form argument) that itself
+contains text like
+.BI %{ other_id }
+is inserted as written and its text stays literal.
+.BI %{*}
+is replaced by every placeholder of the form wherever it appears in the action.
+
+The same values are also available to the command as environment variables
+\fB$CCFE_FIELD_\fR\fIfield_id\fR, which cannot break out of the command line.
+Before each action or \fBlist_cmd\fR runs, the variables of any form run
+earlier are removed, so only the fields of the current form are set.
 
 With \fBselect-item {}\fR it is possible to run an action depending of the
 ID of the item selected in the menu which called the form.

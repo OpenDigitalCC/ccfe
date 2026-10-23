@@ -60,6 +60,7 @@ use CCFE::MenuFile ();    # pure .menu/.item parser (see load_menu)
 use CCFE::FormFile ();    # pure .form parser (see load_form)
 use CCFE::Config   ();    # pure .conf section tokenizer (see load_config)
 use CCFE::Action   ();    # pure action-string parser (see do_menu/do_form)
+use CCFE::Subst    ();    # the one %{...} substitution engine (see do_form)
 use CCFE::Layout   ();    # pure form value-column/page geometry (see do_form)
 use CCFE::Context  ();    # explicit run-state container (M7 de-globalisation)
 use CCFE::Capture  ();    # pure line assembly + wait-status decoding
@@ -4509,6 +4510,7 @@ sub form_value_list {
             my ( $wpan, $wwin ) = open_wait_msg;
             trace( "raw list_cmd: \"$args\"", $LOG_LIST_CMD );
 
+            my %lc_vals;
             foreach my $i ( 0 .. $#{ $form->{fields} } ) {
                 my $id  = $form->{fields}[$i]{id};
                 my $val = '';
@@ -4518,16 +4520,17 @@ sub form_value_list {
                     $val =~ s/^\s+//;
                     $val =~ s/\s+$//;
                 }
-
-                # Expose every field value to the list_cmd as an environment
-                # variable too, so a command: list_cmd can reference another
-                # field safely ("$CCFE_FIELD_MENUNAME") instead of interpolating
-                # %{ID} into the shell string -- the same safe channel
-                # prepare_action gives action commands (REFACTOR.md section 2).
-                $ENV{"CCFE_FIELD_$id"} = $val
+                $lc_vals{$id} = $val
                   if defined $id and $id ne '';
-                $args =~ s/%\{$id\}/$val/g;
             }
+
+            # Expose every field value to the list_cmd as an environment
+            # variable too, so a command: list_cmd can reference another
+            # field safely ("$CCFE_FIELD_MENUNAME") instead of interpolating
+            # %{ID} into the shell string.  Only this form's fields are set:
+            # export_env removes the ones left by an earlier form.
+            CCFE::Subst::export_env( \%ENV, \%lc_vals );
+            $args = CCFE::Subst::substitute( $args, \%lc_vals );
             trace( "list_cmd after field(s) value substitution: \"$args\"",
                 $LOG_LIST_CMD );
 
@@ -4589,6 +4592,60 @@ sub form_value_list {
     return ( $es, $FALSE );
 }
 
+# The values %{ID} and %{ARGVn} stand for in an action template of $form:
+# the form's call arguments, then one entry per field, each formatted by
+# $formatter (a code ref taking the field hash).  The first of two equal ids
+# wins, as it always has.  The result goes to CCFE::Subst, which scans the
+# template once.
+sub form_subst_values {
+    my ( $form, $formatter ) = @_;
+    my %v;
+    my @args = @{ $form->{argv} || [] };
+    $v{ $FORM_ARGV_ID . ( $_ + 1 ) } = $args[$_] foreach 0 .. $#args;
+    foreach my $fld ( @{ $form->{fields} } ) {
+        my $id = $fld->{id};
+        next if !defined $id or $id eq '' or exists $v{$id};
+        $v{$id} = $formatter->($fld);
+    }
+    return %v;
+}
+
+# An unmatched %{ARGVn} stands for nothing.
+sub argv_strip_re {
+    return qr/\A\Q$FORM_ARGV_ID\E[1-9][0-9]*\z/;
+}
+
+# What %{ID} stands for in a run / system / exec action: the value formatted
+# by the field's option, quote, boolean and ignore_unchgd attributes.
+sub form_action_value {
+    my ($fld) = @_;
+    my $kind =
+        $fld->{type} == $BOOLEAN     ? 'boolean'
+      : $fld->{type} == $NULLBOOLEAN ? 'nullboolean'
+      :                                'plain';
+    return CCFE::Subst::field_value(
+        {
+            kind          => $kind,
+            value         => $fld->{value},
+            option        => $fld->{option},
+            changed       => $fld->{changed},
+            ignore_unchgd => $fld->{ignore_unchgd},
+            yes           => $BFIELD_YES,
+            no            => $BFIELD_NO,
+        }
+    );
+}
+
+# What %{ID} stands for when one form calls another: the bare, trimmed value.
+sub form_chain_value {
+    my ($fld) = @_;
+    my $val = $fld->{value};
+    $val = '' unless defined $val;
+    $val =~ s/^\s+//;
+    $val =~ s/\s+$//;
+    return $val;
+}
+
 sub run_form_submit {
     my (
         $form,            $cform,          $win,
@@ -4648,20 +4705,16 @@ sub run_form_submit {
             curs_set($ON) if $ctx->{cfg}{HIDE_CURSOR};
         }
         elsif ( $action eq 'form' ) {
-            foreach $i ( 0 .. $#{ $form->{fields} } ) {
-                $id  = $form->{fields}[$i]{id};
-                $val = $form->{fields}[$i]{value};
-                $val  =~ s/^\s+//;
-                $val  =~ s/\s+$//;
-                $args =~ s/%\{$id\}/$val/g;
-            }
-
-            ( $called_form, $args ) = split /\s+/, $args, 2;
-            $args =~ s/^\s+//;
-            $args =~ s/\s+$//;
-            trace( "call form \"$called_form\", args \"$args\"",
-                $LOG_ACTION_CMD );
-            $es = do_form( $called_form, $title, split /\s+/, $args );
+            my %call_vals = form_subst_values( $form, \&form_chain_value );
+            ( $called_form, my @call_args ) =
+              CCFE::Subst::substitute_words( $args, \%call_vals );
+            $called_form = '' unless defined $called_form;
+            trace(
+                "call form \"$called_form\", args \""
+                  . join( ' ', @call_args ) . "\"",
+                $LOG_ACTION_CMD
+            );
+            $es = do_form( $called_form, $title, @call_args );
             if ( $es and $es < $ES_USER_REQ ) {
                 trace("WARNING: $es_str[$es] reading form \"$called_form\"");
                 curs_set($OFF) if $ctx->{cfg}{HIDE_CURSOR};
@@ -4809,76 +4862,27 @@ sub do_form {
     $prepare_action = sub {
         my ($action_ref) = @_;
 
-        my ( $id, $val );
-
-        foreach my $i ( 0 .. $#{ $form{fields} } ) {
-            $val = '';
-            $id  = $form{fields}[$i]{id};
-
-            # Expose every field's raw value as an environment variable so an
-            # action command can read it safely (e.g. "$CCFE_FIELD_INFILE")
-            # instead of interpolating %{INFILE} into a shell string, which is
-            # a command-injection vector.  See REFACTOR.md section 2.
-            if ( defined $id and $id ne '' ) {
-                my $raw = $form{fields}[$i]{value};
-                $raw = '' unless defined $raw;
-                $raw =~ s/^\s+//;
-                $raw =~ s/\s+$//;
-                $ENV{"CCFE_FIELD_$id"} = $raw;
-            }
-
-            unless ( !$form{fields}[$i]{changed}
-                and $form{fields}[$i]{ignore_unchgd} )
-            {
-                if ( $form{fields}[$i]{type} == $BOOLEAN ) {
-                    my ( $yes_opt, $no_opt ) = split /\s*,\s*/,
-                      $form{fields}[$i]{option}, 2;
-                    if ( $form{fields}[$i]{value} eq $BFIELD_YES ) {
-                        $val = " $yes_opt";
-                    }
-                    elsif ( defined($no_opt) ) {
-                        $val = " $no_opt";
-                    }
-                }
-                elsif ( $form{fields}[$i]{type} == $NULLBOOLEAN ) {
-                  SWITCH: {
-                        if ( $form{fields}[$i]{value} eq $BFIELD_YES ) {
-                            $val = " $form{fields}[$i]{option} y";
-                            last SWITCH;
-                        }
-                        if ( $form{fields}[$i]{value} eq $BFIELD_NO ) {
-                            $val = " $form{fields}[$i]{option} n";
-                            last SWITCH;
-                        }
-                    }
-                }
-                else {
-                    $val = $form{fields}[$i]{value};
-                    $val =~ s/^\s+//;
-                    $val =~ s/\s+$//;
-                    if ( $form{fields}[$i]{option} and $val ne '' ) {
-                        my $option = $form{fields}[$i]{option};
-                        my $quote  = substr( $option, -1, 1, '' )
-                          if $option =~ /(['"])$/;
-                        my $sep = ( $option !~ /=$/ ) ? ' ' : '';
-                        $val = "$quote$val$quote" if $quote;
-                        if ( $val =~ /\s+/ and !$quote ) {
-                            my $vals = '';
-                            foreach $s ( split /\s+/, $val ) {
-                                $vals .= $option . $sep . "$s ";
-                            }
-                            $val = $vals;
-                        }
-                        else {
-                            $val = $option . $sep . "$val ";
-                        }
-                        $val =~ s/\s+$//;
-                        $val = ' ' . $val if $val;
-                    }
-                }
-            }
-            $$action_ref =~ s/%\{$id\}/$val/g;
+        # Expose every field's raw value as an environment variable so an
+        # action command can read it safely (e.g. "$CCFE_FIELD_INFILE")
+        # instead of interpolating %{INFILE} into a shell string, which is
+        # a command-injection vector.  Only this form's fields are set:
+        # export_env removes the ones an earlier form left behind.
+        my %raw;
+        foreach my $fld ( @{ $form{fields} } ) {
+            my $id = $fld->{id};
+            next unless defined $id and $id ne '';
+            my $v = $fld->{value};
+            $v = '' unless defined $v;
+            $v =~ s/^\s+//;
+            $v =~ s/\s+$//;
+            $raw{$id} = $v;
         }
+        CCFE::Subst::export_env( \%ENV, \%raw );
+
+        my %vals = form_subst_values( \%form, \&form_action_value );
+        $$action_ref =
+          CCFE::Subst::substitute( $$action_ref, \%vals,
+            strip => argv_strip_re() );
 
         $$action_ref =~ s/^\s+//;
         $$action_ref =~ s/\s+$//;
@@ -4986,16 +4990,22 @@ sub do_form {
         $win = newwin( $LINES, $COLS, 0, 0 );
         $pan = new_panel($win);
 
+        # The call arguments reach init now and the action when it runs (see
+        # form_subst_values), so text typed into an argument is never taken
+        # for a placeholder.
+        $form{argv} = [@argv];
         foreach $c ( 1 .. $#argv + 1 ) {
             trace(
                 "argument %\{$FORM_ARGV_ID$c\} substituted with \"$argv[$c-1]\""
             );
-            $form{init}   =~ s/%\{$FORM_ARGV_ID$c\}/$argv[$c-1]/g;
-            $form{action} =~ s/%\{$FORM_ARGV_ID$c\}/$argv[$c-1]/g;
         }
-        $form{init} =~ s/%\{$FORM_ARGV_ID[1-9][0-9]*\}//g
-          if defined $form{init};
-        $form{action} =~ s/%\{$FORM_ARGV_ID[1-9][0-9]*\}//g;
+        if ( defined $form{init} ) {
+            my %argv_vals =
+              form_subst_values( { argv => \@argv, fields => [] }, undef );
+            $form{init} =
+              CCFE::Subst::substitute( $form{init}, \%argv_vals,
+                strip => argv_strip_re() );
+        }
 
         if (
             run_form_init(
@@ -5043,7 +5053,8 @@ sub do_form {
         form_opts_off( $cform, O_BS_OVERLOAD );
         keypad( $win, $ON );
 
-        $form{action} =~ s/%\{$ALL_FIELDS_IDS_TAG}/$all_ids/;
+        $form{action} =
+          CCFE::Subst::substitute( $form{action}, { '*' => $all_ids } );
         $i = 0;
         while ( !$form{fields}[$i]{enabled} ) {
             $i++;
