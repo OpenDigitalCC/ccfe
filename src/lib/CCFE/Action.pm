@@ -23,7 +23,7 @@ package CCFE::Action;
 
 use v5.36;
 
-our $VERSION = '2.1';
+our $VERSION = '2.4';
 
 sub parse ($str) {
     my ( $head, $args ) = split /:/, $str // '', 2;

@@ -15,7 +15,7 @@ package CCFE::Restrict;
 use v5.36;
 use File::Basename qw(basename);
 
-our $VERSION = '1.60';
+our $VERSION = '2.4';
 
 # True if the interactive shell escape (F7) must be refused.
 sub denies_shell ($restricted) {
