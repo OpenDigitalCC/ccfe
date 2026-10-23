@@ -35,6 +35,7 @@ constrain the style of freshly written code.
 | `FormFile.pm` | Pure parser: `.form` text → form/fields data structure. | `load_form` |
 | `Action.pm`   | Pure parser for an action string `VERB[(opts)]:ARGS`. | `do_menu` / `do_form` dispatch |
 | `Subst.pm`    | Pure `%{...}` substitution: one pass over a template (values are never re-scanned), the field value formatter (option / quote / BOOLEAN / ignore_unchgd), word-wise substitution for form calls and the `CCFE_FIELD_*` environment export. | form action, form call, `list_cmd` and `init` |
+| `ListJSON.pm` | Pure `json(...)` list_cmd source: head parser and JSON-to-list-entries conversion (value/descr keys, dotted path). | `form_value_list` and `FormFile` (`-k`) |
 | `Layout.pm`   | Pure form geometry: value-column placement and page-break arithmetic. | `do_form` initial layout and `resize_form` |
 | `Capture.pm`  | Pure child-output handling: line assembly from stream chunks and wait-status decoding (128+N for signals). | `capture_output`, `exec_command` and `set_child_status` |
 | `Restrict.pm` | Pure restricted-/kiosk-mode policy: which verbs and the shell escape are refused, command resolution against the allowlist, which files and directories are trusted, env hardening and shell quoting. | the `restricted_*` helpers |

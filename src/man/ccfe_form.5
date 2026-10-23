@@ -635,6 +635,10 @@ Where:
 .TP
 .B command
 \fIlist-type-arguments\fR is the stdout produced by a shell command.
+.TP
+.BI json( options )
+\fIlist-type-arguments\fR is a command, run exactly like a \fBcommand\fR
+source, which writes JSON; see \fBJSON sources\fR below.
 .RE
 .PP
 .TP
@@ -709,6 +713,48 @@ It is also possible to insert the preferred separators between \fIValN\fR and
 .B Warning:
 special characters as <TAB> in \fIValN\fR or \fIDescrN\fR strings can confuse
 the output of the the pop-up menu.
+.PP
+.B JSON sources
+.PP
+A command that answers JSON can fill the list without a converter script:
+.PP
+.RS
+\fBjson(\fRvalue=\fIKEY\fR[,descr=\fIKEY\fR][,path=\fIa.b\fR]\fB)\fR \fB:\fR [\fIlist-type\fR \fB:\fR] \fIcommand\fR
+.RE
+.PP
+The command is run, and has the \fB%{\fIfield_id\fB}\fR and
+\fB$CCFE_FIELD_\fR\fIID\fR values available, exactly as for a
+\fBcommand\fR source.
+When \fIlist-type\fR is left out it is \fBsingle-val\fR.
+The JSON must be an array (with \fBpath\fR, the array found by following the
+dotted object keys; without it, the top level).
+Each element becomes one entry:
+.IP \(bu 3
+an object gives the value from its \fBvalue\fR key and, when \fBdescr\fR is
+given and the key is present, the description from its \fBdescr\fR key
+(a missing, null or non-scalar description means no description);
+.IP \(bu 3
+a scalar (string, number, boolean) is the value itself;
+.IP \(bu 3
+elements come in the order of the array, duplicates included; numbers and
+booleans are shown as written (\fBtrue\fR, \fBfalse\fR); line breaks become
+blanks, and blanks in a value are protected as described above.
+.PP
+\fBvalue\fR is required in the head (\fBccfe -k\fR reports a head with a
+missing \fBvalue\fR, an unknown option or a repeated option).
+It names the key read from object elements; scalar elements need no key but
+the option is still required.
+Option values may not contain commas or parentheses.
+.PP
+Invalid JSON, a \fBpath\fR that is not found, a value that is not an array,
+and an object element without its value key each show an error list, as a
+failing \fBcommand\fR does.
+An empty array shows the usual empty-list message.
+.PP
+Example, for a command that prints
+\fC{"agents":[{"name":"web-01","host":"10.0.0.5"}]}\fP:
+.PP
+  \fClist_cmd = json(value=name,descr=host,path=agents):single-val:list-agents\fP
 
 .PP
 Examples:

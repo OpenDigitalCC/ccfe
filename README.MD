@@ -330,7 +330,8 @@ Items dispatch through action verbs — `menu:` (open another menu), `form:`
 the terminal to a full-screen command), and `exec:` (replace CCFE with the
 command) — with modifiers like `(confirm,log,wait_key)`. Form fields can be
 populated from a `list_cmd` (`command:` runs a program, `const:` is a fixed
-list) so dropdowns can be driven by live data.
+list, `json(value=KEY,descr=KEY,path=a.b):` runs a program that prints JSON)
+so dropdowns can be driven by live data.
 
 ### Worked example — the `sysmon` plugin
 

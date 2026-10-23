@@ -27,6 +27,7 @@ package CCFE::FormFile;
 
 use v5.36;
 use Text::Balanced qw(extract_bracketed);
+use CCFE::ListJSON ();
 
 our $VERSION = '2.4';
 
@@ -38,7 +39,7 @@ my %LIST_BLOCK = ( top => 'top', bottom => 'bottom' );
 my %FIELD_ATTR;
 
 # plain string attributes: stored verbatim
-for my $a (qw( label len htab vtab option default list_cmd )) {
+for my $a (qw( label len htab vtab option default )) {
     $FIELD_ATTR{$a} = sub ( $f, $v, $ctx ) { $f->{$a} = $v; return };
 }
 
@@ -58,6 +59,17 @@ $FIELD_ATTR{type} = sub ( $f, $v, $ctx ) {
     defined $t
       ? ( $f->{type} = $t )
       : _bad( $ctx, "unknown field type \"$v\"" );
+    return;
+};
+
+# list_cmd: stored verbatim; a json(...) source has its head checked here so
+# `ccfe -k` reports a bad option or a missing value key.
+$FIELD_ATTR{list_cmd} = sub ( $f, $v, $ctx ) {
+    $f->{list_cmd} = $v;
+    if ( CCFE::ListJSON::is_json($v) ) {
+        my ( $spec, $err ) = CCFE::ListJSON::parse_head($v);
+        _bad( $ctx, $err ) unless $spec;
+    }
     return;
 };
 
