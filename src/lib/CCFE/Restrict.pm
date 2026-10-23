@@ -13,7 +13,7 @@ package CCFE::Restrict;
 # See docs/history/REFACTOR.md ("preventing escape from the menu").
 
 use v5.36;
-use File::Basename   qw(basename);
+use File::Basename   qw(basename dirname);
 use File::Spec       ();
 use Cwd              ();
 use Text::ParseWords qw(shellwords);
@@ -132,7 +132,24 @@ sub resolve ( $allow, $args, $path = $DEFAULT_PATH ) {
           if $bare{$word} and dir_trusted($dir);
         return $deny; # first match is where it would run, and it is not trusted
     }
-    return { why => 'notfound', argv => \@argv };
+
+    return _would_reach( $word, \%bare, \@abs, $path )
+      ? { why => 'notfound', argv => \@argv }
+      : $deny;
+}
+
+# For a word found on no PATH dir: true if it would have reached an allowed
+# program (a bare allowlisted name, or an absolute entry of that name in one
+# of the PATH dirs), so "not found" is the honest answer.  A word that merely
+# shares its name with an absolute entry elsewhere is refused instead,
+# whatever the host has installed.
+sub _would_reach ( $word, $bare, $abs, $path ) {
+    return 1 if $bare->{$word};
+    my %on_path = map { $_ => 1 } grep { m{^/} } split /:/, ( $path // '' ), -1;
+    return ( grep { basename($_) eq $word and $on_path{ dirname($_) } }
+          @{$abs} )
+      ? 1
+      : 0;
 }
 
 # True if a verb must be refused.  Only system:/exec: are gated -- they hand
@@ -142,8 +159,10 @@ sub resolve ( $allow, $args, $path = $DEFAULT_PATH ) {
 # caller reports "not found").  run:/menu:/form: are never gated here.
 #
 #   $allow is an arrayref of permitted names / absolute paths (may be undef).
-#   $path  is the restricted PATH the program is resolved against.
-sub denies_verb ( $restricted, $allow, $verb, $args, $path = $DEFAULT_PATH ) {
+#   $path  is the restricted PATH the program is resolved against (default
+#          $DEFAULT_PATH).
+sub denies_verb ( $restricted, $allow, $verb, $args, $path = undef ) {
+    $path //= $DEFAULT_PATH;
     return 0 unless $restricted;
     return 0 unless defined $verb and ( $verb eq 'system' or $verb eq 'exec' );
 

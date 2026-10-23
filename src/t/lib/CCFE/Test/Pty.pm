@@ -211,6 +211,11 @@ sub wait {    ## no critic (Subroutines::ProhibitBuiltinHomonyms)
 sub screen {
     my ($self) = @_;
     my $s = $self->{buf};
+
+    # REP (CSI n b) repeats the preceding character n times; newer ncurses
+    # terminfo entries (xterm on ncurses 6.6) use it for runs such as a "-----"
+    # rule, so expand it before the sequences are dropped.
+    $s =~ s/([^\x00-\x1f\x7f])\x1b\[(\d*)b/$1 x ( 1 + ( $2 || 1 ) )/ge;
     $s =~ s/\x1b\[[0-9;?]*[ -\/]*[\@-~]//g;    # CSI sequences
     $s =~ s/\x1b[()][A-B0-2]//g;               # charset selection
     $s =~ s/\x1b[=>]//g;                        # keypad mode

@@ -10,7 +10,7 @@ use warnings;
 use FindBin qw($Bin);
 use lib "$Bin/lib";
 use File::Temp qw(tempdir);
-use Test::More tests => 40;
+use Test::More tests => 41;
 
 use CCFE::Test::Env;
 use CCFE::Test::LogGate;
@@ -134,6 +134,10 @@ is( scalar( () = CCFE::Test::LogGate->warnings_in($logf) ),
     4, 'a warning recognised only by its "at FILE line N." suffix is found' );
 
 # Loading the helper moves HOME and the XDG dirs into a private temp tree.
+# The screen text expands REP (CSI n b), which newer ncurses uses for runs.
+is( ( bless { buf => "a-\e[4b x\e[b|" }, 'CCFE::Test::Pty' )->screen,
+    'a----- xx|', 'the pty screen expands a REP sequence into the repeated characters' );
+
 like( $ENV{HOME}, qr{/ccfe-test-home-}, 'the pty helper isolates HOME' );
 like( $ENV{XDG_CONFIG_HOME}, qr{^\Q$ENV{HOME}\E/}, '  ... and the XDG config dir' );
 

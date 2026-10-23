@@ -71,6 +71,21 @@ ok( CCFE::Restrict::denies_verb( 1, ["$tmp/less"], 'exec', 'less', $sys ),
     'absolute entry does not match a bare word resolved elsewhere' );
 ok( !CCFE::Restrict::denies_verb( 1, ["$tmp/less"], 'exec', "$tmp/less", $sys ),
     'absolute entry matches the identical absolute path' );
+
+# The same, independent of what the host has installed: a bare word that is
+# only the basename of an absolute entry, and is on no PATH dir, is refused
+# (not "not found").
+{
+    my $ghost = "$tmp/ccfe-no-such-program-$$";
+    open( my $gh, '>', $ghost ) or die $!;
+    close $gh;
+    chmod 0755, $ghost;
+    my $r = CCFE::Restrict::resolve( [$ghost], 'ccfe-no-such-program-' . $$, $sys );
+    is( $r->{why}, 'denied',
+        'a bare word matching only an absolute entry, on no PATH dir, is denied' );
+    $r = CCFE::Restrict::resolve( ['ccfe-no-such-program'], 'ccfe-no-such-program', $sys );
+    is( $r->{why}, 'notfound', 'an allowlisted bare name that is not installed is "notfound"' );
+}
 my $r = CCFE::Restrict::resolve( ['true'], 'true --version', $sys );
 is( $r->{why}, 'ok', 'bare name found in a system dir resolves' );
 like( $r->{abs}, qr{^/(usr/)?bin/true$}, '  ... to an absolute path' );

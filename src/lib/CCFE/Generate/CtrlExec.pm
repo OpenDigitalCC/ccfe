@@ -411,9 +411,17 @@ sub _argv_fields ( $argv, $props, $required, $key, $warn ) {
             $id = $base . '_' . ++$n while $id_seen{$id};
             $id_seen{$id} = 1;
             my $prop = ref $props->{$arg} eq 'HASH' ? $props->{$arg} : {};
-            my ( $f, $help ) =
-              _arg_field( $id, $arg, $prop, $el, $required->{$arg}, $warn,
-                $key );
+            my ( $f, $help ) = _arg_field(
+                {
+                    id       => $id,
+                    arg      => $arg,
+                    prop     => $prop,
+                    el       => $el,
+                    required => $required->{$arg},
+                    warn     => $warn,
+                    key      => $key,
+                }
+            );
             return ( undef,
                 'argument "' . _show($arg) . '" has an unsupported type' )
               unless $f;
@@ -684,8 +692,10 @@ sub _boolean_field ( $f, $flag, $dtext ) {
 
 # The pick-list of a field: the values of an enum (of the items of an array),
 # and for a repeated input a multi-value list even with no values to offer, so
-# that every word typed is one argument.
-sub _choices ( $f, $prop, $repeat, $arg, $key, $warn ) {
+# that every word typed is one argument.  $in carries the input's arg, key
+# and warn, as _arg_field received them.
+sub _choices ( $f, $prop, $repeat, $in ) {
+    my ( $arg, $key, $warn ) = @{$in}{qw(arg key warn)};
     my $enum = $prop->{enum};
     $enum = $prop->{items}{enum} if $repeat && ref $prop->{items} eq 'HASH';
     my ( $list, $len ) = _enum_list( $enum, $repeat, $arg, $key, $warn );
@@ -695,9 +705,12 @@ sub _choices ( $f, $prop, $repeat, $arg, $key, $warn ) {
     return;
 }
 
-# One field for a named input.  Returns ($field, $help) or nothing for a type
-# that cannot be offered.
-sub _arg_field ( $id, $arg, $prop, $el, $required, $warn, $key ) {
+# One field for a named input, described by a hashref: id, arg, prop, el (the
+# argv element), required, warn and key.  Returns ($field, $help) or nothing
+# for a type that cannot be offered.
+sub _arg_field ($in) {
+    my ( $id, $arg, $prop, $el, $required, $warn, $key ) =
+      @{$in}{qw(id arg prop el required warn key)};
     my $type = _prop_type($prop);
     return if $type eq 'object';
 
@@ -717,7 +730,7 @@ sub _arg_field ( $id, $arg, $prop, $el, $required, $warn, $key ) {
     $f{required}             = 1     if $required;
     $f{option}               = $flag if defined $flag;
 
-    _choices( \%f, $prop, $repeat, $arg, $key, $warn );
+    _choices( \%f, $prop, $repeat, $in );
 
     my $note = '';
     if ( !$repeat && ( $type eq 'integer' || $type eq 'number' ) ) {
