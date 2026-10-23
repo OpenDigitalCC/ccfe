@@ -1491,11 +1491,11 @@ pager, a command that asks questions). \fBwait_key\fR keeps the screen until a
 key is pressed; a non-zero status waits in any case.
 .PP
 The command of a \fBrun\fR action does not have the terminal. Its standard input
-is a pipe that \fBccfe\fR never writes to and does not close while the command
-runs, so a program that reads a prompt waits until \fB<Ctrl>+C\fR interrupts it.
-Give such a program its answer on the command line, or use \fBsystem:\fR. The
-commands of pick-lists, defaults and \fBinit {}\fR blocks have an empty standard
-input: a read ends at once.
+is empty: a read ends at once with end of file, so a program that asks a
+question ("Proceed? [y/N]") sees no answer and takes its default or fails. Give
+such a program its answer on the command line (a non-interactive flag such as
+\fB\-\-yes\fR), or use \fBsystem:\fR. The commands of pick-lists, defaults and
+\fBinit {}\fR blocks have an empty standard input too.
 .SS PATH
 Commands run with the \fBPATH\fR that \fBccfe\fR builds, not the one of the shell
 that started it: \fB/usr/bin:/bin:/usr/local/bin:/sbin:/usr/sbin\fR, the \fBpath\fR

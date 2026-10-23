@@ -6024,6 +6024,10 @@ sub capture_output ( $cmd, $mwin, $argv_wanted = 0 ) {
           : ( $ctx->{cfg}{OPEN3_SHELL}, '-c', $cmd );
         eval { $cpid = open3( $infh, $outfh, $errfh, @spawn ); };
         fatal($@) if $@;
+
+        # Nothing is ever written to the child: close its input now so a
+        # program that reads standard input sees end-of-file.
+        close $infh if defined $infh;
         trace("successfully forked child PID $cpid");
         $sel->add( $outfh, $errfh );
     }
@@ -7188,6 +7192,10 @@ if ( $@ =~ /not defined by your vendor/ ) {
 }
 
 umask 0077;
+
+# The directory overrides the caller started us with, noted before ccfe exports
+# CCFE_OBJ_DIR and CCFE_BIN_DIR for its own children (those are not overrides).
+my @caller_dir_overrides = CCFE::Restrict::dir_env_overrides( \%ENV );
 $ENV{'CCFE_IWD'}     = getcwd();
 $ENV{'CCFE_LIB_DIR'} = $LIBDIR; # kept for pre-v2 plugins
 $ENV{'CCFE_OBJ_DIR'} = $OBJDIR; # menus/forms (objects) dir
@@ -7260,7 +7268,7 @@ if ( defined $options{R} and !$ctx->{cfg}{RESTRICTED} ) {
 # Start over as `-R` with the overrides removed, so nothing was read from them.
 if (    $ctx->{cfg}{RESTRICTED}
     and !defined $options{R}
-    and CCFE::Restrict::dir_env_overrides( \%ENV ) )
+    and @caller_dir_overrides )
 {
     trace('RESTRICTED: directory overrides in the environment; restarting');
     CCFE::Restrict::scrub_dir_env( \%ENV );
