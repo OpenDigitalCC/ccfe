@@ -1094,6 +1094,18 @@ Please see also the \fBdefault\fR field attribute.
 
 
 
+.SH FORM OUTPUT FILTER
+The optional form attribute
+.B filter {}
+names a filter for the output of the form's \fBrun\fR action:
+\fCfilter { \fIname-or-command\fC }\fR.
+It works as the \fBfilter\fR attribute of a menu item (please see
+.BR ccfe_menu (5)):
+\fBjson\fR is built in and shows JSON as a table or \fIkey: value\fR lines; any
+other value is a command line run without a shell with the raw stdout as its
+standard input. The Output Browser shows the filtered text first, and the
+\fBv\fR key switches to the raw output. A failing filter leaves the raw output
+and a note.
 .SH FORM ACTION 
 The form attribute
 .B action {}

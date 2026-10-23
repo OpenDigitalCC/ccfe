@@ -171,6 +171,7 @@ KEY_RELOAD_LABEL   = "Reload"
 KEY_SEARCH_LABEL   = "Search"
 KEY_SELALL_LABEL   = "Select All"
 KEY_UNSELALL_LABEL = "Unselect All"
+KEY_VIEW_LABEL     = "View"          # output browser: switch between filtered and raw output
 
 # Message displayed when the user escapes temporarary to a shell with <F7>:
 CALL_SHELL_MSG = "Spawning your default shell.  Use 'exit' to return."
@@ -194,6 +195,19 @@ SAVE_TYPE_TITLE     = "Select type of output"
 SAVE_SIMPLE_DESCR   = "Save only stdout and stderr"
 SAVE_DETAILED_DESCR = "Save detailed execution informations"
 SAVE_SCRIPT_DESCR   = "Save action as executable shell script"
+
+# Shown when the action has an output filter: which output to save, and the
+# note lines at the top of each view of the output:
+SAVE_VIEW_TITLE          = "Select output to save"
+SAVE_VIEW_FILTERED_DESCR = "The filtered output"
+SAVE_VIEW_RAW_DESCR      = "The raw output of the command"
+RB_FILTERED_MSG          = "Filtered by"
+RB_RAW_MSG               = "Raw output, not filtered by"
+FILTER_FAILED_MSG        = "Filter failed, showing raw output"
+
+# Save-to-file errors:
+SAVE_BADNAME_MSG      = "Use a plain file name: no '/', and not starting with '.'"
+SAVE_OVERWRITE_TITLE  = "File exists. Overwrite?"
 
 # Title and prompt for the pop-up window displayed to ask
 # the file name for save the output of the executed action{} block:

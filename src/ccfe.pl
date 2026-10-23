@@ -67,6 +67,8 @@ use CCFE::Subst    ();    # the one %{...} substitution engine (see do_form)
 use CCFE::Layout   ();    # pure form value-column/page geometry (see do_form)
 use CCFE::Context  ();    # explicit run-state container (M7 de-globalisation)
 use CCFE::Capture  ();    # pure line assembly + wait-status decoding
+use CCFE::Filter   ();    # run: output filter (json built-in, or a command)
+use CCFE::SaveFile ();    # the output browser's symlink-safe save
 use FindBin ();    # to locate the program at runtime (see the path block below)
 
 # M7 Phase 6 (capstone): this legacy script predates `use strict`.  Its package
@@ -170,6 +172,15 @@ our (
     %sep_type_vals,          %type_vals,
 );
 ## END-OUR
+
+# Output-browser filter / save messages (see load_msgs).
+our (
+    $FILTER_FAILED_MSG,        $KEY_VIEW_LABEL,
+    $RB_FILTERED_MSG,          $RB_RAW_MSG,
+    $SAVE_BADNAME_MSG,         $SAVE_OVERWRITE_TITLE,
+    $SAVE_VIEW_FILTERED_DESCR, $SAVE_VIEW_RAW_DESCR,
+    $SAVE_VIEW_TITLE,
+);
 
 # Optional display-width support.  In a UTF-8 locale a label/title can occupy
 # fewer screen columns than it has bytes (e.g. "caf\xc3\xa9" is 5 bytes, 4
@@ -1015,6 +1026,15 @@ sub load_msgs {
       SAVE_FNAME_TITLE
       SAVE_ERROR_MSG
       SAVE_ERROR_TITLE
+      SAVE_BADNAME_MSG
+      SAVE_OVERWRITE_TITLE
+      SAVE_VIEW_TITLE
+      SAVE_VIEW_FILTERED_DESCR
+      SAVE_VIEW_RAW_DESCR
+      FILTER_FAILED_MSG
+      RB_FILTERED_MSG
+      RB_RAW_MSG
+      KEY_VIEW_LABEL
       LOG_WRITE_ERROR_MSG
       LOG_WRITE_ERROR_TITLE
       PERS_WRITE_ERROR_TITLE
@@ -3052,7 +3072,9 @@ sub apply_action_opts {
 # run_browse or a confirm-abort can change it); exec selection is recorded on
 # $ctx.  $descr is the item description (the child screen title and the confirm
 # prompt).  The caller keeps the ES_EXIT break, as the inline arm did.
-sub run_menu_action ( $action_str, $descr, $menuname, $menu_path, $win, $es ) {
+sub run_menu_action ( $action_str, $descr, $menuname, $menu_path, $win, $es,
+    $filter = undef )
+{
     my ( $action, $args, @actopts, $wait_key, $called_form );
 
     my $act = CCFE::Action::parse($action_str);
@@ -3128,7 +3150,7 @@ sub run_menu_action ( $action_str, $descr, $menuname, $menu_path, $win, $es ) {
     }
     elsif ( $action eq 'run' ) {
         $es = run_browse( $descr, $args, $menuname, $menu_path,
-            scalar grep { $_ eq 'argv' } @actopts );
+            scalar( grep { $_ eq 'argv' } @actopts ), $filter );
         refresh($win);
     }
     elsif ( $action eq 'reload' ) {
@@ -3669,9 +3691,10 @@ sub do_menu {
                 $ctx->{state}{last_item_id} = $menu{items}[$ci]{id};
                 if ( $menu{items}[$ci]{action} ) {
                     $es = run_menu_action(
-                        $menu{items}[$ci]{action},
-                        $menu{items}[$ci]{descr},
-                        $menuname, $menu{path}, $win, $es
+                        $menu{items}[$ci]{action}, $menu{items}[$ci]{descr},
+                        $menuname,                 $menu{path},
+                        $win,                      $es,
+                        $menu{items}[$ci]{filter}
                     );
                     last if ( $es // 0 ) == $ES_EXIT;
 
@@ -5063,8 +5086,10 @@ sub run_form_submit {
             );
             trace( '-' x 80, $LOG_ACTION_CMD + $LOG_NORMAL );
             trace( $args,    $LOG_ACTION_CMD + $LOG_NORMAL );
-            $es = run_browse( $title, $args, $formname, $form->{path},
-                scalar grep { $_ eq 'argv' } @actopts );
+            $es =
+              run_browse( $title, $args, $formname, $form->{path},
+                scalar( grep { $_ eq 'argv' } @actopts ),
+                $form->{filter} );
             curs_set($ON) if $ctx->{cfg}{HIDE_CURSOR};
         }
         elsif ( $action eq 'form' ) {
@@ -5793,9 +5818,9 @@ sub load_pad {
 # ($es, $break): $break is true when the user asked to quit the UI (ES_EXIT), so
 # the caller performs the $ch/last exactly as the inline arm did.
 sub browser_save (
-    $win,       $py,         $cmd_descr,  $save_fname,
-    $cmd,       $extra_path, $start_time, $end_time,
-    $out_lines, $err_lines,  $es
+    $win,        $py,         $cmd_descr, $save_fname, $cmd,
+    $extra_path, $start_time, $end_time,  $out_lines,  $err_lines,
+    $es,         $views,      $shown
   )
 {
     trim( \$cmd_descr );
@@ -5806,8 +5831,8 @@ sub browser_save (
         "$SAVE_DETAILED $SAVE_DETAILED_DESCR",
     );
 
-    # The runnable-script save is an escape vector (writes a chmod +x
-    # #!shell file): omit it in RESTRICTED mode.  Plain text saves stay.
+    # The runnable-script save is an escape vector (writes a +x #!shell file):
+    # omit it in RESTRICTED mode.  Plain text saves stay.
     push @save_types, "$SAVE_SCRIPT $SAVE_SCRIPT_DESCR"
       unless $ctx->{cfg}{RESTRICTED};
     ( $es, $val ) =
@@ -5817,76 +5842,132 @@ sub browser_save (
         0,  $RS_HEADER_ROWS + $RS_TOP_ROWS + $mwinr - 1,
         $COLS - 1
     );
-    if ($val) {
-        my $fname = "$ENV{HOME}/$save_fname.out";
-        $fname =
-          "$ENV{HOME}/$save_fname." . basename( $ctx->{cfg}{OPEN3_SHELL} )
-          if ( $val eq $SAVE_SCRIPT );
-        ( $es, $fname ) =
-          ask_string( $SAVE_FNAME_TITLE, $SAVE_FNAME_PROMPT, $fname );
-        if ( ( $es // 0 ) == $ES_EXIT ) {
-            return ( $es, $TRUE );
-        }
-        refresh($win);
-        if ( $es != $ES_CANCEL ) {
-            seek( $tmpfh, 0, 0 );
-            eval {
-                open( OUTF, ">$fname" ) or die('DIED');
-                if ( $val eq $SAVE_SIMPLE ) {
-                    while (<$tmpfh>) {
-                        print OUTF
-                          if s/(^$RS_STDOUT_ID:)|(^$RS_STDERR_ID:)//;
-                    }
-                }
-                elsif ( $val eq $SAVE_DETAILED ) {
-                    print OUTF '=' x 80 . "\n";
-                    print OUTF "DESCRIPTION: $cmd_descr\n";
-                    print OUTF "EXTRA PATH : ",
-                      $extra_path ? $extra_path : 'none', "\n";
-                    print OUTF "START TIME : ",
-                      scalar localtime($start_time), "\n";
-                    print OUTF "END TIME   : ",
-                      scalar localtime($end_time), "\n";
-                    printf OUTF "EXEC TIME  : %02dh %02dm %02ds\n",
-                      $exec_hh, $exec_mm,
-                      $exec_ss;
-                    print OUTF "EXIT STATUS: ", $ctx->{state}{child_es}, "\n";
-                    print OUTF "STDOUT     : ", $out_lines, " line(s)\n";
-                    print OUTF "STDERR     : ", $err_lines, " line(s)\n";
-                    print OUTF "LINE PREFIX: std(O)ut  std(E)rr  (C)CFE\n";
-                    print OUTF "COMMAND:\n$cmd\n";
-                    print OUTF '=' x 80 . "\n";
+    return ( $es, ( ( $es // 0 ) == $ES_EXIT ) ? $TRUE : $FALSE ) unless $val;
 
-                    while (<$tmpfh>) {
-                        print OUTF or die('DIED');
-                    }
-                }
-                elsif ( $val eq $SAVE_SCRIPT and !$ctx->{cfg}{RESTRICTED} ) {
-                    print OUTF "#!$ctx->{cfg}{OPEN3_SHELL}\n";
-                    print OUTF "# $cmd_descr\n";
-                    print OUTF "$cmd\n";
-                    chmod 0755, $fname;
-                }
-                close(OUTF) or die('DIED');
-                if ( $val eq $SAVE_SCRIPT ) {
-                    chmod 0755, $fname;
-                }
-                else {
-                    chmod 0644, $fname;
-                }
-            };
-            if ($@) {
-                prefresh(
-                    $p, $py, 0, $RS_HEADER_ROWS + $RS_TOP_ROWS,
-                    0,  $RS_HEADER_ROWS + $RS_TOP_ROWS + $mwinr - 1,
-                    $COLS - 1
-                );
-                my $err = $!;
-                trace("WARNING: error opening file $fname: $err");
-                disp_msg( $win, "$err $SAVE_ERROR_MSG $fname",
-                    $SAVE_ERROR_TITLE );
+    # Defence in depth: the list above never offers it, but a script save is
+    # refused here too.
+    if ( $val eq $SAVE_SCRIPT and $ctx->{cfg}{RESTRICTED} ) {
+        disp_msg( $win, $RESTRICTED_MSG, $RESTRICTED_TITLE );
+        return ( $es, $FALSE );
+    }
+
+    # With an output filter in play, which view is saved: the one on screen is
+    # offered first.
+    my $src_fh = $views->{$shown}{fh};
+    if ( $val ne $SAVE_SCRIPT and $views->{filtered} ) {
+        my %descr = (
+            filtered => $SAVE_VIEW_FILTERED_DESCR,
+            raw      => $SAVE_VIEW_RAW_DESCR,
+        );
+        my @order = ( $shown, grep { $_ ne $shown } qw(filtered raw) );
+        my @items = map { "$_ $descr{$_}" } @order;
+        my $pick;
+        ( $es, $pick ) =
+          do_list( $win, $SAVE_VIEW_TITLE, 'single-val', \@items, undef );
+        prefresh(
+            $p, $py, 0, $RS_HEADER_ROWS + $RS_TOP_ROWS,
+            0,  $RS_HEADER_ROWS + $RS_TOP_ROWS + $mwinr - 1,
+            $COLS - 1
+        );
+        return ( $es, ( ( $es // 0 ) == $ES_EXIT ) ? $TRUE : $FALSE )
+          unless $pick;
+        $src_fh = $views->{$pick}{fh};
+    }
+
+    # Restricted mode: a plain file name, saved in one fixed per-user
+    # directory.  Otherwise the user names the path (default under $HOME).
+    my $fname;
+    my $dflt =
+      $ctx->{cfg}{RESTRICTED}
+      ? "$save_fname.out"
+      : "$ENV{HOME}/$save_fname.out";
+    $dflt = "$ENV{HOME}/$save_fname." . basename( $ctx->{cfg}{OPEN3_SHELL} )
+      if ( $val eq $SAVE_SCRIPT );
+    ( $es, $fname ) =
+      ask_string( $SAVE_FNAME_TITLE, $SAVE_FNAME_PROMPT, $dflt );
+    if ( ( $es // 0 ) == $ES_EXIT ) {
+        return ( $es, $TRUE );
+    }
+    refresh($win);
+    return ( $es, $FALSE ) if $es == $ES_CANCEL;
+
+    if ( $ctx->{cfg}{RESTRICTED} ) {
+        my ($name_ok) = CCFE::SaveFile::restricted_name($fname);
+        if ( !$name_ok ) {
+            trace("RESTRICTED: refused save name \"$fname\"");
+            disp_msg( $win, $SAVE_BADNAME_MSG, $SAVE_ERROR_TITLE );
+            return ( $es, $FALSE );
+        }
+        my $dir =
+          CCFE::SaveFile::saved_dir( $ENV{HOME}, $ENV{XDG_DATA_HOME} );
+        my ( $dir_ok, $dir_err ) = CCFE::SaveFile::ensure_private_dir($dir);
+        if ( !$dir_ok ) {
+            trace("WARNING: saved-output directory: $dir_err");
+            disp_msg( $win, "$dir_err $SAVE_ERROR_MSG $dir",
+                $SAVE_ERROR_TITLE );
+            return ( $es, $FALSE );
+        }
+        $fname = "$dir/$fname";
+    }
+
+    seek( $src_fh, 0, 0 );
+    my $writer = sub ($fh) {
+        if ( $val eq $SAVE_SIMPLE ) {
+            while (<$src_fh>) {
+                print {$fh} $_
+                  if s/(^$RS_STDOUT_ID:)|(^$RS_STDERR_ID:)//;
             }
         }
+        elsif ( $val eq $SAVE_DETAILED ) {
+            print {$fh} '=' x 80 . "\n";
+            print {$fh} "DESCRIPTION: $cmd_descr\n";
+            print {$fh} "EXTRA PATH : ", $extra_path ? $extra_path : 'none',
+              "\n";
+            print  {$fh} "START TIME : ", scalar localtime($start_time), "\n";
+            print  {$fh} "END TIME   : ", scalar localtime($end_time),   "\n";
+            printf {$fh} "EXEC TIME  : %02dh %02dm %02ds\n",
+              $exec_hh, $exec_mm, $exec_ss;
+            print {$fh} "EXIT STATUS: ", $ctx->{state}{child_es}, "\n";
+            print {$fh} "STDOUT     : ", $out_lines,              " line(s)\n";
+            print {$fh} "STDERR     : ", $err_lines,              " line(s)\n";
+            print {$fh} "LINE PREFIX: std(O)ut  std(E)rr  (C)CFE\n";
+            print {$fh} "COMMAND:\n$cmd\n";
+            print {$fh} '=' x 80 . "\n";
+
+            while (<$src_fh>) {
+                print {$fh} $_ or die("$!\n");
+            }
+        }
+        elsif ( $val eq $SAVE_SCRIPT ) {
+            print {$fh} "#!$ctx->{cfg}{OPEN3_SHELL}\n";
+            print {$fh} "# $cmd_descr\n";
+            print {$fh} "$cmd\n";
+        }
+        return;
+    };
+
+    # O_EXCL|O_NOFOLLOW, 0600 (a script 0700); an existing name is replaced
+    # only after asking, through a temp file, never through a symlink.
+    my $res = CCFE::SaveFile::save(
+        $fname,
+        ( $val eq $SAVE_SCRIPT ? oct(700) : oct(600) ),
+        $writer,
+        sub {
+            my ( undef, $yes ) =
+              do_list( $win, $SAVE_OVERWRITE_TITLE, 'single-val',
+                \@CONFIRM_ITEMS, undef );
+            return ( $yes // '' ) eq $BFIELD_YES;
+        }
+    );
+    prefresh(
+        $p, $py, 0, $RS_HEADER_ROWS + $RS_TOP_ROWS,
+        0,  $RS_HEADER_ROWS + $RS_TOP_ROWS + $mwinr - 1,
+        $COLS - 1
+    );
+    if ( $res->{status} eq 'error' ) {
+        trace("WARNING: error saving file $fname: $res->{error}");
+        disp_msg( $win, "$res->{error} $SAVE_ERROR_MSG $fname",
+            $SAVE_ERROR_TITLE );
     }
     return ( $es, ( ( $es // 0 ) == $ES_EXIT ) ? $TRUE : $FALSE );
 }
@@ -6032,8 +6113,64 @@ sub rb_status_text {
     return $RB_FAILED_MSG;
 }
 
+# Pad rows one captured line takes (the same arithmetic capture_output uses).
+sub rb_line_height ($s) {
+    return length($s) ? round( length($s) / $COLS + .5 ) : 1;
+}
+
+# The raw stdout of the captured run (the capture file's stdout lines, in
+# order), passed through the action's output filter.  Returns CCFE::Filter's
+# { ok, lines | notice }.  Under restricted mode the filter program must pass
+# the allowlist (the built-in json always may).
+sub rb_apply_filter ( $filter, $fh ) {
+    seek( $fh, 0, 0 );
+    my $text = '';
+    while (<$fh>) {
+        $text .= $_ if s/^$RS_STDOUT_ID://;
+    }
+    my %opt;
+    $opt{resolve} = sub { restricted_resolve( $_[0] ) }
+      if $ctx->{cfg}{RESTRICTED};
+    trace( "filter \"$filter\" on " . length($text) . " byte(s) of stdout",
+        $LOG_ACTION_CMD );
+    return CCFE::Filter::apply( $filter, $text, \%opt );
+}
+
+# A copy of capture file $src for display: the stdout lines replaced by
+# @$stdout (when given; stderr and CCFE lines stay where they were), and a CCFE
+# note line after the leading blank one.  $lines is $src's pad height; returns
+# (the new file handle, its pad height).
+sub rb_build_view ( $src, $stdout, $note, $lines ) {
+    my $fh = tempfile( 'ccfeXXXXX', DIR => '/tmp' );
+    fatal("Error creating temporary file: $!") unless defined $fh;
+    seek( $src, 0, 0 );
+    my ( @out, $placed );
+    while ( defined( my $l = <$src> ) ) {
+        if ( $stdout and $l =~ /^$RS_STDOUT_ID:(.*)\n?\z/s ) {
+            $lines -= rb_line_height($1);
+            next if $placed;
+            $placed = 1;
+            push @out, map { "$RS_STDOUT_ID:$_\n" } @{$stdout};
+            $lines += rb_line_height($_) for @{$stdout};
+            next;
+        }
+        push @out, $l;
+        if ( @out == 1 and defined $note ) {
+            push @out, "$RS_INFO_ID:$note\n";
+            $lines += rb_line_height($note);
+        }
+    }
+    if ( $stdout and !$placed ) {
+        push @out, map { "$RS_STDOUT_ID:$_\n" } @{$stdout};
+        $lines += rb_line_height($_) for @{$stdout};
+    }
+    print {$fh} @out;
+    $fh->flush;
+    return ( $fh, $lines );
+}
+
 sub run_browse {
-    my ( $title, $cmd, $save_fname, $extra_path, $argv_wanted ) = @_;
+    my ( $title, $cmd, $save_fname, $extra_path, $argv_wanted, $filter ) = @_;
 
     local ($search_string);
     my ( $out_lines,  $err_lines );
@@ -6124,33 +6261,77 @@ sub run_browse {
     $ENV{PATH} = $prev_path;
     chdir "$prev_wdir";
     trace( "Restored CWD to " . getcwd() );
+
+    # The views of the output: the raw capture, and -- when the action names an
+    # output filter that worked -- the filtered one (shown first).  A filter
+    # that fails leaves the raw output and a note at its top.
+    my %views = ( raw => { fh => $tmpfh, lines => $ctx->{state}{pad_lines} } );
+    my $shown = 'raw';
+    if ( defined $filter and $filter =~ /\S/ ) {
+        $filter =~ s/^\s+|\s+$//g;
+        my $fres = rb_apply_filter( $filter, $views{raw}{fh} );
+        my $raw  = $views{raw};
+        if ( $fres->{ok} ) {
+            $views{filtered} = {};
+            ( $views{filtered}{fh}, $views{filtered}{lines} ) =
+              rb_build_view( $raw->{fh}, $fres->{lines},
+                "$RB_FILTERED_MSG: $filter",
+                $raw->{lines} );
+            $views{raw} = {};
+            ( $views{raw}{fh}, $views{raw}{lines} ) =
+              rb_build_view( $raw->{fh}, undef, "$RB_RAW_MSG: $filter",
+                $raw->{lines} );
+            $shown = 'filtered';
+        }
+        else {
+            trace("filter \"$filter\" failed: $fres->{notice}");
+            $views{raw} = {};
+            ( $views{raw}{fh}, $views{raw}{lines} ) =
+              rb_build_view( $raw->{fh}, undef,
+                "$FILTER_FAILED_MSG: $fres->{notice}",
+                $raw->{lines} );
+        }
+        close( $raw->{fh} );
+    }
     if ( $ctx->{cfg}{END_MARKER} ) {
-        print $tmpfh "$RS_INFO_ID:$ctx->{cfg}{END_MARKER}";
-        $ctx->{state}{pad_lines}++;
+        foreach my $v ( values %views ) {
+            print { $v->{fh} } "$RS_INFO_ID:$ctx->{cfg}{END_MARKER}";
+            $v->{lines}++;
+        }
     }
+    my @rs_keys = ( @RSKeys, ( $views{filtered} ? 'view' : () ) );
 
-    if ( $ctx->{state}{pad_lines} > $ctx->{cfg}{MAX_PAD_LINES} ) {
-        disp_msg( $win, $BIG_OUTPUT_MSG, $BIG_OUTPUT_TITLE );
-        $ctx->{state}{pad_lines} = $ctx->{cfg}{MAX_PAD_LINES};
-    }
-    elsif ( $ctx->{state}{pad_lines} < $mwinr ) {
-        $ctx->{state}{pad_lines} = $mwinr;
-    }
-    trace("Allocating $ctx->{state}{pad_lines}x$COLS pad buffer");
-    $p = newpad( $ctx->{state}{pad_lines}, $COLS );
-    keypad( $p, 1 );
+    # Size the pad for a view and paint it.
+    my $install_view = sub ( $name, $warn ) {
+        $tmpfh = $views{$name}{fh};
+        $ctx->{state}{pad_lines} = $views{$name}{lines};
+        if ( $ctx->{state}{pad_lines} > $ctx->{cfg}{MAX_PAD_LINES} ) {
+            disp_msg( $win, $BIG_OUTPUT_MSG, $BIG_OUTPUT_TITLE ) if $warn;
+            $ctx->{state}{pad_lines} = $ctx->{cfg}{MAX_PAD_LINES};
+        }
+        elsif ( $ctx->{state}{pad_lines} < $mwinr ) {
+            $ctx->{state}{pad_lines} = $mwinr;
+        }
+        trace("Allocating $ctx->{state}{pad_lines}x$COLS pad buffer");
+        delwin($p) if $p;
+        $p = newpad( $ctx->{state}{pad_lines}, $COLS );
+        keypad( $p, 1 );
 
-    # Theme the whole output pane, not just the written cells: give the pad the
-    # same panel background as the browser window ($win, above) so a themed
-    # install fills blank lines and the trailing run of each line instead of
-    # leaving them terminal-default ("themed text, black gaps").  A no-op under
-    # the monochrome SIMPLE layout, where MENU_SCREEN_ATTR is A_NORMAL.  Set
-    # before load_pad so the captured text is drawn over the themed background.
-    bkgd( $p, $ctx->{cfg}{MENU_SCREEN_ATTR} );
-    load_pad;
+        # Theme the whole output pane, not just the written cells: give the pad
+        # the same panel background as the browser window ($win, above) so a
+        # themed install fills blank lines and the trailing run of each line
+        # instead of leaving them terminal-default ("themed text, black
+        # gaps").  A no-op under the monochrome SIMPLE layout, where
+        # MENU_SCREEN_ATTR is A_NORMAL.  Set before load_pad so the captured
+        # text is drawn over the themed background.
+        bkgd( $p, $ctx->{cfg}{MENU_SCREEN_ATTR} );
+        load_pad;
+        return;
+    };
+    $install_view->( $shown, 1 );
 
     delwin($mwin);
-    init_footer( $win, $NO, $ctx->{cfg}{RS_FOOTER_ROWS}, @RSKeys );
+    init_footer( $win, $NO, $ctx->{cfg}{RS_FOOTER_ROWS}, @rs_keys );
     curs_set($OFF) if $ctx->{cfg}{HIDE_CURSOR};
     addstr( $twin, 0, 0, "Status: " );
     attron( $twin, A_REVERSE ) if ( $ctx->{cfg}{LAYOUT} == $SIMPLE );
@@ -6268,7 +6449,7 @@ sub run_browse {
             $pan  = new_panel($win);
             bkgd( $win, $ctx->{cfg}{MENU_SCREEN_ATTR} );
             init_title( $hwin, $RS_HEADER_ROWS, $RB_TITLE );
-            init_footer( $win, $NO, $ctx->{cfg}{RS_FOOTER_ROWS}, @RSKeys );
+            init_footer( $win, $NO, $ctx->{cfg}{RS_FOOTER_ROWS}, @rs_keys );
             scrollok( $mwin, 1 );
             keypad( $mwin, $ON );
             $npages =
@@ -6286,7 +6467,8 @@ sub run_browse {
             ( $es, $brk ) = browser_save(
                 $win,       $py,         $cmd_descr,  $save_fname,
                 $cmd,       $extra_path, $start_time, $end_time,
-                $out_lines, $err_lines,  $es
+                $out_lines, $err_lines,  $es,         \%views,
+                $shown
             );
             if ($brk) {
                 $ch = $ctx->{cfg}{keys}{exit}{code};
@@ -6319,11 +6501,21 @@ sub run_browse {
               if $py > $ctx->{state}{pad_lines} - $mwinr;
             $py = 0 if $py < 0;
         }
+        elsif ( $ch eq 'v' and $views{filtered} ) {
+
+            # Switch between the filtered and the raw output.
+            $shown = $shown eq 'filtered' ? 'raw' : 'filtered';
+            $install_view->( $shown, 0 );
+            $npages =
+              round( $ctx->{state}{pad_lines} / $mwinr +
+                  ( $ctx->{state}{pad_lines} % $mwinr ? .5 : 0 ) );
+            $py = 0;
+        }
         else {
             beep();
         }
     }
-    close($tmpfh);
+    close( $_->{fh} ) for values %views;
 
     del_panel($pan);
     delwin($p);
@@ -6499,6 +6691,11 @@ sub dump_shortcut {
                         id     => $_->{id},
                         descr  => $_->{descr},
                         action => $_->{action},
+                        (
+                            defined $_->{filter}
+                            ? ( filter => $_->{filter} )
+                            : ()
+                        ),
                     }
                 } @{ $menu{items} || [] }
             ],
@@ -6511,6 +6708,11 @@ sub dump_shortcut {
             title  => $form{title},
             top    => [ @{ $form{top} || [] } ],
             action => $form{action},
+            (
+                defined $form{filter}
+                ? ( filter => $form{filter} )
+                : ()
+            ),
             fields => [
                 map {
                     my $f = $_;
@@ -6864,6 +7066,10 @@ $ctx->{cfg}{keys} = {
     unsel_all => {
         key   => 'u',
         label => $KEY_UNSELALL_LABEL
+    },
+    view => {
+        key   => 'v',
+        label => $KEY_VIEW_LABEL
     }
 };
 @MSKeys = qw( help redraw reload back shell_escape exit do );

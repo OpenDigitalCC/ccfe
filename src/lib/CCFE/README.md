@@ -38,6 +38,8 @@ constrain the style of freshly written code.
 | `ListJSON.pm` | Pure `json(...)` list_cmd source: head parser and JSON-to-list-entries conversion (value/descr keys, dotted path). | `form_value_list` and `FormFile` (`-k`) |
 | `Layout.pm`   | Pure form geometry: value-column placement and page-break arithmetic. | `do_form` initial layout and `resize_form` |
 | `Capture.pm`  | Pure child-output handling: line assembly from stream chunks and wait-status decoding (128+N for signals). | `capture_output`, `exec_command` and `set_child_status` |
+| `Filter.pm`   | Pure output filter for `run:` actions: the built-in `json` (table / `key: value` lines) and external commands run without a shell, with a restricted-mode resolver hook. | `run_browse` |
+| `SaveFile.pm` | Pure symlink-safe save: O_EXCL and O_NOFOLLOW, mode 0600, overwrite by temp file + rename, restricted file-name rules and the fixed saved directory. | `browser_save` |
 | `Restrict.pm` | Pure restricted-/kiosk-mode policy: which verbs and the shell escape are refused, command resolution against the allowlist, which files and directories are trusted, env hardening and shell quoting. | the `restricted_*` helpers |
 | `Messages.pm` | Pure parser for message files (`ID = "text"` data lines; nothing is evaluated). | `load_msgs` |
 | `Theme.pm`    | Optional colour: pre-creates `COLOR_PAIR(n)` over the default background so `*_attr` config can reference colour. The one effectful piece (`init_pair`) runs after `start_color()`. | colour set-up at startup |
