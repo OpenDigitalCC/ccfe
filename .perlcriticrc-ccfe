@@ -2,7 +2,7 @@
 #
 # src/lib/CCFE/ is modern code held to severity 3 by .perlcriticrc.  ccfe.pl is
 # the original single-file program: it predates `use strict`, was de-globalised
-# and broken up under M7/TD-3, and is now perltidy-clean and in the CI gate.
+# and broken up into smaller subs, and is now perltidy-clean and in the CI gate.
 # Linting it at src/lib's severity 3 would bury the signal under deliberate
 # legacy idioms, so it has its own profile here: severity 5 ("gentle") with the
 # documented legacy idiom classes exempted.  The point is to *hold the line* --
@@ -31,18 +31,18 @@ severity = 5
 # --- legacy idioms deliberately kept in ccfe.pl ------------------------------
 
 # Bareword file/dir handles (LOG, INF, OUTF, DIR): the original I/O style.  New
-# code (e.g. the TD-5 _log_write 3-arg lexical handle) uses lexical handles;
+# code (e.g. the _log_write 3-arg lexical handle) uses lexical handles;
 # the remaining barewords are localised and low-risk.
 [-InputOutput::ProhibitBarewordFileHandles]
 [-InputOutput::ProhibitBarewordDirHandles]
 
 # Two-argument open() at the legacy call sites.  The security-relevant opens
-# (log append, config/object loading) were moved to 3-arg under TD-1/TD-5.
+# (log append, config/object loading) were moved to 3-arg.
 [-InputOutput::ProhibitTwoArgOpen]
 
 # A handful of documented eval-string sites (e.g. the save-fields label
 # padding).  The config colour/attr eval-string -- the injection vector -- was
-# removed in TD-1d (attr_value); these remaining sites take no untrusted input.
+# removed (attr_value); these remaining sites take no untrusted input.
 [-BuiltinFunctions::ProhibitStringyEval]
 
 # Package-global loop iterators (`for $i (...)`): the legacy global `$i` is used

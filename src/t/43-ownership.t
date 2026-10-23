@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# Menu/form ownership management (FEATURE-REQUESTS C1).
+# Menu/form ownership management.
 #
 # ccfe-build gains list-objects / list-users / list-groups and a `chown`
 # command that changes ownership of one of the user's own objects (only under

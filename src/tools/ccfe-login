@@ -1,7 +1,7 @@
 #!/bin/sh
 #
 # ccfe-login -- set CCFE up to launch automatically at login / over SSH
-# (FEATURE-REQUESTS: "CCFE as shell on system login").
+# ("CCFE as shell on system login").
 #
 # It manages a small, marker-delimited block in a shell startup file that runs
 # the CCFE menu on an INTERACTIVE login shell only -- so file transfers (scp,

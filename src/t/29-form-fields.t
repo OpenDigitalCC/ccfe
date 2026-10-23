@@ -1,7 +1,7 @@
 #!/usr/bin/perl
 #
 # do_form field behaviour: rendering, defaults, separator, navigation, editing,
-# boolean (TD-2 coverage; the safety net for the TD-3 do_form refactor).
+# boolean (coverage; the safety net for the do_form refactor).
 #
 # The existing form tests cover pagination, resize, layout, init and a
 # default-value submit, but not: editing a field by typing, moving between

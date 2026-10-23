@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# Output-browser save-to-file (TD-2 coverage gap; security-relevant).
+# Output-browser save-to-file (coverage gap; security-relevant).
 #
 # In the run-output browser, the save key (F6) offers Simple / Detailed /
 # (Script) and writes the captured output to a file; the runnable-script option

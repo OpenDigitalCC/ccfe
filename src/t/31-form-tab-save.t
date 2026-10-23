@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# do_form TAB value-cycling and the Save key -- event-loop coverage (TD-2),
+# do_form TAB value-cycling and the Save key -- event-loop coverage,
 # extending the net before the do_form event-loop extraction.
 #
 # Two branches with their own logic, neither exercised before:

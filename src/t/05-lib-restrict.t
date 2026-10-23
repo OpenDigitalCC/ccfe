@@ -47,7 +47,7 @@ ok(
 ok( CCFE::Restrict::denies_verb( 1, ['df'], 'system', '' ),
     'empty command denied under restriction' );
 
-# ---- S-5: allowlist cannot be satisfied by a look-alike ------------------
+# ---- allowlist cannot be satisfied by a look-alike ------------------
 use File::Temp qw(tempdir);
 my $tmp = tempdir( CLEANUP => 1 );
 for my $n (qw(less top)) {

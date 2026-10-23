@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# Static interpolating config variables (FEATURE-REQUESTS item 3).
+# Static interpolating config variables.
 #
 # A `variables { }` config section defines NAME = value pairs that may reference
 # each other ($NAME / ${NAME}); the references are resolved once at config load.

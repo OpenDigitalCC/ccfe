@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# Runtime colour-theme switching (FEATURE-REQUESTS A2).
+# Runtime colour-theme switching.
 #
 # A `theme = NAME` global pulls in $THEMEDIR/ccfe.conf.NAME as if appended to
 # the config path; the runtime switcher (the `theme:` menu action) lets the user

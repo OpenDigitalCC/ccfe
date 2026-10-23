@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# Keymap preset switching at runtime (FEATURE-REQUESTS A3).
+# Keymap preset switching at runtime.
 #
 # The "safe" preset gives every function a Meta/Alt alternate.  This drives the
 # runtime switcher: with the default map, Alt+L does nothing; after selecting

@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 #
-# Output-browser capture phase (TD-3 safety net before the run_browse capture
+# Output-browser capture phase (safety net before the run_browse capture
 # extraction).
 #
 # run_browse spawns the action via open3 and multiplexes the child's stdout and

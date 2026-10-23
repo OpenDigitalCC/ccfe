@@ -1,7 +1,7 @@
 #!/usr/bin/perl
 #
 # exec: action with a missing command -> a clear pop-up, not an opaque exit
-# (FEATURE-REQUESTS item 6).
+#.
 #
 # The exec: verb tears curses down and replaces the process; if the command is
 # not found the exec fails and ccfe would just exit, leaving a cleared terminal
