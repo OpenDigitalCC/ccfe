@@ -374,15 +374,15 @@ At least one \fB.item\fP file must exists.
 .PP
 For example, the dynamic menu \fIdemo\fP is defined by the following files:
 .EX
-  <prefix>/share/ccfe/objects/ccfe/demo.menu/
-  <prefix>/share/ccfe/objects/ccfe/demo.menu/definition
-  <prefix>/share/ccfe/objects/ccfe/demo.menu/recursive.item
-  <prefix>/share/ccfe/objects/ccfe/demo.menu/sysmon.item
+  OBJ_DIR_PLACEHOLDER/ccfe/demo.menu/
+  OBJ_DIR_PLACEHOLDER/ccfe/demo.menu/definition
+  OBJ_DIR_PLACEHOLDER/ccfe/demo.menu/recursive.item
+  OBJ_DIR_PLACEHOLDER/ccfe/demo.menu/sysmon.item
 .EE
 
 where
 .IP \(bu 3
-\fB<prefix>/share/ccfe/objects/ccfe/demo.menu/definition\fP content is:
+\fBOBJ_DIR_PLACEHOLDER/ccfe/demo.menu/definition\fP content is:
 .EX
   title {
     CCFE Demo Menu
@@ -390,7 +390,7 @@ where
 .EE
 
 .IP \(bu 3
-\fB<prefix>/share/ccfe/objects/ccfe/demo.menu/recursive.item\fP content is:
+\fBOBJ_DIR_PLACEHOLDER/ccfe/demo.menu/recursive.item\fP content is:
 .EX
   item {
     id     = RECURSIVE
@@ -400,7 +400,7 @@ where
 .EE
 
 .IP \(bu 3
-\fB<prefix>/share/ccfe/objects/ccfe/demo.menu/sysmon.item\fP content is:
+\fBOBJ_DIR_PLACEHOLDER/ccfe/demo.menu/sysmon.item\fP content is:
 .EX
   item {
     id     = SYSMON
