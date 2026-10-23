@@ -23,7 +23,7 @@ package CCFE::Context;
 
 use v5.36;
 
-our $VERSION = '2.1.1';
+our $VERSION = '2.4';
 
 # Return a fresh, empty run-state container.  The cfg and state sub-hashes are
 # seeded so load_config (Phase 4) and the run-state readers (Phase 5) can assume

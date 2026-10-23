@@ -16,9 +16,11 @@ pkgname=ccfe
 pkgver=2.4
 pkgrel=0
 pkgdesc="Curses Command Front-end"
-url="https://github.com/OpusVL/perl-ccfe"
+url="https://github.com/OpenDigitalCC/ccfe"
 arch="noarch"
 license="GPL-2.0-or-later"
+# Optional: perl-text-charwidth (Text::CharWidth) gives exact wide-character
+# layout; abuild has no weak-dependency field, so it is not in depends.
 depends="perl>=5.36 perl-curses"
 makedepends="perl"
 source="$pkgname-$pkgver.tar.gz"
@@ -33,4 +35,12 @@ package() {
 	sh install.sh -b -p "$pkgdir"/usr/lib/ccfe
 	mkdir -p "$pkgdir"/usr/bin
 	ln -sf ../lib/ccfe/bin/ccfe "$pkgdir"/usr/bin/ccfe
+	ln -sf ../lib/ccfe/bin/ccfe-build "$pkgdir"/usr/bin/ccfe-build
+	ln -sf ../lib/ccfe/bin/ccfe-login "$pkgdir"/usr/bin/ccfe-login
+	# The system config lives under /etc (apk keeps admin edits to /etc files
+	# and writes new defaults as .apk-new); the program tree's etc/ccfe.conf,
+	# where ccfe looks, is a symlink to it.
+	mkdir -p "$pkgdir"/etc/ccfe
+	mv "$pkgdir"/usr/lib/ccfe/etc/ccfe.conf "$pkgdir"/etc/ccfe/ccfe.conf
+	ln -sf /etc/ccfe/ccfe.conf "$pkgdir"/usr/lib/ccfe/etc/ccfe.conf
 }

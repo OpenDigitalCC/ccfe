@@ -87,7 +87,7 @@ FEATURES
 PREREQUISITES
 
 * A UNIX or UNIX-like Operating System
-* Perl version >= 5.8.x
+* Perl version >= 5.36
 * Curses Perl module version >= 1.19
 
 

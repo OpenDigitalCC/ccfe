@@ -28,7 +28,7 @@ package CCFE::FormFile;
 use v5.36;
 use Text::Balanced qw(extract_bracketed);
 
-our $VERSION = '2.1';
+our $VERSION = '2.4';
 
 my %SCALAR_BLOCK =
   ( title => 'title', path => 'path', init => 'init', action => 'action' );

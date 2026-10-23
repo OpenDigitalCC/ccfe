@@ -6,8 +6,21 @@ program's own location (see `MIGRATION.md`). Every package therefore stages a
 `src/install.sh`, and adds a `/usr/bin/ccfe` symlink so it is on `PATH`. No
 files are templated, so the same program works regardless of prefix.
 
-Runtime dependencies are only **perl** and the **Curses** module
-(`libcurses-perl` / `perl-Curses` / `perl-curses`).
+Runtime dependencies are only **perl** (>= 5.36) and the **Curses** module
+(`libcurses-perl` / `perl-Curses` / `perl-curses`); `Text::CharWidth` is an
+optional extra for exact wide-character layout.
+
+Every package follows the same layout:
+
+- `/usr/lib/ccfe` holds the program tree; `ccfe`, `ccfe-build` and `ccfe-login`
+  are symlinked into `/usr/bin`, and the man pages are on the `MANPATH`.
+- The system config is a real config file at **`/etc/ccfe/ccfe.conf`**, which
+  the package manager preserves across upgrades (deb conffile, rpm
+  `%config(noreplace)`, apk's protected `/etc`, OpenWrt `conffiles`).
+  `/usr/lib/ccfe/etc/ccfe.conf`, where `ccfe` looks, is a symlink to it.
+- The version must agree across `ccfe.pl`, `debian/changelog`, the rpm spec,
+  the APKBUILD, the OpenWrt Makefile, the module `$VERSION`s and the man page
+  headers; `src/t/46-packaging.t` checks this.
 
 ## Debian / Ubuntu  (`debian/`, at the repo root)
 
@@ -38,6 +51,13 @@ rpmbuild -ba packaging/rpm/ccfe.spec   # needs rpm-build + a source tarball
 abuild -r                              # needs alpine-sdk
 ```
 
-The RPM and Alpine recipes are provided but were **not built in the
-development environment** (no `rpmbuild` / `abuild` there); the Debian package
-is the verified reference and the other two mirror it exactly.
+## OpenWrt  (`packaging/openwrt/Makefile`)
+
+Built inside an OpenWrt buildroot or SDK; see `packaging/openwrt/README.md`.
+
+## Build status
+
+The Debian package and the RHEL/Fedora RPM are built in this repo (`make deb`,
+`make rpm`; the results are kept in `dist/`). The Alpine and OpenWrt recipes
+are **not built in the development environment** (no `abuild` or OpenWrt SDK
+there); they mirror the other two.

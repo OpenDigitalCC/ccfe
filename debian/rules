@@ -17,8 +17,15 @@ override_dh_auto_test:
 	cd src && prove -l t/00-compile.t t/01-parsers.t \
 	    t/02-issue1-regression.t t/04-restricted.t t/05-lib-restrict.t
 
+# The system config is a real config file: it is installed under /etc/ccfe
+# (which debhelper registers as a conffile, so an upgrade never overwrites an
+# admin's edits) and the program tree's etc/ccfe.conf, where ccfe.pl looks, is
+# a symlink to it.
 override_dh_auto_install:
 	cd src && sh install.sh -b -p $(DESTTREE)
+	mkdir -p $(CURDIR)/debian/ccfe/etc/ccfe
+	mv $(DESTTREE)/etc/ccfe.conf $(CURDIR)/debian/ccfe/etc/ccfe/ccfe.conf
+	ln -s /etc/ccfe/ccfe.conf $(DESTTREE)/etc/ccfe.conf
 
 override_dh_auto_clean:
 	rm -rf debian/ccfe

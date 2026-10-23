@@ -20,7 +20,7 @@ package CCFE::Theme;
 use v5.36;
 use Curses ();
 
-our $VERSION = '1.60';
+our $VERSION = '2.4';
 
 # Conventional pair order: pair 1 = red, 2 = green, ... matching the ANSI
 # foreground sequence so COLOR_PAIR(1) is the obvious "red".
