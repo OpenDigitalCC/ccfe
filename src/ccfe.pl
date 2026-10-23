@@ -4916,8 +4916,16 @@ sub form_tab_cycle {
         $args =~ s/" *$//;
         @list = split /" *, *"/, $args;
         foreach my $s (@list) {
-            ( $name, undef ) = split /(?<!\\) /, $s, 2;
-            $name =~ s/\\ / /g;
+
+            # The same value/description split F2 (do_list) uses, so Tab and
+            # the list agree on escaped blanks and backslashes.
+            if ( CCFE::ListJSON->can('split_entry') ) {
+                ($name) = CCFE::ListJSON::split_entry($s);
+            }
+            else {
+                ( $name, undef ) = split /(?<!\\) /, $s, 2;
+                $name =~ s/\\ / /g;
+            }
             $name = ' ' if $name eq '';
             push @vals, $name;
         }
