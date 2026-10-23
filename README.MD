@@ -376,13 +376,30 @@ The quickest start is a per-user menu. Create
 `~/.local/share/ccfe/ccfe/mytools.menu`:
 
 ```
-title { My tools }
-item { id=DISK  descr=Disk usage          action=run:df -h }
-item { id=LOGS  descr=Tail the syslog      action=run:tail -n 200 /var/log/syslog }
-item { id=NET   descr=Network connections  action=run:ss -tunap }
+title {
+  My tools
+}
+item {
+  id     = DISK
+  descr  = Disk usage
+  action = run:df -h
+}
+item {
+  id     = LOGS
+  descr  = Tail the syslog
+  action = run:tail -n 200 /var/log/syslog
+}
+item {
+  id     = NET
+  descr  = Network connections
+  action = run:ss -tunap
+}
 ```
 
-then run `ccfe mytools`. See the manual pages under `src/man/` (or
+Each attribute goes on its own line: a one-line `item { id=DISK descr=... }`
+reads the whole line as the id.
+
+Then run `ccfe mytools`. See the manual pages under `src/man/` (or
 `man ccfe`, `man ccfe_menu`, `man ccfe_form` after install) for the full
 file-format reference, and `ccfe-plugin-sysmon` for forms and `list_cmd`
 dropdowns.
@@ -406,9 +423,22 @@ error is shown plainly.
 Validate a menu or form without opening the UI (useful for authors and CI):
 
 ```sh
-ccfe -k mytools          # OK: menu "mytools" -- title "...", 3 item(s)
-ccfe -k sysmon.d/sar     # checks a form; exits non-zero on a parse error
+ccfe -k mytools          # OK: menu "mytools" -- title "My tools", 3 item(s)
+ccfe -k sysmon.d/sar     # checks a form; exits non-zero on a mistake
+ccfe -k -W mytools       # -W (--strict): a warning fails the check too
 ```
+
+`-k` exits 0 when the object is sound, 1 when it is not and 2 when the name is
+not on the search path. It reports each mistake as an `ERROR` line, with the
+file and line where it is known, and exits 1 on any of: a parse error; a menu
+or form with an empty title; an item with no description; an item or form with
+no action; an unknown verb or an option the verb does not take (`rnu:`,
+`run(cnofirm):`; `argv` is for `run`, `wait_key` for `system`); an action
+verb that needs an argument and has none; a list field whose `list_cmd` source
+is none of `command:`, `const:` or `json(...):`. The checks for a placeholder
+written inside quotes (`'%{ID}'`) and for a field option ending in a quote are
+`WARNING` lines: they exit 0, and exit 1 under `-W`. Use `-W` in CI and when
+installing a menu tree for others.
 
 ## Backing up & version-controlling your setup
 

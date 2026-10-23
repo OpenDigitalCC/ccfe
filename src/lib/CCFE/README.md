@@ -34,6 +34,7 @@ constrain the style of freshly written code.
 | `MenuFile.pm` | Pure parser: `.menu`/`.item` text → menu/items data structure. | `load_menu` |
 | `FormFile.pm` | Pure parser: `.form` text → form/fields data structure. | `load_form` |
 | `Action.pm`   | Pure parser for an action string `VERB[(opts)]:ARGS`. | `do_menu` / `do_form` dispatch |
+| `Lint.pm`     | Structure checks for a parsed menu or form (no action, no description, empty title, unknown verb/option via the table in `Action.pm`, unknown list source) and the file:line locator. | `check_shortcut` (`ccfe -k`) |
 | `Subst.pm`    | Pure `%{...}` substitution: one pass over a template (values are never re-scanned), the field value formatter (option / quote / BOOLEAN / ignore_unchgd), word-wise substitution for form calls and the `CCFE_FIELD_*` environment export. | form action, form call, `list_cmd` and `init` |
 | `ListJSON.pm` | Pure `json(...)` list_cmd source: head parser and JSON-to-list-entries conversion (value/descr keys, dotted path). | `form_value_list` and `FormFile` (`-k`) |
 | `Layout.pm`   | Pure form geometry: value-column placement and page-break arithmetic. | `do_form` initial layout and `resize_form` |
