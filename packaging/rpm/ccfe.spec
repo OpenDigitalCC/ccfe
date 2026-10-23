@@ -39,10 +39,14 @@ mkdir -p %{buildroot}%{_bindir}
 ln -sf ../lib/ccfe/bin/ccfe %{buildroot}%{_bindir}/ccfe
 ln -sf ../lib/ccfe/bin/ccfe-build %{buildroot}%{_bindir}/ccfe-build
 ln -sf ../lib/ccfe/bin/ccfe-login %{buildroot}%{_bindir}/ccfe-login
+%{_bindir}/ccfe-gen
+ln -sf ../lib/ccfe/bin/ccfe-gen %{buildroot}%{_bindir}/ccfe-gen
 # Man pages on the MANPATH.  Copied, not symlinked: rpm's man-page compression
 # would otherwise leave a dangling link to an uncompressed target.
 mkdir -p %{buildroot}%{_mandir}/man1 %{buildroot}%{_mandir}/man5
-cp %{buildroot}%{_prefix}/lib/ccfe/man/man1/ccfe.1 %{buildroot}%{_mandir}/man1/
+cp %{buildroot}%{_prefix}/lib/ccfe/man/man1/ccfe.1 \
+   %{buildroot}%{_prefix}/lib/ccfe/man/man1/ccfe-gen.1 \
+   %{buildroot}%{_mandir}/man1/
 cp %{buildroot}%{_prefix}/lib/ccfe/man/man5/ccfe.conf.5 \
    %{buildroot}%{_prefix}/lib/ccfe/man/man5/ccfe_form.5 \
    %{buildroot}%{_prefix}/lib/ccfe/man/man5/ccfe_menu.5 \
@@ -60,6 +64,7 @@ ln -sf /etc/ccfe/ccfe.conf %{buildroot}%{_prefix}/lib/ccfe/etc/ccfe.conf
 %{_bindir}/ccfe-build
 %{_bindir}/ccfe-login
 %{_mandir}/man1/ccfe.1*
+%{_mandir}/man1/ccfe-gen.1*
 %{_mandir}/man5/ccfe.conf.5*
 %{_mandir}/man5/ccfe_form.5*
 %{_mandir}/man5/ccfe_menu.5*

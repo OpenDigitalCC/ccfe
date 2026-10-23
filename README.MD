@@ -300,6 +300,51 @@ effect immediately, no restart:
 a banner whenever a menu screen is entered (each distinct write once) — a simple
 way for a producer to reach a logged-in operator.
 
+## Generating menus
+
+A menu does not have to be written by hand when a program can describe what it
+offers. **`ccfe-gen`** turns a machine-readable description into menus and
+forms, so that a new item appears in the menu with no file to edit. The first
+generator is `ctrl-exec`, which builds an operator menu for the
+ctrl-exec command dispatcher from its
+discovery output (the example here; CCFE does not depend on it):
+
+```sh
+ctrl-exec-cli discovery --json > discovery.json
+ccfe-gen ctrl-exec --from discovery.json --out ~/.local/share/ccfe/ccfe
+ccfe ctrl-exec
+```
+
+Without `--from` the tool runs `ctrl-exec-cli discovery --json` itself; `--cli`
+names the program.
+
+What it writes into the objects directory given with `--out`:
+
+- `ctrl-exec.menu` – *Fleet status*, *Run status* (asks for a request id) and one
+  item per script name, the union over every host that reports it.
+- `ctrl-exec.d/NAME.form` – one form per script. The first field, *Hosts*, is a
+  multi-value pick-list of the hosts that report the script. The other fields
+  come from the script's schema: a boolean gives its flag, a string or integer
+  is a text field, an `enum` is a pick-list, an array is a field where each
+  blank-separated word is one argument; `default`, `required` and the first
+  sentence of the `description` are used too. A script with no schema gets one
+  free *Arguments* field.
+
+Each action is `run(argv):ctrl-exec-cli run --json %{HOSTS} --script NAME -- ...`
+with the built-in `json` output filter. It runs without a shell and every field
+value is one quoted word, so a value cannot add an argument or a command.
+`confirm` is added unless the schema says the script is read-only. A script that
+needs confidential input gets no form.
+
+The tree is built beside the old one, every file is checked with `ccfe -k` and
+only then renamed into place; if anything fails nothing changes. Only
+`ctrl-exec.menu` and `ctrl-exec.d` in the objects directory are replaced, so
+menus written by hand next to them are never touched. Run the command again when
+the scripts of the fleet change. ccfe runs `ctrl-exec-cli` by name from its own
+path plus the `path` of `ccfe.conf`; add the program's directory there (or
+give `--cli` an absolute path), and under `-R` list it in `restricted_allow`.
+See `ccfe-gen(1)`.
+
 ## Docker
 
 A minimal image (stock Debian + `libcurses-perl`) is provided:

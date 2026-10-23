@@ -1,0 +1,146 @@
+.\" Copyright (C) 2026 CCFE contributors
+.\"
+.\" This is free documentation; you can redistribute it and/or modify
+.\" it under the terms of the GNU General Public License as published by
+.\" the Free Software Foundation; either version 2 of the License, or
+.\" (at your option) any later version.
+.\"
+.TH CCFE-GEN 1 "June 2026" "ccfe 2.4" "User Commands"
+.SH NAME
+ccfe-gen \- generate CCFE menus and forms from a machine-readable interface
+.SH SYNOPSIS
+\fBccfe-gen ctrl-exec\fP [\fB--from\fP \fIFILE\fP|\fB-\fP] [\fB--cli\fP \fIPATH\fP]
+[\fB--ccfe\fP \fIPATH\fP] [\fB--force\fP] \fB--out\fP \fIDIR\fP
+.SH DESCRIPTION
+\fBccfe-gen\fP writes a tree of CCFE menu and form files from the description
+of an interface that a program can print, so that a new item of that interface
+appears in the menu without anyone writing a menu or a form.
+The generator \fBctrl-exec\fP turns the discovery output of the ctrl-exec
+command dispatcher into an operator menu; it is the worked example of the
+idea.
+.SH CTRL-EXEC
+\fBccfe-gen ctrl-exec\fP reads the JSON that \fBctrl-exec-cli discovery --json\fP
+prints: the registered agents, each with the scripts it offers and, for a
+script that has one, the script's schema sidecar (its description, whether it
+is read-only or destructive, its named \fBarguments\fP as a JSON Schema and the
+\fBargv\fP that renders them into positional arguments).
+.PP
+It writes two things into \fIDIR\fP:
+.TP
+\fBctrl-exec.menu\fP
+The top menu, titled \fBctrl-exec\fP. The first items are \fBFleet status\fP
+(\fBctrl-exec-cli discovery\fP) and \fBRun status\fP (a form that asks for a
+request id and runs \fBctrl-exec-cli status\fP). After them comes one item per
+script name, the union over every agent that reports it, sorted.
+.TP
+\fBctrl-exec.d/\fINAME\fB.form\fR
+One form per script. The first field, \fBHOSTS\fP, is a multi-value pick-list of
+the hosts that report the script. Then comes one field per named input of the
+script, in the order of its \fBargv\fP:
+.RS
+.IP \(bu 3
+a boolean is a \fBBOOLEAN\fP field that gives the input's flag when it is YES;
+.IP \(bu 3
+a string is a text field, with the flag as its option;
+.IP \(bu 3
+an integer is a \fBNUMERIC\fP field (which also accepts a sign, comma and
+point; the script's own argument check rejects what it cannot take);
+.IP \(bu 3
+an \fBenum\fP is a pick-list of its values;
+.IP \(bu 3
+an array that \fBargv\fP marks \fBrepeat\fP is a multi-value field: each
+blank-separated word is one argument (a pick-list of \fBitems.enum\fP is offered
+when there is one);
+.IP \(bu 3
+a \fBdefault\fP is the field default and a name in \fBrequired\fP makes the
+field required;
+.IP \(bu 3
+the first sentence of the \fBdescription\fP is shown under the field.
+.RE
+.IP
+A string in \fBargv\fP is written into the command as it is. An optional input
+with no flag and no default adds no argument when its field is left alone.
+.PP
+The action of a form is
+.PP
+.RS
+\fBrun(argv\fR[\fB,confirm\fR]\fB):ctrl-exec-cli run --json %{HOSTS} --script\fP \fINAME\fP \fB--\fP ...
+.RE
+.PP
+with the output filtered by the built-in \fBjson\fP filter. The script is run
+without a shell, and every field value is one quoted word, so a value cannot
+add an argument or a command. \fBconfirm\fP is added unless the script's schema
+says it is read-only, and always when it says it is destructive; a script with
+no schema is taken to be destructive.
+.PP
+A script with no schema (or one with no \fBarguments\fP) gets one free
+\fBArguments\fP field: every blank-separated word is one argument.
+.PP
+A script whose schema has an \fBinput\fP section needs confidential input, which
+a form cannot supply; it gets no form and a warning on standard error.
+A script that cannot be mapped safely (a word in \fBargv\fP that is not a plain
+word, a flag that is not a flag, an input of type \fBobject\fP, a script or host
+name that is not a plain word) also gets no form and a warning.
+.PP
+When two agents report the same script with the same declared schema version
+but different schemas, that is an error in the schemas: a warning is printed
+and each agent gets its own form, \fINAME\fB@\fIHOST\fR. Agents that report
+different versions get one form per version, \fINAME\fB@\fIVERSION\fR.
+.SH OPTIONS
+.TP
+\fB--from \fIFILE\fR
+Read the discovery JSON from \fIFILE\fP, or from standard input when
+\fIFILE\fP is \fB-\fP. Without this option \fBctrl-exec-cli discovery --json\fP is
+run.
+.TP
+\fB--cli \fIPATH\fR
+The \fBctrl-exec-cli\fP program, for the discovery run and in the generated
+actions. Default: \fBctrl-exec-cli\fP, found on the path.
+.TP
+\fB--ccfe \fIPATH\fR
+The \fBccfe\fP program used to check the result. Default: the one next to
+\fBccfe-gen\fP, then the one on the path.
+.TP
+\fB--out \fIDIR\fR
+An objects directory of CCFE, for example \fI~/.local/share/ccfe/ccfe\fP (see
+\fBccfe\fP(1)). Required.
+.TP
+\fB--force\fR
+Replace a \fBctrl-exec.menu\fP or \fBctrl-exec.d\fP that \fBccfe-gen\fP did not
+write.
+.SH SAFETY
+The tree is built in a scratch directory inside \fIDIR\fP, every file is checked
+with \fBccfe -k\fP, and only then are the two paths renamed into place. If any
+step fails nothing is changed. Only \fBctrl-exec.menu\fP and \fBctrl-exec.d\fP
+in \fIDIR\fP are replaced; everything else there, such as menus written by hand,
+is left alone. A \fBctrl-exec.menu\fP or \fBctrl-exec.d\fP that carries no
+\fBGenerated by ccfe-gen\fP comment is not replaced unless \fB--force\fP is
+given. Run it again after the scripts of the fleet change.
+.PP
+Everything in the discovery output is data: a description cannot add an item or
+a field to the files, and a name or word that could do more than name something
+is refused rather than written.
+.SH FILES
+.TP
+\fIDIR\fB/ctrl-exec.menu\fR, \fIDIR\fB/ctrl-exec.d/*.form\fR
+The generated menu and forms. Open the menu with \fBccfe ctrl-exec\fP, or call
+it from another menu with \fBmenu:ctrl-exec\fP.
+.SH NOTES
+The actions run \fBctrl-exec-cli\fP by name. ccfe runs its commands with its own
+path plus the \fBpath\fP of \fBccfe.conf\fP(5): add the directory of the
+program there, or give an absolute name with \fB--cli\fP. In restricted mode the
+program must also be listed in \fBrestricted_allow\fP.
+.SH EXIT STATUS
+0 on success, 1 if the discovery cannot be read, a check fails or the tree
+cannot be put in place, 2 for a command line error.
+.SH EXAMPLE
+.nf
+\fCctrl-exec-cli discovery --json > discovery.json
+ccfe-gen ctrl-exec --from discovery.json --out ~/.local/share/ccfe/ccfe
+ccfe ctrl-exec\fP
+.fi
+.SH SEE ALSO
+.BR ccfe (1),
+.BR ccfe_form (5),
+.BR ccfe_menu (5),
+.BR ccfe.conf (5)

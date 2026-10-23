@@ -8,12 +8,12 @@
 #                    pty fails instead: a green gate never means "skipped quietly".
 #   make test        run the test suite only, four files at a time (a missing
 #                    pty skips, not fails; each test file has its own temp HOME)
-#   make critic      Perl::Critic: modules + test helpers (sev 3), ccfe.pl
+#   make critic      Perl::Critic: modules + test helpers + ccfe-gen (sev 3), ccfe.pl
 #                    (.perlcriticrc-ccfe, legacy)
 #   make tidy        reformat the modules and ccfe.pl in place (keeps .bak)
 #   make tidy-check  fail if the modules or ccfe.pl are not tidy (same file list
 #                    as `make tidy`)
-#   make shellcheck  shellcheck src/tools/* (POSIX sh)
+#   make shellcheck  shellcheck src/tools/* (POSIX sh; ccfe-gen is Perl and left out)
 #   make deb         build the .deb and store it (with .buildinfo/.changes)
 #                    under dist/, which is tracked in git
 #   make rpm         build the .rpm (needs rpmbuild) and store it under dist/
@@ -25,7 +25,7 @@
 SRC = src
 
 # Everything held to the perltidy house style: the modules and the main script.
-TIDY_FILES = $(SRC)/lib/CCFE/*.pm $(SRC)/ccfe.pl
+TIDY_FILES = $(SRC)/lib/CCFE/*.pm $(SRC)/lib/CCFE/*/*.pm $(SRC)/ccfe.pl $(SRC)/tools/ccfe-gen
 
 # Package version, read from debian/changelog.
 VERSION = $(shell dpkg-parsechangelog -SVersion 2>/dev/null)
@@ -40,7 +40,7 @@ test:
 	cd $(SRC) && prove -j4 -lr t/
 
 critic:
-	perlcritic --profile .perlcriticrc $(SRC)/lib $(SRC)/t/lib
+	perlcritic --profile .perlcriticrc $(SRC)/lib $(SRC)/t/lib $(SRC)/tools/ccfe-gen
 	perlcritic --profile .perlcriticrc-ccfe $(SRC)/ccfe.pl
 
 tidy:
@@ -57,8 +57,9 @@ tidy-check:
 	done; \
 	exit $$status
 
+# ccfe-gen is Perl, checked by critic and tidy-check.
 shellcheck:
-	shellcheck $(SRC)/tools/*
+	shellcheck $(filter-out $(SRC)/tools/ccfe-gen,$(wildcard $(SRC)/tools/*))
 
 check: test critic tidy-check shellcheck
 

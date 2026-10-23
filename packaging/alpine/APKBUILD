@@ -37,6 +37,7 @@ package() {
 	ln -sf ../lib/ccfe/bin/ccfe "$pkgdir"/usr/bin/ccfe
 	ln -sf ../lib/ccfe/bin/ccfe-build "$pkgdir"/usr/bin/ccfe-build
 	ln -sf ../lib/ccfe/bin/ccfe-login "$pkgdir"/usr/bin/ccfe-login
+	ln -sf ../lib/ccfe/bin/ccfe-gen "$pkgdir"/usr/bin/ccfe-gen
 	# The system config lives under /etc (apk keeps admin edits to /etc files
 	# and writes new defaults as .apk-new); the program tree's etc/ccfe.conf,
 	# where ccfe looks, is a symlink to it.

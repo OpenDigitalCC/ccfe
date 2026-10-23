@@ -7,7 +7,9 @@
 usr/lib/ccfe/bin/ccfe usr/bin/ccfe
 usr/lib/ccfe/bin/ccfe-build usr/bin/ccfe-build
 usr/lib/ccfe/bin/ccfe-login usr/bin/ccfe-login
+usr/lib/ccfe/bin/ccfe-gen usr/bin/ccfe-gen
 usr/lib/ccfe/man/man1/ccfe.1 usr/share/man/man1/ccfe.1
+usr/lib/ccfe/man/man1/ccfe-gen.1 usr/share/man/man1/ccfe-gen.1
 usr/lib/ccfe/man/man5/ccfe.conf.5 usr/share/man/man5/ccfe.conf.5
 usr/lib/ccfe/man/man5/ccfe_form.5 usr/share/man/man5/ccfe_form.5
 usr/lib/ccfe/man/man5/ccfe_menu.5 usr/share/man/man5/ccfe_menu.5
