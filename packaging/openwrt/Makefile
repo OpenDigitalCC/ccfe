@@ -25,7 +25,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=ccfe
-PKG_VERSION:=2.4
+PKG_VERSION:=3.0
 PKG_RELEASE:=1
 
 # Fetch the tagged release from git.  Point this at wherever the release is

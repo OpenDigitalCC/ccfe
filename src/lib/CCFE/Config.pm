@@ -27,7 +27,7 @@ package CCFE::Config;
 use v5.36;
 use Text::Balanced qw(extract_bracketed);
 
-our $VERSION = '2.4';
+our $VERSION = '3.0';
 
 sub parse ($text) {
     my @sections;

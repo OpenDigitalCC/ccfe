@@ -6,14 +6,14 @@
 # symlink. Paths resolve at runtime, so nothing is templated.
 #
 # Build on an Alpine host with alpine-sdk / abuild:
-#   git archive --format=tar.gz --prefix=ccfe-2.4/ -o ccfe-2.4.tar.gz HEAD
+#   git archive --format=tar.gz --prefix=ccfe-3.0/ -o ccfe-3.0.tar.gz HEAD
 #   abuild checksum          # fills sha512sums for the local tarball
 #   abuild -r                # builds the .apk under ~/packages/
 #
 # NOTE: the .apk is not built here (no abuild in this environment); the recipe
 # is kept in step with the .deb/.rpm so it is ready to build on Alpine.
 pkgname=ccfe
-pkgver=2.4
+pkgver=3.0
 pkgrel=0
 pkgdesc="Curses Command Front-end"
 url="https://github.com/OpenDigitalCC/ccfe"

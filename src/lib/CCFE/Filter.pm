@@ -28,7 +28,7 @@ use JSON::PP       ();
 use POSIX          ();
 use Time::HiRes    ();
 
-our $VERSION = '2.4';
+our $VERSION = '3.0';
 
 # Seconds an external filter may run before it is stopped.
 our $TIMEOUT = 30;

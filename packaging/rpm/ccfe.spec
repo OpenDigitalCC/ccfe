@@ -8,7 +8,7 @@
 #   rpmbuild -ba packaging/rpm/ccfe.spec   # after placing a source tarball
 
 Name:           ccfe
-Version:        2.4
+Version:        3.0
 Release:        1%{?dist}
 Summary:        Curses Command Front-end
 License:        GPLv2+
@@ -39,7 +39,6 @@ mkdir -p %{buildroot}%{_bindir}
 ln -sf ../lib/ccfe/bin/ccfe %{buildroot}%{_bindir}/ccfe
 ln -sf ../lib/ccfe/bin/ccfe-build %{buildroot}%{_bindir}/ccfe-build
 ln -sf ../lib/ccfe/bin/ccfe-login %{buildroot}%{_bindir}/ccfe-login
-%{_bindir}/ccfe-gen
 ln -sf ../lib/ccfe/bin/ccfe-gen %{buildroot}%{_bindir}/ccfe-gen
 # Man pages on the MANPATH.  Copied, not symlinked: rpm's man-page compression
 # would otherwise leave a dangling link to an uncompressed target.
@@ -63,6 +62,7 @@ ln -sf /etc/ccfe/ccfe.conf %{buildroot}%{_prefix}/lib/ccfe/etc/ccfe.conf
 %{_bindir}/ccfe
 %{_bindir}/ccfe-build
 %{_bindir}/ccfe-login
+%{_bindir}/ccfe-gen
 %{_mandir}/man1/ccfe.1*
 %{_mandir}/man1/ccfe-gen.1*
 %{_mandir}/man5/ccfe.conf.5*
@@ -75,6 +75,13 @@ ln -sf /etc/ccfe/ccfe.conf %{buildroot}%{_prefix}/lib/ccfe/etc/ccfe.conf
 %doc README.MD
 
 %changelog
+* Fri Oct 23 2026 CCFE maintainers <ccfedevel@gmail.com> - 3.0-1
+- CCFE 3.0: shell-safe field substitution by default (%%r{} for raw),
+  shell-free run(argv) and a restricted mode that is a real boundary, a
+  JSON output filter and JSON pick-lists, ccfe-gen for ctrl-exec operator
+  menus, instance install, a stricter ccfe -k, a private log, and
+  documentation rewritten against the code. See MIGRATION.md.
+
 * Fri Jun 12 2026 CCFE maintainers <ccfedevel@gmail.com> - 2.4-1
 - CCFE 2.4: runtime config reload; colour-theme and key-map switching from the
   menu (shipped keymap presets classic/safe/nano/mc; bindings now accept

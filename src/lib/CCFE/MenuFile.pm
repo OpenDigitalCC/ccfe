@@ -22,7 +22,7 @@ package CCFE::MenuFile;
 use v5.36;
 use Text::Balanced qw(extract_bracketed);
 
-our $VERSION = '2.4';
+our $VERSION = '3.0';
 
 # Top-level block keyword -> the menu field it sets.  Grouping the keywords
 # this way keeps the dispatch flat instead of a long if/elsif cascade.

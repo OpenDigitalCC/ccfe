@@ -203,7 +203,7 @@ our $HAVE_CHARWIDTH = eval { require Text::CharWidth; 1 };
 # rather than scattered package globals; see docs/history/M7-CTX-PLAN.md.
 our $ctx = CCFE::Context::new();
 
-$VERSION      = '2.4';
+$VERSION      = '3.0';
 $VERSION_DATE = '12/06/2026';
 $VERSION_YEAR = '2009, 2026';
 

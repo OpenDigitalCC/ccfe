@@ -1,3 +1,61 @@
+ccfe (3.0) unstable; urgency=medium
+
+  * Field values are shell-safe by default: %{ID} is substituted as one
+    single-quoted shell word (one word per value for multi-value lists) in
+    actions, init, pick-list commands, ARGV and form-to-form calls; %r{ID}
+    gives the raw value. Config variables expand before field values, so a
+    typed $NAME stays literal. ccfe -k warns about pre-quoted %{X} and
+    options ending in a quote. See MIGRATION.md for converting old items.
+  * run(argv):PROG ARGS runs a program without a shell, keeping the output
+    browser. Under restricted mode every run:, pick-list command, form
+    init{} and default = command: is resolved against restricted_allow and
+    run by argv; shell syntax is refused.
+  * Restricted mode is a real boundary: system:/exec: never fall back to a
+    shell; allowlist entries match exact absolute paths or bare names found
+    in root-owned system directories; only root-owned, non-group/world-
+    writable configuration and object directories are read; CCFE_*_DIR
+    overrides are ignored; a configuration reload keeps every rule; message
+    files are parsed as data; output is saved by plain name into a private
+    directory; -d is refused unless a trusted config permits it.
+  * Output filter: filter = json (menu item) or filter { json } (form)
+    shows JSON output as a table, `v` switches to the raw output; external
+    filters run without a shell.
+  * Pick-lists can be filled from JSON: list_cmd = json(value=KEY,
+    descr=KEY,path=a.b):COMMAND, including dependent lists. A list command
+    that exits non-zero is reported with its status.
+  * New INTEGER field type.
+  * ccfe-gen builds an operator menu tree from ctrl-exec discovery and its
+    script schema sidecars: one form per script, typed fields, shell-free
+    actions with the json filter, confirmation for scripts that change
+    things.
+  * ccfe-build install-instance / uninstall-instance install a menu tree
+    kept elsewhere as its own instance; an instance opens its own NAME menu,
+    falls back to the shipped message file and themes, and
+    load_user_objects = no keeps per-user menus out.
+  * ccfe -k reports broken items (no action, unknown verb or option,
+    missing argument, empty title, unknown list source) with FILE:LINE and
+    exits 1; -W/--strict makes warnings fatal.
+  * Child exit status is the child's own (128+N for a signal, shown as
+    SIGNAL N); run: children get end-of-file on stdin; the last output line
+    "0" is no longer dropped; CCFE_FIELD_* variables are cleared between
+    actions.
+  * The log is private ($XDG_STATE_HOME/ccfe/ccfe.log, 0600, no symlink
+    following) and writes hidden field values as ****; menu items honour
+    (log) like forms.
+  * Saving output or persistent field values never follows a symlink;
+    files are created 0600.
+  * Packages: the system configuration is /etc/ccfe/ccfe.conf (kept on
+    upgrade); ccfe-build, ccfe-login and ccfe-gen are on PATH; man pages
+    name the real install paths.
+  * ccfe-login: --help, and a warning when another profile would hide the
+    login hook; the documentation explains that a real kiosk needs sshd
+    ForceCommand.
+  * Documentation rewritten against the code, including "Calling an
+    external CLI"; finished planning documents moved to docs/history/.
+  * Requires Perl >= 5.36.
+
+ -- CCFE maintainers <ccfedevel@gmail.com>  Fri, 23 Oct 2026 12:00:00 +0000
+
 ccfe (2.4) unstable; urgency=medium
 
   * Runtime configuration reload: a "reload" action/key re-reads the config and
@@ -78,7 +136,7 @@ ccfe (2.2) unstable; urgency=medium
   * No change to the menu/form/config file formats or to normal interactive
     behaviour.
 
- -- CCFE maintainers <ccfedevel@gmail.com>  Wed, 11 Jun 2026 12:00:00 +0000
+ -- CCFE maintainers <ccfedevel@gmail.com>  Thu, 11 Jun 2026 12:00:00 +0000
 
 ccfe (2.1.1) unstable; urgency=medium
 
@@ -92,7 +150,7 @@ ccfe (2.1.1) unstable; urgency=medium
   * Test suite grown to 302 tests; behaviour verified unchanged by the existing
     on-screen resize/layout/multipage and colour integration tests.
 
- -- CCFE maintainers <ccfedevel@gmail.com>  Wed, 11 Jun 2026 09:00:00 +0000
+ -- CCFE maintainers <ccfedevel@gmail.com>  Thu, 11 Jun 2026 09:00:00 +0000
 
 ccfe (2.1) unstable; urgency=medium
 
@@ -116,7 +174,7 @@ ccfe (2.1) unstable; urgency=medium
   * New `ccfe --plugins` (-P) lists installed plugin manifests; plugins may
     ship a `<name>.plugin` file (sample sysmon plugin does).
 
- -- CCFE maintainers <ccfedevel@gmail.com>  Wed, 11 Jun 2026 00:00:00 +0000
+ -- CCFE maintainers <ccfedevel@gmail.com>  Thu, 11 Jun 2026 00:00:00 +0000
 
 ccfe (2.0) unstable; urgency=medium
 
@@ -130,4 +188,4 @@ ccfe (2.0) unstable; urgency=medium
     and colour SMIT themes.
   * "ccfe -k NAME" parse-check linter.
 
- -- CCFE maintainers <ccfedevel@gmail.com>  Tue, 10 Jun 2026 00:00:00 +0000
+ -- CCFE maintainers <ccfedevel@gmail.com>  Wed, 10 Jun 2026 00:00:00 +0000

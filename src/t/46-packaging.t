@@ -65,11 +65,20 @@ cmp_ok( scalar @tools, '>=', 2, 'found the shipped tools' );
 my $links = slurp('debian/ccfe.links');
 my $apkb  = slurp('packaging/alpine/APKBUILD');
 my $owmk  = slurp('packaging/openwrt/Makefile');
+
+# The spec's sections, so a %files line cannot pass by sitting in %install
+# (where rpm would run it as a command).
+my ($install) = $spec =~ /^%install\n(.*?)^%files\n/ms;
+my ($files)   = $spec =~ /^%files\n(.*?)^%changelog\n/ms;
+ok( defined $install && defined $files, 'rpm spec has %install and %files sections' );
+$install //= '';
+$files   //= '';
+unlike( $install, qr{^%\{_bindir\}/}m, 'rpm %install holds no bare %files path' );
 for my $t ( 'ccfe', @tools ) {
     like( $links, qr{^usr/lib/ccfe/bin/\Q$t\E usr/bin/\Q$t\E$}m, "deb links $t onto PATH" );
-    like( $spec, qr{^ln -sf \.\./lib/ccfe/bin/\Q$t\E %\{buildroot\}%\{_bindir\}/\Q$t\E$}m,
+    like( $install, qr{^ln -sf \.\./lib/ccfe/bin/\Q$t\E %\{buildroot\}%\{_bindir\}/\Q$t\E$}m,
         "rpm links $t onto PATH" );
-    like( $spec, qr{^%\{_bindir\}/\Q$t\E$}m, "rpm %files lists $t" );
+    like( $files, qr{^%\{_bindir\}/\Q$t\E$}m, "rpm %files lists $t" );
     like( $apkb, qr{ln -sf \.\./lib/ccfe/bin/\Q$t\E "\$pkgdir"/usr/bin/\Q$t\E}, "apk links $t onto PATH" );
     like( $owmk, qr{\$\(LN\) \.\./lib/ccfe/bin/\Q$t\E \$\(1\)/usr/bin/\Q$t\E}, "OpenWrt links $t onto PATH" );
 }
