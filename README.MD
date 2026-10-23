@@ -130,9 +130,12 @@ that cannot start a shell (`/bin/false`, `/bin/false`, `/bin/false`, `cat`),
 but other programs have escapes of their own.
 
 Field values are always exported to action commands as `CCFE_FIELD_<ID>`
-environment variables, so menus can consume input safely (e.g.
-`run:grep -- "$CCFE_FIELD_PATTERN" /var/log/syslog`) instead of interpolating
-`%{PATTERN}` into a shell string.
+environment variables (e.g. `run:grep -- "$CCFE_FIELD_PATTERN" /var/log/syslog`).
+`%{PATTERN}` in an action is also safe: it is replaced by the value as one
+quoted shell word (`run:grep -- %{PATTERN} /var/log/syslog`), so the value cannot
+add arguments or commands. `%r{PATTERN}` is the raw text, for the rare action
+that passes shell syntax on purpose, and `ccfe -k` warns about a placeholder
+written inside quotes (`'%{PATTERN}'`), which would be quoted twice.
 
 **Deploying it as a boundary.** With `restricted = yes`, CCFE enforces the
 policy so a logged-in user cannot step around it:

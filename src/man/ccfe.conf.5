@@ -616,6 +616,10 @@ A menu item could then use
 which runs
 .BR "cd /srv/docker && docker compose up -d" \fR.
 .PP
+The substitution is done on the command as written in the menu or form, before
+any form field value is substituted, so a field value that reads \fB$NAME\fR
+reaches the command as typed.
+.PP
 .B Security note:
 the substitution writes the variable's value into the command string, so the
 variables are as trusted as the menus and forms themselves.  Under

@@ -60,6 +60,32 @@ if set.
 
 # Migrating from CCFE 2.4 to 3.0
 
+## Substitution is shell-safe
+
+`%{ID}` and `%{ARGVn}` now stand for one safely quoted shell word: the value in
+single quotes, an empty value as `''`. A field value can no longer add
+arguments or commands. `%r{ID}` is the raw text, as before. `$NAME` config
+variables are expanded in the template before values are substituted, so a
+value that reads `$NAME` reaches the command as typed. A `list_cmd` command is
+run by the shell, with `%{ID}` quoted the same way.
+
+An old item breaks in one of three ways. `ccfe -k NAME` reports the first two
+with file and line, and the log gets the same warning when the form loads.
+
+- **A placeholder already in quotes** (`'%{X}'`, `"%{X}"`, `"...%{X}..."`)
+  is quoted twice. Remove the quotes and write `%{X}`. For a shell test,
+  `[ "x%{X}" = xYES ]` becomes `[ %{X} = YES ]`.
+- **An option that ends in a quote character** (`option = -c"`) was the old way
+  to quote the value. Remove the quote: `option = -c`. The quote is ignored.
+- **One field meant to supply several words** (a value `-a -b` for the
+  command) now arrives as one word. Use `%r{ID}` where the words are meant to
+  split, or make the field a multi-value pick-list (`list_cmd =
+  command:multi-val:...`), which gives one quoted word per value.
+
+A field that may be empty and must then add no argument needs an `option`
+(an empty value adds nothing) or `${CCFE_FIELD_ID:+"$CCFE_FIELD_ID"}`; a bare
+`%{ID}` gives an empty argument `''`. A NUMERIC field can use `%r{ID}` safely.
+
 ## Restricted mode
 
 - A bare name in `restricted_allow` (for example `less`) now matches only a

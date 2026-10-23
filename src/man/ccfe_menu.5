@@ -213,6 +213,13 @@ The syntax for a menu action is the following:
 \fBaction {\fR \fIaction-type\fR[\fB(\fR\fIoptions\fR\fB)\fR]\fB:\fR \fIaction-args\fR \fB}\fR
 .RE
 .PP
+A menu has no field values: the \fB%{...}\fR placeholders of a form (which are replaced
+by shell-quoted values) do not apply here, and a \fB$NAME\fR that names a variable of the
+\fBvariables {}\fR configuration section is expanded in \fBrun\fR, \fBsystem\fR and \fBexec\fR
+commands. See
+.BR ccfe_form (5)
+for substitution and quoting in forms.
+.PP
 Where:
 
 .TP
