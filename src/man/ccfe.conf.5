@@ -31,13 +31,13 @@ by the Curses Command Front-end and some other features.
 The \fIccfe configuration file\fR contains entries in the form:
 .PP
 .RS
-.nf
-\fCglobal {}
+.EX
+global {}
 menu_global {}
 form_global {}
 field_attr {}
-browser_global {}\fP
-.fi
+browser_global {}
+.EE
 .RE
 .PP
 The order in which they appear is not important.
@@ -48,14 +48,14 @@ Every \fIconfiguration section\fR is a collection of \fIparameters\fR with the f
 .LP
 .PD .1v
 .RS
-.nf
-\fC  configuration_section {
+.EX
+  configuration_section {
     parameter = value
     parameter = value
      ...
     parameter = value
-  }\fP
-.fi
+  }
+.EE
 .PD
 .RE
 .PP
@@ -90,7 +90,7 @@ In this case you simply need to make symbolic link (or a hard link) called
 name used to call it: it read the global configuration file \fBccfe.conf\fR
 and next the \fIinstance configuration file\fR smit.conf, then it refers for
 menus and forms to the directory $PREFIX/lib/smit instead the default
-\fC$PREFIX/lib/ccfe\fR, then load the default menu \fC$PREFIX/lib/smit/ccfe.menu\fR
+\fB$PREFIX/lib/ccfe\fR, then load the default menu \fB$PREFIX/lib/smit/ccfe.menu\fR
 
 .SH GLOBAL CONFIGURATION SECTION
 The
@@ -219,7 +219,7 @@ The shell used for the execution of every command string specified in forms
 and menus.
 .B WARNING: no check is actually made on the validity of the shell:
 for example, it is not verified that it is listed in
-\fC/etc/shells\fR
+\fB/etc/shells\fR
 system file.
 
 .SS user_shell
@@ -228,8 +228,8 @@ The shell called when user presses
 .B <shell_escape key>
 key.
 If \fBuser_shell\fR is not present in configuration file, then the user's shell
-in \fC/etc/passwd\fR system file will be used. Else, if it is present 
-but it is not valid (that is, not listed in \fC/etc/shells\fR system
+in \fB/etc/passwd\fR system file will be used. Else, if it is present 
+but it is not valid (that is, not listed in \fB/etc/shells\fR system
 file), then the message with ID \fBBAD_SHELL_MSG\fR (see the \fBMULTILINGUAL SUPPORT\fR
 section in
 .BR ccfe (1)
@@ -290,17 +290,17 @@ Write to logfile the output of executed init blocks.
 
 Examples:
 
-.nf
-\fC  log_level = 1    # Log only actions with \fBlog\fR attribute
+.EX
+  log_level = 1    # Log only actions with \fBlog\fR attribute
 
-  log_level = 577  # 577 = 1 + 64 + 512\fR
-.fi
+  log_level = 577  # 577 = 1 + 64 + 512
+.EE
 
 
 .SS log_fname
 .PP
 The log file. By default each user logs to a private file,
-\fC$XDG_STATE_HOME/ccfe/ccfe.log\fR (\fC~/.local/state/ccfe/ccfe.log\fR), in a
+\fB$XDG_STATE_HOME/ccfe/ccfe.log\fR (\fB~/.local/state/ccfe/ccfe.log\fR), in a
 directory created with mode 0700; the file has mode 0600 and is never opened
 through a symbolic link. A path set here replaces the default. If the log
 cannot be opened, \fBccfe\fR says so at start-up.
@@ -398,9 +398,9 @@ or editor with a shell escape should not be allowlisted. Has no effect unless
 .PP
 Example:
 .PP
-.nf
-\fC  restricted_allow = df, uptime, /usr/bin/who\fP
-.fi
+.EX
+  restricted_allow = df, uptime, /usr/bin/who
+.EE
 .PP
 Required: No
 
@@ -515,20 +515,20 @@ In a \fIoutput browser screen\fP, displays a pop-up window with the executed act
 Please note that these parameters does not change the label of the function
 key on the screens: you have to modify the corrisponding definition
 \fBKEY_xxxx_LABEL\fR in the \fIglobal messages configuration file\fR
-\fCMSG_DIR_PLACEHOLDER/LOCALE_ID/ccfe\fR.
+\fBMSG_DIR_PLACEHOLDER/LOCALE_ID/ccfe\fR.
 .PP
 Example:
 
-.nf
-\fC  In /etc/ccfe/ccfe.conf:
-.fi
+.EX
+  In /etc/ccfe/ccfe.conf:
+.EE
 .RS
 .B key_f10 = exit
 .RE
 .PP
-.nf
-\fC  and in /usr/lib/ccfe/msg/C/ccfe:
-.fi
+.EX
+  and in /usr/lib/ccfe/msg/C/ccfe:
+.EE
 .RS
 .B KEY_F10_LABEL = """Quit"""
 .RE
@@ -627,12 +627,12 @@ of letters, digits and underscores.
 .PP
 Example:
 .PP
-.nf
-\fC  variables {
+.EX
+  variables {
     DOCKER_DIR = /srv/docker
     COMPOSE    = cd $DOCKER_DIR && docker compose
-  }\fP
-.fi
+  }
+.EE
 .PP
 A menu item could then use
 .BR "action = run:$COMPOSE up -d" \fR,
@@ -916,9 +916,9 @@ String to show at the end of the output produced by \fBaction{}\fR block.
 \fBinfo_attr\fR is used as video attribute.
 .br
 To disable it, please set it to a null value:
-.nf
-\fC  end_marker =
-.fi
+.EX
+  end_marker =
+.EE
 .PP
 Values: \fIstring value\fR
 .br
@@ -969,9 +969,9 @@ Required: No
 .SH TERMINAL-DEPENDENT SETTINGS
 Some settings can depend on terminal type used to run \fBccfe\fP. For example
 
-.nf
-\fC  form_global { field_pad.linux = "_" }\fP
-.fi
+.EX
+  form_global { field_pad.linux = "_" }
+.EE
 
 sets the parameter \fBfield_pad\fP only for terminals of type \fBlinux\fP.
 The \fIterminal ID\fR to use is the same of the environment variable TERM,
@@ -982,26 +982,26 @@ for example:
 .IP \(bu 3
 Sets \fBfield_pad=" "\fP for all terminal types except \fBlinux\fP field_pad="_".
 
-.nf
-\fC  form_global {
+.EX
+  form_global {
     field_pad        = " "
     field_pad.linux  = "_"
     hidden_field_pad = "*"
-  }\fP
-.fi
+  }
+.EE
 
 .IP \(bu 3
 Sets \fBfield_pad=" "\fP for every terminal type: the \fBfield_pad\fP overrides
 the preceding \fBfield_pad.xterm\fP and \fBfield_pad.linux\fP:
 
-.nf
-\fC  form_global {
+.EX
+  form_global {
     field_pad.linux  = "_"
     field_pad.xterm  = "."
     field_pad        = " "
     hidden_field_pad = "*"
-  }\fP
-.fi
+  }
+.EE
 
 .PP
 Terminal-dependent settings are:
@@ -1014,8 +1014,8 @@ active_field_attr {}
 
 .SH EXAMPLES
 .PP
-.nf
-\fC  # The Curses Command Front-end default configuration file.
+.EX
+  # The Curses Command Front-end default configuration file.
 
   global {
     screen_layout       = Normal
@@ -1071,32 +1071,32 @@ active_field_attr {}
     value_bg         = A_REVERSE
     changed_value_fg = A_NORMAL
     changed_value_bg = A_REVERSE
-  }\fP
-.fi
+  }
+.EE
 .PP
 
 .SH FILES
 
 .TP
-\fCETC_DIR_PLACEHOLDER/ccfe.conf\fR
+\fBETC_DIR_PLACEHOLDER/ccfe.conf\fR
 Global configuration.
 
 .TP
-\fCETC_DIR_PLACEHOLDER/CALLNAME.conf\fR
-Instance configuration. For example: \fCETC_DIR_PLACEHOLDER/foo.conf\fR,
-\fCETC_DIR_PLACEHOLDER/bar.conf\fR
+\fBETC_DIR_PLACEHOLDER/CALLNAME.conf\fR
+Instance configuration. For example: \fBETC_DIR_PLACEHOLDER/foo.conf\fR,
+\fBETC_DIR_PLACEHOLDER/bar.conf\fR
 
 .TP
-\fC$HOME/.ccfe/ccfe.conf\fR
+\fB$HOME/.ccfe/ccfe.conf\fR
 User global preferences.
 
 .TP
-\fC$HOME/.ccfe/CALLNAME.conf\fR
+\fB$HOME/.ccfe/CALLNAME.conf\fR
 User instance preferences.
-For example: \fC$HOME/.ccfe/foo.conf\fR
+For example: \fB$HOME/.ccfe/foo.conf\fR
 
 .TP
-\fCMSG_DIR_PLACEHOLDER/LOCALE_ID/CALLNAME\fR
+\fBMSG_DIR_PLACEHOLDER/LOCALE_ID/CALLNAME\fR
 Instance messages configuration.
 
 .SH SEE ALSO

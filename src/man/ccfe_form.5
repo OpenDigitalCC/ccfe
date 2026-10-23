@@ -42,8 +42,8 @@ A form is definited in a file with name terminated with the \fI.form\fR extensio
 and the following attributes can be used in that file:
 .PP
 .RS
-.nf
-\fCtitle {}
+.EX
+title {}
 top {}
 path {}
 init {}
@@ -51,8 +51,8 @@ field {}
 field {}
  ...
 field {}
-action {}\fP
-.fi
+action {}
+.EE
 .RE
 .PP
 (some of them are optional).
@@ -80,15 +80,15 @@ Optional: Yes
 .br
 Examples:
 
-.nf
-\fC  title { Change user password expiry information }\fP
-.fi
+.EX
+  title { Change user password expiry information }
+.EE
 or
-.nf
-\fC  title {
+.EX
+  title {
     Change user password expiry information
-  }\fP
-.fi
+  }
+.EE
 .PP
 
 .SS
@@ -103,12 +103,12 @@ Optional: Yes
 .br
 Example:
 
-.nf
-\fC  top {
+.EX
+  top {
     Type or select a value for the entry field.
     Press Enter AFTER making all desired changes.
-  }\fP
-.fi
+  }
+.EE
 .PP
 
 .SS
@@ -138,7 +138,7 @@ Formato:
 Example:
 .PP
 .nf
-  \fCpath { ldap_lib }\fP
+  \fBpath { ldap_lib }\fP
 .fi
 .PP
 
@@ -303,7 +303,7 @@ in the
 attribute will be substituted by \fIOPTION VALUE\fR.
 The \fIVALUE\fR is shell-quoted: it reaches the command as one argument whatever it contains
 (see \fBSUBSTITUTION AND QUOTING\fR below), and the option text is written as it is,
-so \fBoption = -x\fR gives \fC-x 'value'\fR and \fBoption = --name=\fR gives \fC--name='value'\fR.
+so \fBoption = -x\fR gives \fB-x 'value'\fR and \fBoption = --name=\fR gives \fB--name='value'\fR.
 An empty value contributes nothing, not even the option.
 In a field with several values (a \fBmulti-val\fR pick-list), \fIOPTION VALUE\fR is repeated for
 every value.
@@ -320,8 +320,8 @@ will be substituted by it.
 .br
 For example, the definition:
 
-.nf
-\fC  field {
+.EX
+  field {
     id     = LOCK
     label  = Lock "guest" user account?
     type   = BOOLEAN
@@ -329,8 +329,8 @@ For example, the definition:
   }
   action {
     run:usermod %{LOCK} guest
-  }\fP
-.fi
+  }
+.EE
 
 will execute the command:
 .RS
@@ -348,8 +348,8 @@ will execute the command:
 The second value of the \fBoption\fP attribute is optional: it is not required for options
 which must appear only if the user select for them the value \fBYES\fP; for example, the definition:
 .PP
-.nf
-\fC  field {
+.EX
+  field {
     id     = LONG
     label  = Use a long listing format
     type   = BOOLEAN
@@ -357,8 +357,8 @@ which must appear only if the user select for them the value \fBYES\fP; for exam
   }
   action {
     run:ls %{LONG}
-  }\fP
-.fi
+  }
+.EE
 .PP
 will execute the command:
 .IP \(bu 3
@@ -383,8 +383,8 @@ in \fBaction{}\fR will be substituted by:
 .PP
 For example, the definition:
 
-.nf
-\fC  field {
+.EX
+  field {
     id    = VG_NAME
     label = Volume Group Name
     type  = STRING
@@ -399,8 +399,8 @@ For example, the definition:
   }
   action {
     run:vgchange %{AVAILABLE} %{VG_NAME}
-  }\fP
-.fi
+  }
+.EE
 
 will execute the command:
 .IP \(bu 3
@@ -419,8 +419,8 @@ words are inserted in the field value, then every occurrence
 .BI %{ field_id }
 in \fBaction{}\fR will be substituted as the following examples:
 
-.nf
-\fC  field {
+.EX
+  field {
     id     = TEST_OPT
     label  = Value(s)
     type   = STRING
@@ -428,8 +428,8 @@ in \fBaction{}\fR will be substituted as the following examples:
   }
   action {
     run:mycmd %{TEST_OPT}
-  }\fP
-.fi
+  }
+.EE
 
 .PP
 .TS
@@ -464,19 +464,19 @@ to not insert blanks between option referenced by token
 .BI %{ field_id }
 in the \fBaction{}\fP of the form. For example, it is preferable the syntax
 .PP
-.nf
-\fC  action {
+.EX
+  action {
     wget %{OPT_OUTPUT_FILE}%{OPT_DEBUG} %{URL_LIST}
-  }\fP
-.fi
+  }
+.EE
 .PP
 instead of
 .PP
-.nf
-\fC  action {
+.EX
+  action {
     wget %{OPT_OUTPUT_FILE} %{OPT_DEBUG} %{URL_LIST}
-  }\fP
-.fi
+  }
+.EE
 .PP
 .br
 Required: No
@@ -530,7 +530,7 @@ Right indents the label of the field. This integer value defines
 how many \fBtabs\fR are used for indentation. A \fItab\fR is 2 columns, so,
 for example:
 .PP
-  \fChtab = 2\fP
+  \fBhtab = 2\fP
 .PP
 right shifts 4 columns the label of the field.
 It can be used to group logically some fields under another field or under
@@ -554,7 +554,7 @@ blank lines.
 .br
 Example:
 .PP
-  \fCvtab = 1    # skip 1 line from the previous field\fP
+  \fBvtab = 1    # skip 1 line from the previous field\fP
 .PP
 Values:
 <positive integer value>
@@ -600,15 +600,15 @@ field with the string "\fBERROR!\fR".
 Examples:
 .LP
 .PD .1v
-.nf
-\fC  default = command:date "+%Y-%m-%d"
+.EX
+  default = command:date "+%Y-%m-%d"
   default = const:192.168.1.4/24
   default = const:staff adm lpadmin
   default = command:id -Gn | tr " " "\\n" | grep -v "`id -gn`" | tr "\\n" " "  # Secondary groups
   default = const:1
   default = const:          # "null" value in a NULLBOOLEAN field
-  default = const:""        # NOT valid in a NULLBOOLEAN field!\fP
-.fi
+  default = const:""        # NOT valid in a NULLBOOLEAN field!
+.EE
 .PD
 .PP
 Required: No
@@ -703,18 +703,18 @@ from the list.
 It is possible to insert blanks in \fIValN\fR by protecting them with the
 backslash \fB\\\fR, for example:
 .PP
-  \fC"First\\ value Descr1","My\\ second\\ value Descr2","Val3 Descr3"\fP
+  \fB"First\\ value Descr1","My\\ second\\ value Descr2","Val3 Descr3"\fP
 .PP
 It is also possible to insert the preferred separators between \fIValN\fR and
 \fIDescrN\fR with a simple trick as in the following examples:
 .PP
-\fC  "First : 1st description","Second : 2nd description",\fP...
+\fB  "First : 1st description","Second : 2nd description",\fP...
 .PP
-\fC  "First --->1st description","Second --->2nd description",\fP...
+\fB  "First --->1st description","Second --->2nd description",\fP...
 .PP
-\fC  "First ---> 1st description","Second ---> 2nd description",\fP...
+\fB  "First ---> 1st description","Second ---> 2nd description",\fP...
 .PP
-\fC  "First\\ value : 1st description","Second\\ value : 2nd description",\fP...
+\fB  "First\\ value : 1st description","Second\\ value : 2nd description",\fP...
 .PP
 .RE
 .B Warning:
@@ -759,9 +759,9 @@ failing \fBcommand\fR does.
 An empty array shows the usual empty-list message.
 .PP
 Example, for a command that prints
-\fC{"agents":[{"name":"web-01","host":"10.0.0.5"}]}\fP:
+\fB{"agents":[{"name":"web-01","host":"10.0.0.5"}]}\fP:
 .PP
-  \fClist_cmd = json(value=name,descr=host,path=agents):single-val:list-agents\fP
+  \fBlist_cmd = json(value=name,descr=host,path=agents):single-val:list-agents\fP
 
 .PP
 Examples:
@@ -769,32 +769,32 @@ Examples:
 .IP 1. 3
 Simple list of values without description: the definition
 .br
-  \fClist_cmd = const:single-val:"root_lv","usr_lv","var_lv","home_lv"\fP
+  \fBlist_cmd = const:single-val:"root_lv","usr_lv","var_lv","home_lv"\fP
 .br
 will produce the list:
 
 .RS
-.nf
-\fCroot_lv
+.EX
+root_lv
 usr_lv
-home_lv\fP
-.fi
+home_lv
+.EE
 .RE
 .PP
 
 .IP 2. 3
 List of values with description: the definition
 .PP
-  \fClist_cmd = const:single-val:"90 Expire password after 3 months","180 Expire password after 6 months","-1 Disable user password expiration"\fP
+  \fBlist_cmd = const:single-val:"90 Expire password after 3 months","180 Expire password after 6 months","-1 Disable user password expiration"\fP
 .PP
 will produce the list:
 .PP
 .RS
-.nf
-\fC90  Expire password after 3 months
+.EX
+90  Expire password after 3 months
 180 Expire password after 6 months
--1  Disable user password expiration\fP
-.fi
+-1  Disable user password expiration
+.EE
 .RE
 .PP
 Selecting the first item the field will be filled with the value \fI90\fR,
@@ -803,13 +803,13 @@ selecting the second item with \fI180\fR, and \fI-1\fR selecting the last item.
 .IP 3. 3
 List of values with description produced by a O.S. command: the definition
 .PP
-  \fClist_cmd = command:single-val:cut -d : -f 1,5 --output-delimiter=" " /etc/passwd | sort\fP
+  \fBlist_cmd = command:single-val:cut -d : -f 1,5 --output-delimiter=" " /etc/passwd | sort\fP
 .PP
-will produce a list like this (username + gecos fields of \fC/etc/passwd\fR file):
+will produce a list like this (username + gecos fields of \fB/etc/passwd\fR file):
 .PP
 .RS
-.nf
-\fCbin        bin
+.EX
+bin        bin
 daemon     daemon
 dhcp       DHCP subsystem
 ftp        FTP subsystem
@@ -829,8 +829,8 @@ pulse      PulseAudio daemon,,,
 root       Super-user
 sshd
 sys        sys
-uucp       Unix-to-Unix Copy Program subsystem\fP
-.fi
+uucp       Unix-to-Unix Copy Program subsystem
+.EE
 .RE
 .PP
 
@@ -863,8 +863,8 @@ Types: All
 
 .SS Example of field definition:
 .PP
-.nf
-\fC  field {
+.EX
+  field {
     id       = STREE
     label    = LDAP Subtree
     enabled  = NO
@@ -877,8 +877,8 @@ Types: All
     htab     = 1
     default  = const:Mail
     list_cmd = command:single-val:userlist.sh %{STREE}
-  }\fP
-.fi
+  }
+.EE
 
 
 .SH FIELDS SEPARATOR DEFINITION
@@ -928,12 +928,12 @@ String to display when the separator is of \fBtype = TEXT\fR or \fBtype = TEXT_C
 .br
 Example:
 .PP
-.nf
-\fC  separator {
+.EX
+  separator {
     type = TEXT
     text = This is a comment between fields of a form!
-  }\fP
-.fi
+  }
+.EE
 .PP
 Values:
 A string of any charachter.
@@ -945,9 +945,9 @@ Right indents the separator. This integer value defines
 how many \fBtabs\fR are used for indentation. A \fBtab\fR is 2 columns, so,
 for example:
 .PP
-.nf
-\fC  htab = 2\fP
-.fi
+.EX
+  htab = 2
+.EE
 .PP
 shifts separator 4 columns to right.
 .br
@@ -966,9 +966,9 @@ blank lines.
 .br
 Example:
 .PP
-.nf
-\fC  vtab = 1    # skip 1 line from the previous field/separator\fP
-.fi
+.EX
+  vtab = 1    # skip 1 line from the previous field/separator
+.EE
 .PP
 Values:
 <positive integer value>
@@ -977,13 +977,13 @@ Required: No
 
 Example of separator definition:
 .PP
-.nf
-\fC  separator {
+.EX
+  separator {
     type = TEXT
     text = HTTP options:
     vtab = 1
-  }\fP
-.fi
+  }
+.EE
 
 
 .SH FORM INITIALIZATION
@@ -1017,13 +1017,13 @@ file.
 .TP
 .B Using arguments
 If the form is called with arguments, they can be referred in the \fBinit {}\fR block as
-\fB%{ARGV\fR\fIn\fR\fB}\fR, exactly as in the \fBaction {}\fR block; for example, \fCcaller.form\fR can call a form with
+\fB%{ARGV\fR\fIn\fR\fB}\fR, exactly as in the \fBaction {}\fR block; for example, \fBcaller.form\fR can call a form with
 
   action {
     form:called %{HOSTNAME} %{USERNAME}
   }
 
-and these arguments can be referred by with \fCcalled.form\fR with
+and these arguments can be referred by with \fBcalled.form\fR with
 
   init { command:
     echo hostname: %{ARGV1}
@@ -1098,7 +1098,7 @@ Please see also the \fBdefault\fR field attribute.
 The optional form attribute
 .B filter {}
 names a filter for the output of the form's \fBrun\fR action:
-\fCfilter { \fIname-or-command\fC }\fR.
+\fBfilter { \fIname-or-command\fB }\fR.
 It works as the \fBfilter\fR attribute of a menu item (please see
 .BR ccfe_menu (5)):
 \fBjson\fR is built in and shows JSON as a table or \fIkey: value\fR lines; any
@@ -1166,7 +1166,7 @@ see the
 manpage).
 \fIaction-args\fR can be a simple command or a complete script which will
 be passed to a command shell for parsing (with "sh -c"). The shell used is the one specified in
-the \fBshell\fR parameter of the \fCccfe.conf\fR configuration file.
+the \fBshell\fR parameter of the \fBccfe.conf\fR configuration file.
 The Output Browser status line shows \fBOk\fR when the command exits with status 0
 and \fBFAILED\fR otherwise, followed by the exit status as \fB[ES=\fIn\fB]\fR.
 A command killed by signal \fIN\fR has exit status 128+\fIN\fR (for example 137 for
@@ -1185,9 +1185,9 @@ not passed as arguments have a null string value.
 In the called form an argument is quoted like a field value (see
 \fBSUBSTITUTION AND QUOTING\fR).
 Before the name of form, you can specify a path relative to LIB_DIR_PLACEHOLDER
-directory (for example \fCusers.d/ask_user\fR).
+directory (for example \fBusers.d/ask_user\fR).
 A value that contains blanks is passed as one argument, so
-\fC%{ARGV1}\fR of the called form holds the whole value; a value that is
+\fB%{ARGV1}\fR of the called form holds the whole value; a value that is
 empty adds no argument.
 A form can call another form which can call another form and so on: it
 is useful when you want to ask for parameters with special treatment
@@ -1255,15 +1255,15 @@ very simple action (f.e. a single command call), you can use the metacharacter
 "\fB*\fP" as \fIfield_id\fP, instead to list one by one all form fields IDs.
 For example, in a form with three fields with ID \fIID1\fP, \fIID2\fP and \fIID3\fP, the action
 
-.nf
-\fC  command %{*}\fP
-.fi
+.EX
+  command %{*}
+.EE
 
 is expanded as 
 
-.nf
-\fC  command %{ID1}%{ID2}%{ID3}\fP
-.fi
+.EX
+  command %{ID1}%{ID2}%{ID3}
+.EE
 
 Note that using metacharachter \fB*\fP:
 .IP \(bu 3
@@ -1300,9 +1300,9 @@ is replaced by every placeholder of the form wherever it appears in the action.
 A field value can never break out of the command it is substituted into.
 .IP \(bu 3
 .BI %{ field_id }
-becomes \fIone shell word\fR: the value in single quotes, an embedded single quote written \fC'\\''\fR.
-A value with blanks, \fC;\fR, \fC$(...)\fR, quotes or a leading dash is still one argument;
-an empty value is \fC''\fR, an empty argument.
+becomes \fIone shell word\fR: the value in single quotes, an embedded single quote written \fB'\\''\fR.
+A value with blanks, \fB;\fR, \fB$(...)\fR, quotes or a leading dash is still one argument;
+an empty value is \fB''\fR, an empty argument.
 In a field with \fBoption\fR the option stays as written and only the value is quoted
 (see \fBoption\fR); a field that is \fBBOOLEAN\fR or \fBNULLBOOLEAN\fR gives its option text.
 In a \fBmulti-val\fR pick-list field the value is split on the field's \fBlist_sep\fR and gives
@@ -1318,12 +1318,12 @@ expands to the placeholders of all fields, each quoted as above.
 (also \fB%r{ARGV\fIn\fB}\fR) is the \fIraw\fR text, formatted as before quoting existed, for the rare
 action that passes shell syntax on purpose. A raw value is the author's responsibility.
 .IP \(bu 3
-Do not put a placeholder inside quotes: \fC'%{ID}'\fR and \fC"%{ID}"\fR would quote the value twice.
-Write \fC%{ID}\fR where the argument goes. \fBccfe -k\fR prints a WARNING with the file and line for
+Do not put a placeholder inside quotes: \fB'%{ID}'\fR and \fB"%{ID}"\fR would quote the value twice.
+Write \fB%{ID}\fR where the argument goes. \fBccfe -k\fR prints a WARNING with the file and line for
 each one, and the same warning is written to the log when the form is loaded.
 .IP \(bu 3
 Variables of the \fBvariables {}\fR configuration section (\fB$NAME\fR) are expanded in the template
-before any value is substituted: a field value that reads \fC$NAME\fR reaches the command as typed.
+before any value is substituted: a field value that reads \fB$NAME\fR reaches the command as typed.
 .IP \(bu 3
 Under restricted mode, where \fBsystem:\fR and \fBexec:\fR are split into arguments without a shell,
 the quoted word is read back as the same single argument.
@@ -1343,31 +1343,31 @@ ID of the item selected in the menu which called the form.
 Action with an embedded Bourne shell script:
 .PP
 .RS
-.nf
-\fCaction { run:
+.EX
+action { run:
   if [ %{VPN_NAME} = 'TECH' ]; then
     conf='tech.conf'
   elif [ %{VPN_NAME} = 'GUESTS' ]; then
     conf='guests.conf'
   fi
   sudo /usr/sbin/vpnc $conf
-}\fP
-.fi
+}
+.EE
 .RE
 
 .IP 2. 3
 Ask the user to confirm its request to enable the wireless network:
 .PP
-\fC  action { run(confirm):sudo /usr/local/scripts/iw-up 2>&1 }\fP
+\fB  action { run(confirm):sudo /usr/local/scripts/iw-up 2>&1 }\fP
 
 .IP 3. 3
-Call the form \fCLIB_DIR_PLACEHOLDER/ldap.d/chage.form\fR
+Call the form \fBLIB_DIR_PLACEHOLDER/ldap.d/chage.form\fR
 passing it the value of the fields with attribute \fBid\fR SUBTREE and USERNAME,
 which are processed as \fB%{ARGV1}\fR and \fB%{ARGV2}\fR by the \fBinit{}\fR
-attribute of the form \fCchage.form\fR to assign the initial
+attribute of the form \fBchage.form\fR to assign the initial
 value to the fields with the same ID:
 .PP
-\fC  action { form:ldap.d/chage %{SUBTREE} %{USERNAME} }\fP
+\fB  action { form:ldap.d/chage %{SUBTREE} %{USERNAME} }\fP
 .PP
 Please see the section
 .B FORM INITIALIZATION
@@ -1382,14 +1382,14 @@ so the user can see if
 .BR passwd (1)
 command changed or not the password:
 .PP
-\fC  action { system:/usr/bin/passwd(wait_key) %{USERNAME} }\fP
+\fB  action { system:/usr/bin/passwd(wait_key) %{USERNAME} }\fP
 .PP
 If \fBccfe\fR is not running by root user, then he can change only its own password.
 
 .IP 5. 3
 Help users to connect to remote host by selecting it from a list:
 .PP
-\fC  field {
+\fB  field {
       id       = RH
       label    = Remote host
       len      = 35

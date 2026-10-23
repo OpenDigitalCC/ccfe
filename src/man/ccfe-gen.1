@@ -134,11 +134,11 @@ program must also be listed in \fBrestricted_allow\fP.
 0 on success, 1 if the discovery cannot be read, a check fails or the tree
 cannot be put in place, 2 for a command line error.
 .SH EXAMPLE
-.nf
-\fCctrl-exec-cli discovery --json > discovery.json
+.EX
+ctrl-exec-cli discovery --json > discovery.json
 ccfe-gen ctrl-exec --from discovery.json --out ~/.local/share/ccfe/ccfe
-ccfe ctrl-exec\fP
-.fi
+ccfe ctrl-exec
+.EE
 .SH SEE ALSO
 .BR ccfe (1),
 .BR ccfe_form (5),
