@@ -84,8 +84,13 @@ shell escape and save-to-script are disabled and \fBsystem:\fP/\fBexec:\fP
 actions run shell-free and limited to the configured allow-list (see
 \fBrestricted\fP in
 .BR ccfe.conf (5)).
-It can only tighten \(em there is no option to turn restricted off \(em and it
-also makes the object search ignore user-writable directories. Intended for a
+It can only tighten \(em there is no option to turn restricted off, and a
+configuration file that says otherwise is overridden \(em and it also makes
+the object search ignore untrusted directories. Only trusted configuration files
+and object directories are read: owned by root (or by the owner of the installed
+program), and not writable by group or others, under no writable directory. The
+per-user locations are skipped outright, and the \fBCCFE_*_DIR\fP environment
+overrides are ignored (see \fBSECURITY\fP). Intended for a
 login launcher; the
 .RB \(dq "Login / shell setup" \(dq
 config menu (the \fBccfe-login\fP helper) writes it into the login hook it
@@ -623,6 +628,15 @@ interfaces and disable the temporary shell escape: please see the \fBload_user_o
 the \fBuser_shell\fR parameters in the 
 .BR ccfe.conf (5)
 manual page.
+.PP
+In restricted mode (\fB-R\fP, or \fBrestricted = yes\fP) only trusted
+configuration files and menu/form directories are read: owned by root (or by the
+owner of the installed program), not writable by group or others, and under no
+writable directory. The per-user directories are never read. The environment
+variables \fBCCFE_PREFIX\fP, \fBCCFE_ETC_DIR\fP, \fBCCFE_BIN_DIR\fP,
+\fBCCFE_LOG_DIR\fP, \fBCCFE_MSG_DIR\fP, \fBCCFE_OBJ_DIR\fP,
+\fBCCFE_THEME_DIR\fP and \fBCCFE_KEYMAP_DIR\fP, which relocate the installed
+directories, are ignored.
 
 .SH SEE ALSO
 .BR ccfe.conf (5),

@@ -333,8 +333,13 @@ Required: No
 .SS restricted
 .PP
 Enable restricted (kiosk) mode. When \fBYES\fR, \fBccfe\fR is hardened into a
-boundary rather than a convenience: configuration files that are writable by the
-invoking user are ignored, the temporary shell escape is disabled (and removed
+boundary rather than a convenience: only trusted configuration files are read
+(owned by root, or by the owner of the installed program, and not writable by
+group or others, under no writable directory; the per-user files in
+\fI~/.config/ccfe\fR and \fI~/.ccfe\fR are skipped outright, whatever their
+permissions), the same rule applies to the menu and form directories and to a
+configuration reload, the \fBCCFE_*_DIR\fR environment overrides are ignored,
+the temporary shell escape is disabled (and removed
 from the key bar), and the \fBsystem\fR and \fBexec\fR action verbs are refused
 unless the command is allowlisted with \fBrestricted_allow\fR (see below). The
 \fBrun\fR verb remains an explicit, unconstrained shell command and is \fInot\fR
@@ -605,7 +610,7 @@ which runs
 the substitution writes the variable's value into the command string, so the
 variables are as trusted as the menus and forms themselves.  Under
 .B restricted
-mode the configuration is locked to system-owned files, so unprivileged users
+mode the configuration is locked to trusted system-owned files, so unprivileged users
 cannot define or change them; and the restricted command allow-list is still
 checked against the command as written, so a bare
 .B $VAR
