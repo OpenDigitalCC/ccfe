@@ -32,6 +32,7 @@ use Curses;
 use Sys::Hostname;
 use File::Basename;
 use POSIX qw(:sys_wait_h);
+use Fcntl qw(O_WRONLY O_APPEND O_CREAT O_NOFOLLOW);
 use Getopt::Std;
 use IPC::Open3;
 use Text::ParseWords qw(shellwords);    # shell-free argv split under RESTRICTED
@@ -204,7 +205,7 @@ sub set_install_dirs {
     $ETCDIR    = $ENV{CCFE_ETC_DIR} || "$PREFIX/etc";
     $BINDIR    = $ENV{CCFE_BIN_DIR} || "$PREFIX/bin";
     $LIBDIR    = "$PREFIX/lib";
-    $LOGDIR    = $ENV{CCFE_LOG_DIR}    || "$PREFIX/log";
+    $LOGDIR    = $ENV{CCFE_LOG_DIR}    || '';
     $MSGDIR    = $ENV{CCFE_MSG_DIR}    || "$PREFIX/msg";
     $OBJDIR    = $ENV{CCFE_OBJ_DIR}    || "$PREFIX/share/ccfe/objects";
     $THEMEDIR  = $ENV{CCFE_THEME_DIR}  || "$PREFIX/share/ccfe/themes";
@@ -233,14 +234,17 @@ $PERS_DIR   = "$PRIV_DIR/persistent";
 $NO  = $OFF = $FALSE = 0;
 $YES = $ON  = $TRUE  = 1;
 
-$DEBUG                    = $NO;
-$ctx->{cfg}{PERMIT_DEBUG} = $YES;
-$MARK_PRIV_SHCUTS         = $YES;
+$DEBUG = $NO;
+
+# PERMIT_DEBUG stays undefined until a configuration file sets it: the default
+# is "allowed", except in restricted mode (see the check after the colour setup).
+$ctx->{cfg}{PERMIT_DEBUG} = undef;
+$MARK_PRIV_SHCUTS = $YES;
 
 $MAIN_PATH = '/usr/bin:/bin:/usr/local/bin:/sbin:/usr/sbin';
 $ctx->{cfg}{PATH} = "$ENV{HOME}/bin";
 
-$ctx->{cfg}{LOG_FNAME} = "$LOGDIR/$USERNAME.log";
+$ctx->{cfg}{LOG_FNAME} = default_log_fname();
 $LOG_DATE              = $NO;
 $LOG_NORMAL            = 1;
 $LOG_LIST_CMD          = 2;
@@ -665,35 +669,149 @@ sub harden_child_env {
     return CCFE::Restrict::harden_env( \%ENV, $ctx->{cfg}{RESTRICTED} );
 }
 
-{
-    my $log_fh;         # persistent log handle, opened lazily and reused
-    my $log_fh_name;    # the LOG_FNAME it was opened for
+# Where the log goes unless a configuration file says otherwise: a private file
+# in the user's XDG state directory (CCFE_LOG_DIR still names a directory for a
+# per-user "<user>.log", for instances that want one).
+sub default_log_fname {
+    return "$ENV{CCFE_LOG_DIR}/$USERNAME.log" if $ENV{CCFE_LOG_DIR};
+    my $state = $ENV{XDG_STATE_HOME} || "$ENV{HOME}/.local/state";
+    return "$state/$REALNAME/$REALNAME.log";
+}
 
-    # Append a pre-formatted string to the log, holding the handle open across
-    # calls (TD-5).  Autoflush keeps every line on disk immediately, exactly as
-    # the old open/append/close-per-line did, but without the per-line syscalls
-    # in a streaming command's output capture.  3-arg open with an explicit
-    # append mode so a crafted LOG_FNAME cannot smuggle a pipe or redirect.
-    # Shared by trace() and the $SIG{__WARN__} handler.
-    sub _log_write {
-        my ($str) = @_;
+{
+    my $log_fh;          # persistent log handle, opened lazily and reused
+    my $log_fh_name;     # the LOG_FNAME it was opened for
+    my $log_err = '';    # why the log could not be opened ('' = it can)
+    my %secret;          # values that must never reach the log
+    my @held;            # lines written before the configuration chose the log
+    my $hold = 1;
+
+    # Create the log's directory (private, 0700) when it does not exist yet.
+    sub _log_mkdir {
+        my ($dir) = @_;
+        return 1 if -d $dir;
+        my $parent = dirname($dir);
+        _log_mkdir($parent) if $parent ne $dir and !-d $parent;
+        return mkdir( $dir, 0700 ) ? 1 : 0;
+    }
+
+    # The log handle for LOG_FNAME, opened on demand; undef (with the reason in
+    # $log_err) when it cannot be opened.  O_NOFOLLOW refuses a symbolic link
+    # planted at the log path; the file is private (0600).
+    sub _log_handle {
         my $fname = $ctx->{cfg}{LOG_FNAME};
         return unless $fname;
-        if ( !$log_fh or ( $log_fh_name // '' ) ne $fname ) {
-            close($log_fh) if $log_fh;
-            my $prev_umask = umask 0177;
-            unless ( open( $log_fh, '>>', $fname ) ) {
-                umask $prev_umask;
-                $log_fh = undef;
-                return;
-            }
-            umask $prev_umask;
-            select( ( select($log_fh), $| = 1 )[0] );    # autoflush this handle
+        return $log_fh if $log_fh and ( $log_fh_name // '' ) eq $fname;
+        return if ( $log_fh_name // '' ) eq $fname;    # open failed already
+        close($log_fh) if $log_fh;
+        $log_fh  = undef;
+        $log_err = '';
+        _log_mkdir( dirname($fname) );
+        my $fh;
+
+        unless (
+            sysopen(
+                $fh,                                        $fname,
+                O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW, 0600
+            )
+          )
+        {
+            $log_err     = "$!";
             $log_fh_name = $fname;
+            return;
         }
-        print {$log_fh} $str;
+        select( ( select($fh), $| = 1 )[0] );    # autoflush this handle
+        ( $log_fh, $log_fh_name ) = ( $fh, $fname );
+        return $log_fh;
+    }
+
+    # Why the log cannot be opened, or '' when it can (or none is wanted).
+    sub log_open_error {
+        return '' unless $ctx->{cfg}{LOG_FNAME};
+        _log_handle();
+        return $log_err;
+    }
+
+    # Remember a value that must be masked wherever it would be logged, in the
+    # forms it takes once typed into a field or quoted into a command.
+    sub log_register_secret {
+        my ($val) = @_;
+        return unless defined $val;
+        my $trim = $val;
+        $trim =~ s/^\s+//;
+        $trim =~ s/\s+$//;
+        for my $v ( $val, $trim ) {
+            next if $v eq '';
+            $secret{$v} = 1;
+            ( my $q = $v ) =~ s/'/'\\''/g;
+            $secret{$q} = 1;
+        }
         return;
     }
+
+    sub _log_mask {
+        my ($str) = @_;
+        return $str unless %secret;
+        for my $v ( sort { length $b <=> length $a } keys %secret ) {
+
+            # A short value is masked as a whole word only, so it does not
+            # chew up the rest of the log.
+            my $re = length($v) < 4 ? qr/(?<!\w)\Q$v\E(?!\w)/ : qr/\Q$v\E/;
+            $str =~ s/$re/****/g;
+        }
+        return $str;
+    }
+
+    # Append a pre-formatted string to the log, holding the handle open across
+    # calls (TD-5).  Autoflush keeps every line on disk immediately, but
+    # without the per-line syscalls in a streaming command's output capture.
+    # Values of hidden fields are masked.  Shared by trace() and the
+    # $SIG{__WARN__} handler.
+    sub _log_write {
+        my ($str) = @_;
+        if ($hold) { push @held, $str; return }
+        my $fh = _log_handle() or return;
+        print {$fh} _log_mask($str);
+        return;
+    }
+
+    # Start-up lines are held back until the configuration has been read, so a
+    # configured log path is the only file ever created.
+    sub log_release {
+        $hold = 0;
+        _log_write($_) for splice @held;
+        return;
+    }
+}
+
+# Register the values of a form's hidden fields so the log never shows them.
+sub log_register_hidden {
+    my ($form) = @_;
+    for my $f ( @{ $form->{fields} || [] } ) {
+        log_register_secret( $f->{value} ) if $f->{hidden};
+    }
+    return;
+}
+
+# Register one value for a field of a form when that field is hidden.
+sub log_register_hidden_value {
+    my ( $form, $id, $val ) = @_;
+    for my $f ( @{ $form->{fields} || [] } ) {
+        next unless defined $f->{id} and defined $id and $f->{id} eq $id;
+        log_register_secret($val) if $f->{hidden};
+    }
+    return;
+}
+
+# At start-up: if the log cannot be opened, say so once instead of logging
+# nothing in silence.
+sub log_open_notice {
+    my $err = log_open_error();
+    return unless $err;
+    my $msg = "cannot open the log: $err ($ctx->{cfg}{LOG_FNAME})";
+    curs_set($OFF) if $ctx->{cfg}{HIDE_CURSOR};
+    disp_msg( stdscr(), $msg, $LOG_WRITE_ERROR_TITLE );
+    return;
 }
 
 sub trace {
@@ -1849,7 +1967,7 @@ sub ignore_env_dirs {
     if (@was) {
         set_install_dirs();
         set_search_paths();
-        $ctx->{cfg}{LOG_FNAME} = "$LOGDIR/$USERNAME.log";
+        $ctx->{cfg}{LOG_FNAME} = default_log_fname();
     }
     return @was;
 }
@@ -2090,6 +2208,10 @@ sub load_config {
                                         $ctx->{cfg}{LOG_LEVEL} = $attrv;
                                         $ctx->{cfg}{LOG_FNAME} = ''
                                           if $ctx->{cfg}{LOG_LEVEL} == 0;
+                                        last ASWITCH;
+                                    }
+                                    elsif (/^LOG_FNAME$/) {
+                                        $ctx->{cfg}{LOG_FNAME} = $attrv;
                                         last ASWITCH;
                                     }
                                     elsif (/^PERMIT_DEBUG$/) {
@@ -2587,6 +2709,8 @@ sub set_cfg_defaults {
     $ctx->{cfg}{KEYMAP}           = '';
     $ctx->{cfg}{event2code}       = {};
     $ctx->{cfg}{NOTIFY_FILE}      = '';
+    $ctx->{cfg}{LOG_FNAME}        = default_log_fname()
+      if $ctx->{cfg}{LOG_LEVEL};
 
     # Menu/screen theme attributes.  Defaults preserve the historical
     # monochrome look (overall screen normal, selected item reversed, bold
@@ -3898,6 +4022,10 @@ sub run_form_init {
     exec_command( $args, $form->{path}, \@res, \@err );
     trace( "init form exit status: $ctx->{state}{child_es}",
         $LOG_INITFORM_OUT );
+    foreach my $s (@res) {
+        my ( $id, $val ) = split /\s*=\s*/, $s, 2;
+        log_register_hidden_value( $form, $id, $val );
+    }
     trace( "init form stdout:", $LOG_INITFORM_OUT );
     trace( "  \"$_\"",          $LOG_INITFORM_OUT ) for @res;
 
@@ -4463,6 +4591,7 @@ sub form_save_fields {
     my ( $form, $win, $title, $formname, $sync_fields_val ) = @_;
 
     $sync_fields_val->();
+    log_register_hidden($form);
     $LOG_REQUESTED = $YES;
     trace( "\n\n" . '-' x 80, $LOG_NORMAL );
     my ( $ss, $mm, $hh, $dd, $mt, $yy ) = localtime(time);
@@ -4719,6 +4848,7 @@ sub run_form_submit {
     my ( $i,      $id,   $val,      $called_form );
 
     $sync_fields_val->();
+    log_register_hidden($form);
 
     my $empty_required = $NO;
     foreach $i ( 0 .. $#{ $form->{fields} } ) {
@@ -5027,6 +5157,7 @@ sub do_form {
                     next if /^\s*#/;
                     chop;
                     my ( $id, $val ) = split /\s*=\s*/;
+                    log_register_hidden_value( \%form, $id, $val );
                     $field_vals->{$id} = $val;
                     trace( "  $id=\"$val\"", $LOG_FIELDS_VAL );
                 }
@@ -6562,6 +6693,8 @@ if ( $res = load_config ) {
     trace("$es_str[$res] loading configuration file");
 }
 
+log_release();
+
 # `-R` can only tighten: whatever the configuration files said, restricted mode
 # stays on.
 if ( defined $options{R} and !$ctx->{cfg}{RESTRICTED} ) {
@@ -6640,7 +6773,9 @@ if ( has_colors() and !$ENV{NO_COLOR} and $ctx->{cfg}{LAYOUT} != $SIMPLE ) {
     $HAS_COLOR = $YES;
     trace("colour enabled (standard pairs + $dyn fg/bg pair(s) created)");
 }
-if ( !$ctx->{cfg}{PERMIT_DEBUG} ) {
+if (
+    !( $ctx->{cfg}{PERMIT_DEBUG} // ( $ctx->{cfg}{RESTRICTED} ? $NO : $YES ) ) )
+{
     trace('debugging disabled by configuration!');
     $DEBUG = $NO;
 }
@@ -6675,6 +6810,7 @@ build_keymap();
 $ovl_mode       = $ctx->{cfg}{INITIAL_OVL_MODE};
 $ASKS_FIELD_PAD = $ctx->{cfg}{FIELD_PAD};
 
+log_open_notice();
 if ( $shcut_type = get_shortcut($shcut) ) {
     noecho;
     curs_set($OFF) if $ctx->{cfg}{HIDE_CURSOR};

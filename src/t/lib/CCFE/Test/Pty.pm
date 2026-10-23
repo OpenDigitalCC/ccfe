@@ -45,8 +45,9 @@ use constant {    ## no critic (ValuesAndExpressions::ProhibitConstantPragma)
 our $HOME;
 unless ( $ENV{CCFE_TEST_REAL_HOME} ) {
     $HOME = tempdir( 'ccfe-test-home-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
-    @ENV{qw(HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME)} =    ## no critic (Variables::RequireLocalizedPunctuationVars)
-      ( $HOME, "$HOME/.config", "$HOME/.local/share", "$HOME/.cache" );
+    @ENV{qw(HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME)} =    ## no critic (Variables::RequireLocalizedPunctuationVars)
+      ( $HOME, "$HOME/.config", "$HOME/.local/share", "$HOME/.cache",
+        "$HOME/.local/state" );
 }
 
 # The TERM the child sees.  Fixed (never inherited from the caller's

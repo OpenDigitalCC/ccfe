@@ -10,8 +10,10 @@ package CCFE::Test::LogGate;
 #
 # turns a "Use of uninitialized value ... at ccfe.pl line N." that scrolled
 # past unseen into a test failure.  The log of an instance installed with
-# `install.sh -p $prefix` is "$prefix/log/<user>.log"; pass either that prefix
-# or the log file itself.
+# `install.sh -p $prefix` is the user's own state-directory log
+# ($XDG_STATE_HOME/ccfe/ccfe.log; the hermetic HOME of CCFE::Test::Pty points it
+# at a private temp tree).  A prefix that has a log/ directory of its own is read
+# as "$prefix/log/<user>.log" instead.  Pass a prefix or the log file itself.
 #
 # Only core modules are used.
 
@@ -78,8 +80,12 @@ sub _known {
 sub log_file {
     my ( $class, $where ) = @_;
     return $where if -f $where;
-    my $user = ( getpwuid($>) )[0] // $ENV{USER} // '';
-    return "$where/log/$user.log";
+    if ( -d "$where/log" ) {
+        my $user = ( getpwuid($>) )[0] // $ENV{USER} // '';
+        return "$where/log/$user.log";
+    }
+    my $state = $ENV{XDG_STATE_HOME} || ( $ENV{HOME} // '' ) . '/.local/state';
+    return "$state/ccfe/ccfe.log";
 }
 
 # Every log line that looks like a Perl warning, in order.  A log that was

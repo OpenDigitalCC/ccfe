@@ -31,7 +31,7 @@ plan skip_all => "install failed: $ilog"
 plan tests => 11;
 
 my $objs   = "$prefix/share/ccfe/objects/ccfe";
-my $logf   = "$prefix/log/" . ( $ENV{USER} || getpwuid($<) ) . ".log";
+my $logf   = CCFE::Test::LogGate->log_file($prefix);
 
 my @logged;    # Perl warnings seen in any run's log
 

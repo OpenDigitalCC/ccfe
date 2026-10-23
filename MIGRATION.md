@@ -99,3 +99,30 @@ if set.
   longer evaluated as Perl, so `$` and `@` in a message are plain characters and
   a line carrying anything after the closing quote (other than a comment) is
   rejected. The shipped file is unchanged in meaning.
+
+## Logging
+
+- The log moved from `<prefix>/log/<user>.log` to a private per-user file,
+  `$XDG_STATE_HOME/ccfe/ccfe.log` (default `~/.local/state/ccfe/ccfe.log`). The
+  directory is created mode 0700 and the file mode 0600. The installer no longer
+  creates a shared world-writable log directory.
+- A new `log_fname` setting in `global { }` names another log file; it wins over
+  the default. `CCFE_LOG_DIR` still selects a directory holding `<user>.log`.
+- The log is opened without following a symbolic link. When it cannot be opened,
+  ccfe shows a notice at start-up instead of logging nothing in silence.
+- The value of a hidden field is written as `****` wherever field values are
+  logged, including the command line logged after substitution.
+- `permit_debug` defaults to `NO` under restricted mode (`YES` otherwise); a
+  trusted configuration file can still set it.
+
+## ccfe-build
+
+- Menu, form and item names are checked on every verb, so `../` names are
+  refused.
+- Values reach the file as typed: a backslash sequence such as `\n` stays two
+  characters, and a value holding a real line break is refused.
+- Every change is built in a staging directory, checked with `ccfe -k`, and only
+  then moved into place; a change that does not validate leaves the original
+  untouched. The user config is written mode 0600.
+- Under restricted mode (`CCFE_RESTRICTED=1`, set by `ccfe -R`) every verb that
+  writes is refused.
