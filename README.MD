@@ -143,23 +143,37 @@ policy so a logged-in user cannot step around it:
   metacharacters cannot reach a shell. `run:` stays the explicit "run a shell
   command" verb and is **not** allowlist-constrained, so don't expose `run:`
   actions in a restricted deployment you don't fully control.
-- A config file the invoking user can **write** is ignored once restricted is
-  on, so a system config that sets `restricted = yes` cannot be undone by
-  `~/.config/ccfe`. For a source install that is `<prefix>/etc/ccfe.conf`; the
-  deb, rpm, apk and OpenWrt packages keep it at `/etc/ccfe/ccfe.conf` (a real
-  config file that upgrades leave alone) and link it into the program tree.
-- Menu/form object directories the user can **write** are dropped from the
-  search path, so a user cannot add their own menus.
+- Once restricted is on, only **trusted** configuration files and menu/form
+  object directories are read. A path is trusted when it, and every directory
+  above it, is owned by root (or by the account that owns the installed
+  program) and is not writable by group or others. The per-user locations
+  (`~/.config/ccfe`, `~/.local/share/ccfe`, `~/.ccfe`) are skipped outright:
+  owners can `chmod` their own files, so making a file read-only does not make
+  it trusted. A system config that sets `restricted = yes` therefore cannot be
+  undone from the home directory, and a user cannot add their own menus. For a
+  source install the system config is `<prefix>/etc/ccfe.conf`; the deb, rpm,
+  apk and OpenWrt packages keep it at `/etc/ccfe/ccfe.conf` (a real config file
+  that upgrades leave alone) and link it into the program tree.
+- `-R` stays on whatever a trusted config file says (`restricted = no` is
+  overridden), and a configuration reload (**Apply configuration now**) applies
+  the same rules, so it cannot bring a dropped directory back.
+- The directory overrides in the environment (`CCFE_PREFIX`, `CCFE_ETC_DIR`,
+  `CCFE_BIN_DIR`, `CCFE_LOG_DIR`, `CCFE_MSG_DIR`, `CCFE_OBJ_DIR`,
+  `CCFE_THEME_DIR`, `CCFE_KEYMAP_DIR`) are ignored under restricted mode and the
+  installed locations are used. If the configuration (not `-R`) turns restricted
+  mode on while such overrides are set, ccfe restarts itself as `ccfe -R`
+  without them.
+- Message files are plain data (`ID = "text"`), never evaluated as Perl.
 
-For this to hold, deploy CCFE with **system-owned, user-unwritable** config and
-object directories and run it as a **non-root** user (the usual restricted-login
-setup). Defence in depth — OS-level confinement (a restricted shell, a
+For this to hold, deploy CCFE with **root-owned, group/world-unwritable** config
+and object directories (and parents) and run it as a **non-root** user (the usual
+restricted-login setup). Defence in depth — OS-level confinement (a restricted shell, a
 container, seccomp/AppArmor) — is still worthwhile for a true kiosk. See
 `M8-AUDIT.md` and `TECH-DEBT.md` for the analysis and history.
 
 `ccfe -R` (`--restricted`) forces restricted mode for a single run regardless of
 config — it can only *tighten* (there is no flag to turn it off) and it also
-makes the object search ignore user-writable directories. It's the primitive the
+makes the object search ignore untrusted directories. It's the primitive the
 login-shell setup uses.
 
 ### Launching CCFE at login

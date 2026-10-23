@@ -75,3 +75,27 @@ if set.
   127.
 - Restricted children get `LESSSECURE=1`; `SHELL`, `EDITOR`, `VISUAL` and
   `PAGER` are set to `/bin/false`, `/bin/false`, `/bin/false` and `cat`.
+- Restricted mode (`restricted = yes`, or `ccfe -R`) now reads only **trusted**
+  configuration files and menu/form object directories: owned by root (or by
+  the owner of the installed program) and not writable by group or others,
+  with every parent directory the same. Before, any file or directory the user
+  could not currently write was accepted, which the user could arrange with
+  `chmod`. The per-user locations (`~/.config/ccfe`, `~/.local/share/ccfe`,
+  `~/.ccfe`) are no longer read at all under restricted mode. A restricted
+  deployment must keep its config and objects in root-owned, non-group/world-
+  writable directories.
+- `-R` now stays on even if a trusted config file says `restricted = no`.
+- Under restricted mode the directory overrides `CCFE_PREFIX`, `CCFE_ETC_DIR`,
+  `CCFE_BIN_DIR`, `CCFE_LOG_DIR`, `CCFE_MSG_DIR`, `CCFE_OBJ_DIR`,
+  `CCFE_THEME_DIR` and `CCFE_KEYMAP_DIR` are ignored. If the configuration (not
+  `-R`) turns restricted mode on while any is set, ccfe restarts itself as
+  `ccfe -R` with them removed.
+- A configuration reload applies the same trust rules as start-up.
+
+## Message files
+
+- Message files (`msg/<lang>/ccfe`) are read as data: each line is
+  `ID = "text"`, with `\\`, `\"`, `\n` and `\t` as the only escapes. They are no
+  longer evaluated as Perl, so `$` and `@` in a message are plain characters and
+  a line carrying anything after the closing quote (other than a comment) is
+  rejected. The shipped file is unchanged in meaning.

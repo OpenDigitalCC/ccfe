@@ -14,6 +14,8 @@ package CCFE::Restrict;
 
 use v5.36;
 use File::Basename   qw(basename);
+use File::Spec       ();
+use Cwd              ();
 use Text::ParseWords qw(shellwords);
 
 our $VERSION = '2.4';
@@ -144,6 +146,111 @@ sub harden_env ( $env = \%ENV, $restricted = 0 ) {
     return;
 }
 
+# ---- trust of files and directories under restricted mode ----------------
+#
+# A restricted user owns their files and can chmod them, so "not writable by
+# me" proves nothing.  What a restricted session may read (configuration,
+# menus and forms) must instead be owned by a trusted account and be out of
+# reach of every other account.  The set of trusted owners is a parameter, so
+# the decision stays pure and a test can name its own uid; ccfe.pl derives the
+# real set from the root account and the owner of the installed program.
+
+# Environment variables that relocate CCFE's installed directories.  Under
+# restricted mode none of them is honoured: a caller of the session could
+# otherwise point configuration, menus or messages at a directory it controls.
+my $GO_WRITE = oct "022";     # group or other write bits
+my $STICKY   = oct "1000";    # sticky bit
+
+my @DIR_ENV = qw(
+  CCFE_PREFIX CCFE_ETC_DIR CCFE_BIN_DIR CCFE_LOG_DIR CCFE_MSG_DIR
+  CCFE_OBJ_DIR CCFE_THEME_DIR CCFE_KEYMAP_DIR
+);
+
+# The directory-relocating variable names, in a stable order.
+sub dir_env_vars () {
+    return @DIR_ENV;
+}
+
+# Names of the directory-relocating variables that are set (non-empty) in the
+# passed environment hashref (defaults to %ENV).
+sub dir_env_overrides ( $env = \%ENV ) {
+    return grep { defined $env->{$_} and $env->{$_} ne '' } @DIR_ENV;
+}
+
+# Delete every directory-relocating variable from the environment hashref and
+# return the names that were set.  Mutates the hashref (defaults to %ENV).
+sub scrub_dir_env ( $env = \%ENV ) {
+    my @was = dir_env_overrides($env);
+    delete @{$env}{@DIR_ENV};
+    return @was;
+}
+
+# The accounts whose ownership makes a path trustworthy: root, plus any
+# extra uids the caller vouches for.  Returns an arrayref of unique uids.
+sub trusted_uids (@extra) {
+    my %seen;
+    return [ grep { defined $_ && !$seen{$_}++ } ( 0, @extra ) ];
+}
+
+# True if $path and every directory above it is owned by one of @$uids and is
+# not writable by group or others.  A parent that group/others can write is
+# still accepted when it carries the sticky bit and is trusted-owned (such as
+# /tmp): the entry below it is itself checked, and the sticky bit stops anyone
+# else replacing an entry that a trusted account owns.  The path is resolved
+# first, so a symlink cannot hide an untrusted directory; a path that does not
+# resolve is not trusted.
+sub path_trusted ( $path, $uids ) {
+    return 0 unless defined $path and length $path;
+    my $real = Cwd::abs_path($path);
+    return 0 unless defined $real;
+    my %ok = map { $_ => 1 } @{ $uids // [] };
+
+    my @parts = grep { length } split m{/}, $real;
+    my $cur   = '';
+    my @chain = ('/');
+    push @chain, $cur .= "/$_" for @parts;
+    for my $i ( 0 .. $#chain ) {
+        my @st = lstat $chain[$i];
+        return 0 unless @st;
+        my ( $mode, $uid ) = @st[ 2, 4 ];
+        return 0 unless $ok{$uid};
+        next     unless $mode & $GO_WRITE;          # group/other cannot write
+        my $is_target = $i == $#chain;
+        return 0 if $is_target;
+        return 0 unless -d _ && $mode & $STICKY;    # sticky parent only
+    }
+    return 1;
+}
+
+# True if $path lies inside any of the user-owned locations in @dirs (the
+# per-user configuration and object directories), compared both as written
+# and with symlinks resolved.
+sub in_user_dirs ( $path, @dirs ) {
+    return 0 unless defined $path;
+    my @forms = ( File::Spec->canonpath($path) );
+    my $real  = Cwd::abs_path($path);
+    push @forms, $real if defined $real;
+    for my $d ( grep { defined and length } @dirs ) {
+        my @roots = ( File::Spec->canonpath($d) );
+        my $rd    = Cwd::abs_path($d);
+        push @roots, $rd if defined $rd;
+        for my $f (@forms) {
+            for my $r (@roots) {
+                return 1 if $f eq $r or index( $f, "$r/" ) == 0;
+            }
+        }
+    }
+    return 0;
+}
+
+# The restricted-mode read rule: skip anything under the per-user
+# directories outright, and otherwise require a trusted path.  $uids is an
+# arrayref of trusted owners, $user_dirs an arrayref of per-user locations.
+sub restricted_path_ok ( $path, $uids, $user_dirs ) {
+    return 0 if in_user_dirs( $path, @{ $user_dirs // [] } );
+    return path_trusted( $path, $uids );
+}
+
 # POSIX-sh single-quote a value so it becomes one literal shell word, immune
 # to metacharacters.  Provided for menu authors / future argv-based execution
 # that needs to template an untrusted value into a command string safely.
@@ -233,6 +340,40 @@ loader / shell-init hijack variables (C<BASH_ENV>, C<ENV>, C<CDPATH> and any
 C<LD_*>). When C<$restricted> is true also set C<LESSSECURE=1> and pin C<SHELL>,
 C<EDITOR>, C<VISUAL> (C</bin/false>) and C<PAGER> (C<cat>). Mutates the passed
 environment hashref (defaults to C<%ENV>).
+
+=head2 path_trusted
+
+    my $bool = CCFE::Restrict::path_trusted($path, \@uids);
+
+True if the path, resolved through symlinks, and every directory above it is
+owned by one of the given uids and is not writable by group or others. A
+parent that others can write is accepted only if it is sticky and trusted-owned
+(like F</tmp>). A path that does not resolve is not trusted.
+
+=head2 trusted_uids
+
+    my $uids = CCFE::Restrict::trusted_uids(@extra);
+
+Arrayref of the owners whose files are trusted: root plus any extra uids.
+
+=head2 in_user_dirs
+
+    my $bool = CCFE::Restrict::in_user_dirs($path, @user_dirs);
+
+True if the path lies inside one of the per-user directories.
+
+=head2 restricted_path_ok
+
+    my $bool = CCFE::Restrict::restricted_path_ok($path, \@uids, \@user_dirs);
+
+The rule restricted mode applies before reading a configuration file or using
+an object directory: not under a per-user directory, and trusted.
+
+=head2 dir_env_vars, dir_env_overrides, scrub_dir_env
+
+The environment variables that relocate CCFE's installed directories, those of
+them that are set, and a function that deletes them (returning the names that
+were set). Restricted mode honours none of them.
 
 =head2 sh_quote
 

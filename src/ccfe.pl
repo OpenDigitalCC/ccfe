@@ -55,6 +55,7 @@ use lib do {
     ( "$d/lib", "$d/../lib/perl5" );
 };
 use CCFE::Restrict ();
+use CCFE::Messages ();    # message files are data, not Perl (see load_msgs)
 use CCFE::Theme    ();
 use CCFE::MenuFile ();    # pure .menu/.item parser (see load_menu)
 use CCFE::FormFile ();    # pure .form parser (see load_form)
@@ -193,16 +194,24 @@ $VERSION_YEAR = '2009, 2026';
 # or a symlinked instance name to the real bin dir).  Each directory may be
 # overridden by an environment variable, which is how an FHS package points at
 # a split tree (e.g. CCFE_ETC_DIR=/etc/ccfe).
-$PREFIX = $ENV{CCFE_PREFIX} || dirname($FindBin::RealBin);
+#
+# Under restricted mode none of the overrides is honoured (see
+# ignore_env_dirs): they would let the caller point configuration, menus or
+# messages at a directory it controls.
+sub set_install_dirs {
+    $PREFIX = $ENV{CCFE_PREFIX} || dirname($FindBin::RealBin);
 
-$ETCDIR    = $ENV{CCFE_ETC_DIR} || "$PREFIX/etc";
-$BINDIR    = $ENV{CCFE_BIN_DIR} || "$PREFIX/bin";
-$LIBDIR    = "$PREFIX/lib";
-$LOGDIR    = $ENV{CCFE_LOG_DIR}    || "$PREFIX/log";
-$MSGDIR    = $ENV{CCFE_MSG_DIR}    || "$PREFIX/msg";
-$OBJDIR    = $ENV{CCFE_OBJ_DIR}    || "$PREFIX/share/ccfe/objects";
-$THEMEDIR  = $ENV{CCFE_THEME_DIR}  || "$PREFIX/share/ccfe/themes";
-$KEYMAPDIR = $ENV{CCFE_KEYMAP_DIR} || "$PREFIX/share/ccfe/keymaps";
+    $ETCDIR    = $ENV{CCFE_ETC_DIR} || "$PREFIX/etc";
+    $BINDIR    = $ENV{CCFE_BIN_DIR} || "$PREFIX/bin";
+    $LIBDIR    = "$PREFIX/lib";
+    $LOGDIR    = $ENV{CCFE_LOG_DIR}    || "$PREFIX/log";
+    $MSGDIR    = $ENV{CCFE_MSG_DIR}    || "$PREFIX/msg";
+    $OBJDIR    = $ENV{CCFE_OBJ_DIR}    || "$PREFIX/share/ccfe/objects";
+    $THEMEDIR  = $ENV{CCFE_THEME_DIR}  || "$PREFIX/share/ccfe/themes";
+    $KEYMAPDIR = $ENV{CCFE_KEYMAP_DIR} || "$PREFIX/share/ccfe/keymaps";
+    return;
+}
+set_install_dirs();
 
 $REALNAME        = 'ccfe';
 $DESCR           = 'The Curses Command Front-end';
@@ -341,16 +350,20 @@ $SYNTH_KEY_BASE = 0x10000000;
 
 # Menus/forms: system objects dir, then the user's XDG data dir, then the
 # legacy ~/.ccfe.  Config: system etc, then XDG config, then legacy.
-@mf_path =
-  ( "$OBJDIR/$CALLNAME", "$USR_OBJ/$CALLNAME", "$LEGACY_DIR/$CALLNAME", );
-@cnf_path = (
-    "$ETCDIR/$REALNAME.conf", "$USR_CFG/$REALNAME.conf",
-    "$LEGACY_DIR/$REALNAME.conf",
-);
-if ( $CALLNAME ne $REALNAME ) {
-    push @cnf_path, "$ETCDIR/$CALLNAME.conf", "$USR_CFG/$CALLNAME.conf",
-      "$LEGACY_DIR/$CALLNAME.conf";
+sub set_search_paths {
+    @mf_path =
+      ( "$OBJDIR/$CALLNAME", "$USR_OBJ/$CALLNAME", "$LEGACY_DIR/$CALLNAME", );
+    @cnf_path = (
+        "$ETCDIR/$REALNAME.conf", "$USR_CFG/$REALNAME.conf",
+        "$LEGACY_DIR/$REALNAME.conf",
+    );
+    if ( $CALLNAME ne $REALNAME ) {
+        push @cnf_path, "$ETCDIR/$CALLNAME.conf", "$USR_CFG/$CALLNAME.conf",
+          "$LEGACY_DIR/$CALLNAME.conf";
+    }
+    return;
 }
+set_search_paths();
 
 %bool_vals = (
     yes => $YES,
@@ -852,37 +865,39 @@ sub load_msgs {
       BAD_SHELL_TITLE);
 
     foreach $id (@msg_id) {
-        eval "\$$id = \"ERROR_OR_UNDEFINED_MSG:$id\"";
+        set_msg( $id, "ERROR_OR_UNDEFINED_MSG:$id" );
     }
 
-    open( INF, $fname ) or die("$CALLNAME: Error opening file $fname\n");
-    while (<INF>) {
-        chop;
-        next if /^\s*#/;
-        next if /^$/;
-        s/\s*#.*$//;
-        s/^\s*([\w\[\]]+)\s*=\s*(.+)?/\$\U$1\E=$2/;
-        $id = uc($1);
-        ($id) = (/^\s*(\S+)\s*=/) if !$id;
-        if ( in( $id, @msg_id ) ) {
-            eval;
-        }
-        else {
-            trace("unknown message ID '$id'");
-        }
-        while ( !$LW_MULTIVAL_TOP_MSG[$#LW_MULTIVAL_TOP_MSG] ) {
-            pop(@LW_MULTIVAL_TOP_MSG);
-        }
-        while ( !$LW_SINGLEVAL_TOP_MSG[$#LW_SINGLEVAL_TOP_MSG] ) {
-            pop(@LW_SINGLEVAL_TOP_MSG);
-        }
-        while ( !$LW_DISPLAY_TOP_MSG[$#LW_DISPLAY_TOP_MSG] ) {
-            pop(@LW_DISPLAY_TOP_MSG);
-        }
-        $CONFIRM_ITEMS[0] = "$BFIELD_NO $CONFIRM_DESCR_NO";
-        $CONFIRM_ITEMS[1] = "$BFIELD_YES $CONFIRM_DESCR_YES";
-    }
-    close(INF);
+    # The file is data (ID = "text"), parsed by CCFE::Messages -- never
+    # evaluated, so a message directory cannot run code.
+    my ( $value, $unknown, $bad ) =
+      eval { CCFE::Messages::parse_file( $fname, \@msg_id ) };
+    die("$CALLNAME: Error opening file $fname\n") unless $value;
+    set_msg( $_, $value->{$_} )      for sort keys %{$value};
+    trace("unknown message ID '$_'") for @{$unknown};
+    trace("bad message line '$_'")   for @{$bad};
+
+    pop(@LW_MULTIVAL_TOP_MSG)
+      while @LW_MULTIVAL_TOP_MSG
+      and !$LW_MULTIVAL_TOP_MSG[-1];
+    pop(@LW_SINGLEVAL_TOP_MSG)
+      while @LW_SINGLEVAL_TOP_MSG
+      and !$LW_SINGLEVAL_TOP_MSG[-1];
+    pop(@LW_DISPLAY_TOP_MSG)
+      while @LW_DISPLAY_TOP_MSG
+      and !$LW_DISPLAY_TOP_MSG[-1];
+    $CONFIRM_ITEMS[0] = "$BFIELD_NO $CONFIRM_DESCR_NO";
+    $CONFIRM_ITEMS[1] = "$BFIELD_YES $CONFIRM_DESCR_YES";
+}
+
+# Set one message variable by name: `NAME`, or `NAME[n]` for one line of a
+# multi-line message.  The names come from load_msgs' fixed list.
+sub set_msg {
+    my ( $id, $value ) = @_;
+    no strict 'refs';    ## no critic (TestingAndDebugging::ProhibitNoStrict)
+    if   ( $id =~ /^(\w+)\[(\d+)\]$/ ) { ${"main::$1"}[$2] = $value }
+    else                               { ${"main::$id"}    = $value }
+    return;
 }
 
 # Substitute $NAME / ${NAME} references to config `variables {}` in a command or
@@ -1798,6 +1813,47 @@ sub apply_attr_section ( $val, $map, $key, $res_ref ) {
     return;
 }
 
+# Restricted-mode trust (see CCFE::Restrict::path_trusted).  The trusted owners
+# are root and the account that owns the installed program: a root-installed
+# ccfe therefore trusts root-owned files only, while a private install trusts
+# its own owner.  Nothing the invoking user can set (environment, config) feeds
+# this set.
+my $trusted_uids;
+
+sub restricted_trusted_path {
+    my ($path) = @_;
+    $trusted_uids //= CCFE::Restrict::trusted_uids(
+        ( stat "$FindBin::RealBin/$FindBin::RealScript" )[4] );
+    return CCFE::Restrict::restricted_path_ok( $path, $trusted_uids,
+        [ $USR_CFG, $USR_OBJ, $LEGACY_DIR ] );
+}
+
+# Under restricted mode keep only trusted object dirs.  Used at start-up and
+# after a configuration reload, so a reload can never widen the search path.
+sub prune_restricted_object_dirs {
+    return unless $ctx->{cfg}{RESTRICTED};
+    my @kept = grep { restricted_trusted_path($_) } @mf_path;
+    if ( @kept != @mf_path ) {
+        my %keep = map { $_ => 1 } @kept;
+        trace("RESTRICTED: ignoring untrusted object dir \"$_\"")
+          for grep { !$keep{$_} } @mf_path;
+        @mf_path = @kept;
+    }
+    return;
+}
+
+# Restricted mode ignores every directory override in the environment and uses
+# the compiled-in layout.  Returns the names that were set.
+sub ignore_env_dirs {
+    my @was = CCFE::Restrict::scrub_dir_env( \%ENV );
+    if (@was) {
+        set_install_dirs();
+        set_search_paths();
+        $ctx->{cfg}{LOG_FNAME} = "$LOGDIR/$USERNAME.log";
+    }
+    return @was;
+}
+
 sub load_config {
     my ( $key, $val, $text, $found, $res );
     my @lines;
@@ -1815,14 +1871,16 @@ sub load_config {
         trace( "looking for $fname", $LOG_SCAN_PATHS );
         if ( -f $fname ) {
 
-            # TD-1a: once RESTRICTED is on, a user-writable config file is
-            # untrusted -- skip it, so a user cannot weaken the policy (turn
-            # restricted off, widen the allowlist, change the shell/path) from
-            # ~/.config or ~/.ccfe.  System (non-user-writable) files still
-            # apply, in the system->user->legacy order, so the system config
-            # that sets `restricted = yes` locks out the later user files.
-            if ( $ctx->{cfg}{RESTRICTED} and -w $fname ) {
-                trace("RESTRICTED: ignoring user-writable config \"$fname\"");
+            # Once RESTRICTED is on, only a trusted config file is read: one
+            # owned by root (or the account that owns the installed program)
+            # that group and others cannot write, under no writable directory.
+            # The per-user locations (~/.config, ~/.ccfe) are skipped outright:
+            # a user can chmod their own files, so "not writable by me" proves
+            # nothing.  A user therefore cannot weaken the policy (turn
+            # restricted off, widen the allowlist, change the shell/path).
+            if ( $ctx->{cfg}{RESTRICTED} and !restricted_trusted_path($fname) )
+            {
+                trace("RESTRICTED: ignoring untrusted config \"$fname\"");
                 next;
             }
             @lines = ();
@@ -2719,6 +2777,10 @@ sub reload_config {
 
    # ... and after it, so a re-read cannot drop or raise the sandbox at runtime.
     $ctx->{cfg}{RESTRICTED} = $was_restricted;
+
+    # The re-read may have added user object dirs (load_user_objects): apply
+    # the same trust rule as at start-up.
+    prune_restricted_object_dirs();
 
     harden_child_env();
 
@@ -6259,7 +6321,12 @@ $Getopt::Std::OUTPUT_HELP_VERSION   = '';
       : $_ eq '--restricted' ? '-R'
       : $_
 } @ARGV;
+my @ORIG_ARGV = @ARGV;    # for the restricted re-exec below
 getopts( "vhsdcPRD:k:l:", \%options ) or usage();
+
+# `-R` ignores every CCFE_*_DIR override in the environment (the compiled-in
+# layout is used), before anything is located through them.
+my @env_dirs_ignored = defined $options{R} ? ignore_env_dirs() : ();
 if ( defined $options{v} ) {
     my @months = qw(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec);
     my ( $dd, $mm, $yy ) = split /\//, $VERSION_DATE;
@@ -6494,6 +6561,30 @@ $ctx->{cfg}{RESTRICTED} = $YES if defined $options{R};
 if ( $res = load_config ) {
     trace("$es_str[$res] loading configuration file");
 }
+
+# `-R` can only tighten: whatever the configuration files said, restricted mode
+# stays on.
+if ( defined $options{R} and !$ctx->{cfg}{RESTRICTED} ) {
+    trace('RESTRICTED: forced on again after the configuration said otherwise');
+    $ctx->{cfg}{RESTRICTED} = $YES;
+}
+
+# Restricted by configuration (not -R) while directory overrides came in through
+# the environment: those dirs were used to find the very files read so far.
+# Start over as `-R` with the overrides removed, so nothing was read from them.
+if (    $ctx->{cfg}{RESTRICTED}
+    and !defined $options{R}
+    and CCFE::Restrict::dir_env_overrides( \%ENV ) )
+{
+    trace('RESTRICTED: directory overrides in the environment; restarting');
+    CCFE::Restrict::scrub_dir_env( \%ENV );
+    endwin();
+    $CURSES_ACTIVE = $NO;
+    chdir $ENV{CCFE_IWD} if defined $ENV{CCFE_IWD};
+    exec( $^X, $0, '-R', @ORIG_ARGV )
+      or print STDERR "$CALLNAME: cannot restart in restricted mode: $!\n";
+    exit 1;
+}
 harden_child_env();
 if ( $ctx->{cfg}{RESTRICTED} ) {
 
@@ -6513,19 +6604,16 @@ if ( $ctx->{cfg}{RESTRICTED} ) {
     @FSKeys = grep { $_ ne 'shell_escape' } @FSKeys;
     @RSKeys = grep { $_ ne 'shell_escape' } @RSKeys;
 
-    # TD-1b: refuse menu/form object dirs the invoking user can write -- a
-    # restricted user must not be able to drop a `run:` (unconstrained) menu
-    # into ~/.local/share/ccfe or ~/.ccfe and have it loaded.  Only dirs the
-    # user cannot write (system, root-owned) remain searched.  This assumes a
-    # non-root user, as a kiosk/restricted login is; if it empties the path,
-    # the system object dir must be made non-user-writable.
-    my @kept = grep { !-w $_ } @mf_path;
-    if ( @kept != @mf_path ) {
-        my %keep = map { $_ => 1 } @kept;
-        trace("RESTRICTED: ignoring user-writable object dir \"$_\"")
-          for grep { !$keep{$_} } @mf_path;
-        @mf_path = @kept;
-    }
+    # Refuse menu/form object dirs that are not trusted -- a restricted user
+    # must not be able to drop a `run:` (unconstrained) menu into
+    # ~/.local/share/ccfe or ~/.ccfe and have it loaded, however they set the
+    # directory's mode.  Only trusted (root-owned, not group/world-writable)
+    # dirs remain searched; if that empties the path, the system object dir
+    # must be made so.  A reload applies the same rule.
+    trace(
+        "RESTRICTED: ignoring environment directory overrides: @env_dirs_ignored"
+    ) if @env_dirs_ignored;
+    prune_restricted_object_dirs();
 
     trace(
         sprintf 'RESTRICTED mode ON: shell escape + save-to-script disabled; '
