@@ -189,4 +189,25 @@ M
     ok( !defined $f->{filter}, 'a form without filter has none' );
 }
 
+# ---- json: a table aligns by display width, not character count --------------
+{
+    require POSIX;
+    my $loc = POSIX::setlocale( POSIX::LC_CTYPE(), 'C.UTF-8' ) || POSIX::setlocale( POSIX::LC_CTYPE(), 'en_GB.UTF-8' );
+    my $can = $loc && $CCFE::Filter::HAVE_CHARWIDTH && Text::CharWidth::mbswidth( encode( 'UTF-8', "\x{65e5}\x{672c}" ) ) == 4;
+  SKIP: {
+        skip 'no Text::CharWidth or no UTF-8 locale', 3 unless $can;
+        my ($l) = j( encode( "UTF-8", '[{"n":"日本","s":"ok"},{"n":"abcd","s":"x"},{"n":"日本語x","s":"y"}]' ) );
+        my @t = map { Encode::decode( 'UTF-8', $_ ) } @{$l};
+        is( $t[0], "n        s", 'the header is padded to the display width of the widest cell' );
+        is( $t[2], "日本     ok", 'a row of wide characters is padded by display columns' );
+        is( $t[4], "日本語x  y", 'the widest cell sets the column' );
+    }
+}
+{
+    local $CCFE::Filter::HAVE_CHARWIDTH = 0;
+    my ($l) = j( encode( "UTF-8", '[{"n":"日本","s":"ok"},{"n":"abcd","s":"x"}]' ) );
+    my @t = map { Encode::decode( 'UTF-8', $_ ) } @{$l};
+    is( $t[2], '日本    ok', 'without Text::CharWidth the width is the character count' );
+}
+
 done_testing;

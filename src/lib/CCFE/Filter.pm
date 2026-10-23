@@ -36,6 +36,21 @@ our $TIMEOUT = 30;
 # The columns of a table are separated by this much blank space.
 my $GAP = '  ';
 
+# Display width, when Text::CharWidth is installed (as in ccfe.pl): a wide
+# (CJK) character takes two screen columns.  Without it, or in a locale that
+# cannot measure the text, the width is the character count.
+our $HAVE_CHARWIDTH = eval { require Text::CharWidth; 1 } ? 1 : 0;
+
+# The screen-column width of a character string.
+sub _dw ($text) {
+    return length $text if $text !~ /[^\x00-\x7f]/;
+    if ($HAVE_CHARWIDTH) {
+        my $w = Text::CharWidth::mbswidth( encode( 'UTF-8', $text ) );
+        return $w if defined $w && $w >= 0;
+    }
+    return length $text;
+}
+
 # json_lines($bytes) -> (\@lines, undef) | (undef, $error)
 # $bytes is UTF-8 text.  The lines are UTF-8 bytes, ready for the output pad.
 sub json_lines ($bytes) {
@@ -202,20 +217,20 @@ sub _table ($rows) {
     for my $row ( @{$rows} ) {
         push @cols, grep { !$known{$_}++ } @{ $row->{keys} };
     }
-    my %width = map { $_ => length _plain($_) } @cols;
+    my %width = map { $_ => _dw( _plain($_) ) } @cols;
     my @body;
     for my $row ( @{$rows} ) {
         my @cells =
           map { defined $row->{h}{$_} ? _cell( $row->{h}{$_} ) : '' } @cols;
         for my $i ( 0 .. $#cols ) {
-            $width{ $cols[$i] } = length $cells[$i]
-              if length $cells[$i] > $width{ $cols[$i] };
+            my $w = _dw( $cells[$i] );
+            $width{ $cols[$i] } = $w if $w > $width{ $cols[$i] };
         }
         push @body, \@cells;
     }
     my $fmt = sub (@cells) {
         my $line = join $GAP,
-          map { $cells[$_] . ' ' x ( $width{ $cols[$_] } - length $cells[$_] ) }
+          map { $cells[$_] . ' ' x ( $width{ $cols[$_] } - _dw( $cells[$_] ) ) }
           0 .. $#cols;
         $line =~ s/\s+$//;
         return $line;
