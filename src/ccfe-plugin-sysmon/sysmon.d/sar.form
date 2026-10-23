@@ -44,7 +44,7 @@ field {
   vtab     = 1
   type     = STRING
   hscroll  = YES
-  list_cmd = command:single-val:ls -1 /var/log/sysstat/sa??   # Ubuntu specific
+  list_cmd = command:single-val:ls -1 /var/log/sysstat/sa?? || true   # Ubuntu specific
   option   = -f
 }
 field {

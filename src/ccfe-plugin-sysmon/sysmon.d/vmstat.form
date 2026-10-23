@@ -76,7 +76,7 @@ field {
   label    = Partition name for detailed statistics
   type     = STRING
   len      = 16
-  list_cmd = command:single-val:ls -1 /dev/sd[a-z]?
+  list_cmd = command:single-val:ls -1 /dev/sd[a-z]? || true
   option   = -p
 #  vtab     = 1
 }

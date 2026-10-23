@@ -45,7 +45,7 @@ field {
   label    = Display statistics for devices
   type     = STRING
   len      = 16
-  list_cmd = command:multi-val:ls -1 /dev/sd[a-z]
+  list_cmd = command:multi-val:ls -1 /dev/sd[a-z] || true
   vtab     = 1
 }
 field {
@@ -92,7 +92,7 @@ field {
   label    = Display statistics for partitions of block devices
   type     = STRING
   len      = 16
-  list_cmd = command:multi-val:ls -1 /dev/sd[a-z]
+  list_cmd = command:multi-val:ls -1 /dev/sd[a-z] || true
   list_sep = ","
   option   = -p
 }

@@ -11,7 +11,7 @@ field {
   hscroll  = YES
   required = YES
   default  = const:/bin/bash
-  list_cmd = command:single-val:grep -v '^#' /etc/shells 2>/dev/null
+  list_cmd = command:single-val:grep -v '^#' /etc/shells 2>/dev/null || true
 }
 field {
   id      = RESTRICTED
