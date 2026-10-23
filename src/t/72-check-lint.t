@@ -9,6 +9,8 @@
 use strict;
 use warnings;
 use FindBin qw($Bin);
+use lib "$Bin/lib";
+use CCFE::Test::Env;    # hermetic HOME, strict skips
 use File::Temp qw(tempdir);
 use Test::More;
 
