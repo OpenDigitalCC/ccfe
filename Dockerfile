@@ -22,8 +22,8 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 # Build the program from source using the upstream batch installer, which
-# templates the install paths into the script and installs the bundled
-# sysmon sample plugin into the demo menu.
+# copies the program unmodified (paths resolve at runtime) and installs the
+# bundled sysmon sample plugin into the demo menu.
 WORKDIR /opt/ccfe-src
 COPY src/ ./
 RUN sh install.sh -b -p /usr/local/ccfe

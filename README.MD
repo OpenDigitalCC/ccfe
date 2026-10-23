@@ -46,8 +46,9 @@ sudo apt-get install perl libcurses-perl
 
 ## Install
 
-The installer templates the install paths into the program and installs the
-bundled `sysmon` sample plugin into the demo menu:
+The installer copies the program unmodified (it resolves its paths at runtime
+from its own location) and installs the bundled `sysmon` sample plugin into the
+demo menu:
 
 ```sh
 cd src
@@ -126,8 +127,10 @@ policy so a logged-in user cannot step around it:
   command" verb and is **not** allowlist-constrained, so don't expose `run:`
   actions in a restricted deployment you don't fully control.
 - A config file the invoking user can **write** is ignored once restricted is
-  on, so a system `/etc/ccfe.conf` that sets `restricted = yes` cannot be undone
-  by `~/.config/ccfe`.
+  on, so a system config that sets `restricted = yes` cannot be undone by
+  `~/.config/ccfe`. For a source install that is `<prefix>/etc/ccfe.conf`; the
+  deb, rpm, apk and OpenWrt packages keep it at `/etc/ccfe/ccfe.conf` (a real
+  config file that upgrades leave alone) and link it into the program tree.
 - Menu/form object directories the user can **write** are dropped from the
   search path, so a user cannot add their own menus.
 
