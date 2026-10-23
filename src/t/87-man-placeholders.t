@@ -8,10 +8,13 @@
 use strict;
 use warnings;
 use FindBin qw($Bin);
+use lib "$Bin/lib";
 use File::Temp qw(tempdir);
 use Test::More;
 
 my $src = "$Bin/..";
+
+use CCFE::Test::Env;
 plan skip_all => 'no installer' unless -f "$src/install.sh";
 
 # The placeholders the sources use are the ones install.sh substitutes.

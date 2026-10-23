@@ -88,12 +88,12 @@ for my $flag (qw( -h --help )) {
 
 # The usage text needs no ccfe binary.
 {
-    my $none = -x "/usr/bin/ccfe" || -x "/bin/ccfe" ? 0 : 1;
-    my $out = `PATH=/usr/bin:/bin CCFE_BIN_DIR=/nonexistent HOME="$home" /bin/sh "$login" --help 2>&1`;
-    SKIP: {
-        skip "a ccfe is installed in /usr/bin", 1 unless $none;
-        like( $out, qr/Usage:/, "--help works with no ccfe binary to be found" );
-    }
+    # A PATH holding only cat: no ccfe can be found on it.
+    my $bin = tempdir( CLEANUP => 1 );
+    my $cat = -x "/usr/bin/cat" ? "/usr/bin/cat" : "/bin/cat";
+    symlink( $cat, "$bin/cat" ) or die "symlink: $!";
+    my $out = `PATH="$bin" CCFE_BIN_DIR=/nonexistent HOME="$home" /bin/sh "$login" --help 2>&1`;
+    like( $out, qr/Usage:/, "--help works with no ccfe binary to be found" );
 }
 
 # --- a profile bash reads first, with no hook -------------------------------
