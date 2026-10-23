@@ -1023,9 +1023,11 @@ sub set_msg {
 # action string with their resolved values.  Only names defined in the section
 # are replaced; any other $... is left untouched for the shell.  The variables
 # are system-config-owned (and config-locked under RESTRICTED), so this is a DRY
-# convenience for menu/form authors, not an untrusted-input path.  Applied at
-# the command choke points (exec_command / call_system / run_browse / the final
-# exec).  (FEATURE-REQUESTS item 3.)
+# convenience for menu/form authors, not an untrusted-input path.  It is applied
+# to the command TEMPLATE where it enters (a menu action, a form's action / init
+# / list_cmd / default command), before any field value is substituted: a field
+# value that reads `$NAME` must reach the command as typed, never pull in a
+# variable.  (FEATURE-REQUESTS item 3.)
 sub expand_vars {
     my ($str) = @_;
     return $str unless defined $str;
@@ -1037,7 +1039,6 @@ sub expand_vars {
 
 sub exec_command {
     my ( $cmd, $extra_path, $stdout_ref, $stderr_ref ) = @_;
-    $cmd = expand_vars($cmd);
 
     my ( $prev_path, $prev_wdir );
 
@@ -1258,7 +1259,6 @@ sub call_shell {
 
 sub call_system {
     my ( $wait_key, $cmd ) = @_;
-    $cmd = expand_vars($cmd);
 
     my ($res);
     def_prog_mode();
@@ -1676,7 +1676,10 @@ sub resolve_field_defaults ($form) {
                     my @res = ();
                     my @err = ();
                     unless (
-                        exec_command( $data, $form->{path}, \@res, \@err ) )
+                        exec_command(
+                            expand_vars($data), $form->{path}, \@res, \@err
+                        )
+                      )
                     {
                         trace( "error:\n" . join( '', @err ),
                             $LOG_DEFAULT_CMD );
@@ -2976,6 +2979,10 @@ sub run_menu_action ( $action_str, $descr, $menuname, $menu_path, $win, $es ) {
     $es     = $opt_es   if defined $opt_es;
     $action = 'ABORTED' if $aborted;
 
+    # Config variables are expanded in the command text here, where a menu
+    # action enters; nothing is substituted into it afterwards.
+    $args = expand_vars($args) if $action =~ /^(?:run|system|exec)$/;
+
     if ( $action eq 'menu' ) {
         ( $es, undef, undef ) = do_menu( $args, $descr );
         if ( $es and $es < $ES_USER_REQ ) {
@@ -2989,11 +2996,15 @@ sub run_menu_action ( $action_str, $descr, $menuname, $menu_path, $win, $es ) {
     }
     elsif ( $action eq 'form' ) {
         curs_set($ON) if $ctx->{cfg}{HIDE_CURSOR};
-        ( $called_form, $args ) = split /\s+/, $args, 2;
-        $args =~ s/^\s+//;
-        $args =~ s/\s+$//;
+
+        # Same word-wise substitution as a form calling a form.  A menu has no
+        # field values, so a %{ID} stays as written.
+        ( $called_form, my @call_args ) =
+          CCFE::Subst::substitute_words( $args, {} );
+        $called_form = '' unless defined $called_form;
+        $args = join ' ', @call_args;
         trace( "call form \"$called_form\", args \"$args\"", $LOG_ACTION_CMD );
-        $es = do_form( $called_form, $descr, split /\s+/, $args );
+        $es = do_form( $called_form, $descr, @call_args );
         curs_set($OFF) if $ctx->{cfg}{HIDE_CURSOR};
         if ( $es and $es < $ES_USER_REQ ) {
             trace("WARNING: $es_str[$es] while reading form \"$args\"");
@@ -4720,7 +4731,7 @@ sub form_value_list {
             my ( $wpan, $wwin ) = open_wait_msg;
             trace( "raw list_cmd: \"$args\"", $LOG_LIST_CMD );
 
-            my %lc_vals;
+            my ( %lc_vals, %lc_quoted );
             foreach my $i ( 0 .. $#{ $form->{fields} } ) {
                 my $id  = $form->{fields}[$i]{id};
                 my $val = '';
@@ -4730,8 +4741,10 @@ sub form_value_list {
                     $val =~ s/^\s+//;
                     $val =~ s/\s+$//;
                 }
-                $lc_vals{$id} = $val
-                  if defined $id and $id ne '';
+                if ( defined $id and $id ne '' ) {
+                    $lc_vals{$id}   = $val;
+                    $lc_quoted{$id} = CCFE::Subst::shell_quote($val);
+                }
             }
 
             # Expose every field value to the list_cmd as an environment
@@ -4740,7 +4753,8 @@ sub form_value_list {
             # %{ID} into the shell string.  Only this form's fields are set:
             # export_env removes the ones left by an earlier form.
             CCFE::Subst::export_env( \%ENV, \%lc_vals );
-            $args = CCFE::Subst::substitute( $args, \%lc_vals );
+            $args = CCFE::Subst::substitute( expand_vars($args), \%lc_quoted,
+                raw => \%lc_vals );
             trace( "list_cmd after field(s) value substitution: \"$args\"",
                 $LOG_LIST_CMD );
 
@@ -4820,14 +4834,17 @@ sub form_value_list {
 
 # The values %{ID} and %{ARGVn} stand for in an action template of $form:
 # the form's call arguments, then one entry per field, each formatted by
-# $formatter (a code ref taking the field hash).  The first of two equal ids
-# wins, as it always has.  The result goes to CCFE::Subst, which scans the
-# template once.
+# $formatter (a code ref taking the field hash).  With $quote the call
+# arguments are shell-quoted (the formatter quotes the fields itself).  The
+# first of two equal ids wins, as it always has.  The result goes to
+# CCFE::Subst, which scans the template once.
 sub form_subst_values {
-    my ( $form, $formatter ) = @_;
+    my ( $form, $formatter, $quote ) = @_;
     my %v;
     my @args = @{ $form->{argv} || [] };
-    $v{ $FORM_ARGV_ID . ( $_ + 1 ) } = $args[$_] foreach 0 .. $#args;
+    $v{ $FORM_ARGV_ID . ( $_ + 1 ) } =
+      $quote ? CCFE::Subst::shell_quote( $args[$_] ) : $args[$_]
+      foreach 0 .. $#args;
     foreach my $fld ( @{ $form->{fields} } ) {
         my $id = $fld->{id};
         next if !defined $id or $id eq '' or exists $v{$id};
@@ -4836,15 +4853,43 @@ sub form_subst_values {
     return %v;
 }
 
+# Substitute a command template of $form: %{ID} / %{ARGVn} become one safely
+# quoted shell word (or, for an option field, the option and a quoted value),
+# %r{ID} the raw text.  $field_fmt is a code ref taking ($field, $quote).
+# Config variables are expanded in the template first, so a value never
+# reaches that pass.
+sub subst_command {
+    my ( $tmpl, $form, $field_fmt ) = @_;
+    $tmpl = expand_vars($tmpl);
+    my %q = form_subst_values( $form, sub { $field_fmt->( $_[0], 1 ) }, 1 );
+    my %r = form_subst_values( $form, sub { $field_fmt->( $_[0], 0 ) }, 0 );
+    return CCFE::Subst::substitute(
+        $tmpl, \%q,
+        raw   => \%r,
+        strip => argv_strip_re()
+    );
+}
+
 # An unmatched %{ARGVn} stands for nothing.
 sub argv_strip_re {
     return qr/\A\Q$FORM_ARGV_ID\E[1-9][0-9]*\z/;
 }
 
-# What %{ID} stands for in a run / system / exec action: the value formatted
-# by the field's option, quote, boolean and ignore_unchgd attributes.
-sub form_action_value {
+# The separator of a multi-value pick-list field (list_cmd "x:multi-val:..."),
+# or undef for any other field: its value is several values, not one.
+sub field_multi_sep {
     my ($fld) = @_;
+    return unless defined $fld->{list_cmd};
+    my ( undef, $type ) = split /:/, $fld->{list_cmd}, 3;
+    return unless defined $type and $type eq 'multi-val';
+    return $fld->{list_sep} // ' ';
+}
+
+# What %{ID} stands for in a run / system / exec action: the value formatted
+# by the field's option, boolean and ignore_unchgd attributes; shell-quoted
+# when $quote (the default for %{ID}), as typed for %r{ID}.
+sub form_action_value {
+    my ( $fld, $quote ) = @_;
     my $kind =
         $fld->{type} == $BOOLEAN     ? 'boolean'
       : $fld->{type} == $NULLBOOLEAN ? 'nullboolean'
@@ -4858,7 +4903,9 @@ sub form_action_value {
             ignore_unchgd => $fld->{ignore_unchgd},
             yes           => $BFIELD_YES,
             no            => $BFIELD_NO,
-        }
+            multi         => field_multi_sep($fld),
+        },
+        quote => $quote ? 1 : 0
     );
 }
 
@@ -5106,10 +5153,8 @@ sub do_form {
         }
         CCFE::Subst::export_env( \%ENV, \%raw );
 
-        my %vals = form_subst_values( \%form, \&form_action_value );
         $$action_ref =
-          CCFE::Subst::substitute( $$action_ref, \%vals,
-            strip => argv_strip_re() );
+          subst_command( $$action_ref, \%form, \&form_action_value );
 
         $$action_ref =~ s/^\s+//;
         $$action_ref =~ s/\s+$//;
@@ -5201,6 +5246,10 @@ sub do_form {
     };
 
     unless ( $es = load_form( $formname, \$form_dir, \%form ) ) {
+
+        # Once per load, so a log shows an old item that quoting breaks.
+        trace("WARNING: form \"$formname\": $_")
+          for lint_form_object( \%form, "$form_dir/$formname$FORMEXT" );
         undef(@fields_to_remove);
         undef(@fields_to_enable);
         undef(@fields_to_disable);
@@ -5228,11 +5277,9 @@ sub do_form {
             );
         }
         if ( defined $form{init} ) {
-            my %argv_vals =
-              form_subst_values( { argv => \@argv, fields => [] }, undef );
             $form{init} =
-              CCFE::Subst::substitute( $form{init}, \%argv_vals,
-                strip => argv_strip_re() );
+              subst_command( $form{init}, { argv => \@argv, fields => [] },
+                undef );
         }
 
         if (
@@ -5875,7 +5922,6 @@ sub rb_status_text {
 
 sub run_browse {
     my ( $title, $cmd, $save_fname, $extra_path ) = @_;
-    $cmd = expand_vars($cmd);
 
     local ($search_string);
     my ( $out_lines,  $err_lines );
@@ -6182,6 +6228,55 @@ sub get_shortcut {
     return;
 }
 
+# The lines of the form file $file that carry the problem $pr (a
+# CCFE::Subst::lint_* result), for a WARNING message; (0) when it cannot be told.
+sub lint_problem_lines {
+    my ( $file, $pr ) = @_;
+    open( my $fh, '<', $file ) or return (0);
+    my @lines = <$fh>;
+    close($fh);
+    my ( $cur_id, $first, @hit ) = ( '', 0 );
+    for my $n ( 0 .. $#lines ) {
+        my $l = $lines[$n];
+        next if $l =~ /^\s*#/;
+        if ( $pr->{code} eq 'option-quote' ) {
+            $cur_id = $1 if $l =~ /^\s*id\s*=\s*(\S+)/;
+            push @hit, $n + 1
+              if $cur_id eq $pr->{id} and $l =~ /^\s*option\s*=.*['"]\s*$/;
+        }
+        else {
+            push @hit, $n + 1
+              if grep { $_->{id} eq $pr->{id} } CCFE::Subst::lint_template($l);
+            $first ||= $n + 1 if index( $l, "%{$pr->{id}}" ) >= 0;
+        }
+    }
+    return @hit ? @hit : ($first);
+}
+
+# Templates and fields of a loaded form that the quoted substitution changes the
+# meaning of (a %{ID} already inside shell quotes, an option ending in a quote).
+# Returns "FILE:LINE: message" strings; $file is the form file.
+sub lint_form_object {
+    my ( $form, $file ) = @_;
+    my @probs;
+    my @tmpl = grep { defined } ( $form->{action}, $form->{init} );
+    for my $fld ( @{ $form->{fields} || [] } ) {
+        push @tmpl,
+          grep { defined && /^command:/i }
+          ( $fld->{list_cmd}, $fld->{default} );
+        push @probs, CCFE::Subst::lint_field($fld);
+    }
+    push @probs, map { CCFE::Subst::lint_template($_) } @tmpl;
+    my ( %seen, @msgs );
+    for my $pr (@probs) {
+        for my $line ( lint_problem_lines( $file, $pr ) ) {
+            next if $seen{"$pr->{code}:$pr->{id}:$line"}++;
+            push @msgs, "$file:$line: $pr->{text}";
+        }
+    }
+    return @msgs;
+}
+
 # Parse-check a menu or form by name (the `-k` linter).  Returns an exit code:
 # 0 = parses cleanly, 1 = parse error, 2 = not found on the search path.
 sub check_shortcut {
@@ -6206,6 +6301,15 @@ sub check_shortcut {
           ? scalar( @{ $menu{items}  || [] } )
           : scalar( @{ $form{fields} || [] } );
         my $unit = $is_menu ? 'item(s)' : 'field(s)';
+        unless ($is_menu) {
+            for my $dir (@mf_path) {
+                my $fname = "$dir/$name$FORMEXT";
+                next unless -f $fname;
+                print STDERR "WARNING: form \"$name\": $_\n"
+                  for lint_form_object( \%form, $fname );
+                last;
+            }
+        }
         printf "OK: %s \"%s\" -- title \"%s\", %d %s\n", $kind, $name,
           ( defined $title ? $title : '' ), $count, $unit;
         return 0;
@@ -6892,7 +6996,7 @@ if ( $shcut_type = get_shortcut($shcut) ) {
     endwin();
     system("clear") if $es == $ES_NO_ERR or $es >= $ES_USER_REQ;
     if ( defined( $ctx->{state}{exec_args} ) ) {
-        my $exec_args = expand_vars( $ctx->{state}{exec_args} );
+        my $exec_args = $ctx->{state}{exec_args};
         chdir "$ctx->{state}{SCREEN_DIR}";
         trace( "Changed CWD from $prev_wdir to " . getcwd() );
         trace("exec \"$exec_args\"");

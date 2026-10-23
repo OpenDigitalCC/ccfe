@@ -193,10 +193,11 @@ field {
 }
 
 action { run:
-  net='%{NET}'
-  proc='%{PROC}'
-  # complicated, but more shell portable... ;-)
-  test $(echo "$net" | awk '{ print substr($0,length($0)-1) }') = 'NO' && net=''
-  test $(echo "$proc" | awk '{ print substr($0,length($0)-1) }') = 'NO' && proc=''
-  sar%{ALL}%{I_O}%{PAGING}%{BDEV}%{PRETTY_DEVN}${net}${proc}%{MEM_USE}%{MEM}%{SS}%{ORIG_TS}%{INODE}%{TASKS}%{SWAP}%{TTY}%{INFILE}%{START_TIME}%{END_TIME}%{CPU}%{CPU_ALL} %{DELAY} %{COUNT}
+  # NET and PROC are read from the environment: "NO" (or nothing) leaves
+  # the option out.  DELAY and COUNT are NUMERIC fields, so %r{} (raw) is safe
+  # and an empty one adds no argument.
+  set --
+  case "$CCFE_FIELD_NET" in NO|'') ;; *) set -- "$@" -n "$CCFE_FIELD_NET" ;; esac
+  case "$CCFE_FIELD_PROC" in NO|'') ;; *) set -- "$@" -P "$CCFE_FIELD_PROC" ;; esac
+  sar%{ALL}%{I_O}%{PAGING}%{BDEV}%{PRETTY_DEVN}%{MEM_USE}%{MEM}%{SS}%{ORIG_TS}%{INODE}%{TASKS}%{SWAP}%{TTY}%{INFILE}%{START_TIME}%{END_TIME}%{CPU}%{CPU_ALL} "$@" %r{DELAY} %r{COUNT}
 }

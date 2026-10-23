@@ -108,5 +108,5 @@ field {
 }
 
 action { run:
-  vmstat%{MEM}%{FORKS}%{MISC}%{SLAB}%{UM}%{DISK}%{SDISK}%{PART} %{DELAY} %{COUNT}
+  vmstat%{MEM}%{FORKS}%{MISC}%{SLAB}%{UM}%{DISK}%{SDISK}%{PART} %r{DELAY} %r{COUNT}
 }

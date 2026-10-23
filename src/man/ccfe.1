@@ -55,6 +55,11 @@ Display help message and exit.
 Check that the menu or form \fINAME\fR parses correctly, then exit with a status
 reflecting the result. No terminal is required; intended for validating object
 files in build pipelines.
+For a form it also prints a WARNING line with the file and line for each
+placeholder written inside shell quotes (such as \fC'%{ID}'\fR) and for each field
+option that ends in a quote character: both would quote a value twice, because a
+placeholder is replaced by a safely quoted shell word (see
+.BR ccfe_form (5)).
 .TP
 \fB-l \fIPATH\fR\fR
 Override the configured library directories (global and user) to search for menus and forms to load:
