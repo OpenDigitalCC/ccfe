@@ -128,7 +128,8 @@ installs.
 \fB-s\fP
 Print ordered list of available shortcuts to forms or menus and exit.
 A tilde character ("\fB~\fP") after shortcut name means that menu or form is user private and located
-in the user's data directory (\fI~/.local/share/ccfe\fR).
+in the user's data directory (\fI~/.local/share/ccfe\fR) or in the older
+\fI~/.ccfe\fR.
 .TP
 \fB-v\fP
 Print version and exit.
@@ -739,9 +740,9 @@ variables \fBCCFE_PREFIX\fP, \fBCCFE_ETC_DIR\fP, \fBCCFE_BIN_DIR\fP,
 \fBCCFE_LOG_DIR\fP, \fBCCFE_MSG_DIR\fP, \fBCCFE_OBJ_DIR\fP,
 \fBCCFE_THEME_DIR\fP and \fBCCFE_KEYMAP_DIR\fP, which relocate the installed
 directories, are ignored. A form's \fBinit {}\fR block and a field's
-\fBdefault = command:\fR still run through the shell: they belong to the form
-files, which are read only from trusted directories, and a form argument
-reaches \fBinit {}\fR as one quoted word. See
+\fBdefault = command:\fR are run like a \fBrun\fR action: split into words
+and started from the allowlist, never through a shell, and refused when they
+need one. See
 .BR ccfe.conf (5)
 for the allow-list.
 .PP

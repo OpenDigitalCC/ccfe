@@ -600,17 +600,18 @@ sub exec_prog_missing {
     return $NO
       if $cmd =~ m{[|&;<>(){}\$`*?\[\]~]};    # shell metachars -> via shell
 
-    return prog_not_found($prog) ? $YES : $NO;
+    return prog_not_found( $prog, ccfe_path() ) ? $YES : $NO;
 }
 
-# True if $prog (a path, or a bare name searched on the current PATH) is not an
-# executable file.
+# True if $prog (a path, or a bare name searched on $path, by default the
+# current PATH) is not an executable file.
 sub prog_not_found {
-    my ($prog) = @_;
+    my ( $prog, $path ) = @_;
+    $path //= $ENV{PATH} // '';
     if ( $prog =~ m{/} ) {    # explicit path: check it directly
         return ( -x $prog and !-d _ ) ? 0 : 1;
     }
-    for my $dir ( split /:/, ( $ENV{PATH} // '' ), -1 ) {
+    for my $dir ( split /:/, $path, -1 ) {
         $dir = '.' if $dir eq '';
         return 0   if -x "$dir/$prog" and !-d _;
     }
@@ -656,6 +657,13 @@ sub restricted_denies_verb {
     trace("RESTRICTED: denied $verb:\"$args\" (not in RESTRICTED_ALLOW)")
       if $deny;
     return $deny;
+}
+
+# The PATH an unrestricted system:, exec:, run: or list command gets: the
+# built-in system directories, then the configuration's `path`.  One place, so
+# every verb finds the same programs.
+sub ccfe_path {
+    return sprintf "%s%s", $MAIN_PATH, $MAIN_PATH ? ":$ctx->{cfg}{PATH}" : '';
 }
 
 # The PATH restricted children get and bare allowlist names resolve against:
@@ -1140,7 +1148,7 @@ sub expand_vars {
 }
 
 sub exec_command {
-    my ( $cmd, $extra_path, $stdout_ref, $stderr_ref, $list_cmd ) = @_;
+    my ( $cmd, $extra_path, $stdout_ref, $stderr_ref, $shell_free ) = @_;
 
     my ( $prev_path, $prev_wdir );
 
@@ -1152,9 +1160,7 @@ sub exec_command {
         $ENV{PATH} = restricted_child_path($extra_path);
     }
     else {
-        $ENV{PATH} = sprintf "%s%s:%s", $MAIN_PATH,
-          $MAIN_PATH ? ":$ctx->{cfg}{PATH}" : '',
-          $ctx->{state}{SCREEN_DIR};
+        $ENV{PATH} = ccfe_path() . ":$ctx->{state}{SCREEN_DIR}";
         if ($extra_path) {
             my @dirs = split /:/, $extra_path;
             foreach $i ( 0 .. $#dirs ) {
@@ -1171,10 +1177,11 @@ sub exec_command {
     @$stdout_ref = ();
     @$stderr_ref = ();
 
-    # A pick-list command runs as argv under restricted mode (never a shell);
+    # A pick-list command, a form's init and a field's default command run as
+    # argv under restricted mode (never a shell: the caller passes $shell_free);
     # a refused one reports why on stderr and is not started.
     my $plan =
-      ( $list_cmd and $ctx->{cfg}{RESTRICTED} )
+      ( $shell_free and $ctx->{cfg}{RESTRICTED} )
       ? spawn_plan( $cmd, 0 )
       : { shell => $cmd };
     if ( $plan->{error} ) {
@@ -1388,8 +1395,7 @@ sub call_system {
     def_prog_mode();
     endwin();
     my $prev_path = $ENV{PATH};
-    $ENV{PATH} = sprintf "%s%s", $MAIN_PATH,
-      $MAIN_PATH ? ":$ctx->{cfg}{PATH}" : '';
+    $ENV{PATH} = ccfe_path();
     system("clear");
     trace("run \"$cmd\"");
 
@@ -1802,7 +1808,7 @@ sub resolve_field_defaults ($form) {
                     my @err = ();
                     unless (
                         exec_command(
-                            expand_vars($data), $form->{path}, \@res, \@err
+                            expand_vars($data), $form->{path}, \@res, \@err, 1
                         )
                       )
                     {
@@ -3168,6 +3174,28 @@ sub apply_action_opts {
     return ( $wait_key, $aborted, $es );
 }
 
+# The log record of a run action that asked for (log): a rule, the date, the
+# screen (title and object name) and the command, then a rule.  Shared by a
+# form's run action and a menu item's, so both write the same record; the
+# caller has already set $LOG_REQUESTED and registered any hidden values.
+sub log_action_run {
+    my ( $title, $name, $cmd ) = @_;
+    trace("action: \"run\":\n");
+    trace( "\n\n" . '-' x 80, $LOG_ACTION_CMD + $LOG_NORMAL );
+    my ( $ss, $mm, $hh, $dd, $mt, $yy ) = localtime(time);
+    trace(
+        "DATE  : "
+          . sprintf( "%02d/%02d/%d, %02d:%02d:%02d\n",
+            $dd, ++$mt, 1900 + $yy, $hh, $mm, $ss )
+          . "SCREEN: $title  [$name]\n"
+          . "DESCR : Action executed",
+        $LOG_ACTION_CMD + $LOG_NORMAL
+    );
+    trace( '-' x 80, $LOG_ACTION_CMD + $LOG_NORMAL );
+    trace( $cmd,     $LOG_ACTION_CMD + $LOG_NORMAL );
+    return;
+}
+
 # do_menu's action dispatch, extracted from the event loop -- the menu
 # analogue of run_form_submit.  Parses the selected item's action string,
 # applies its confirm/log/wait_key options, then dispatches menu/form/system/
@@ -3252,8 +3280,10 @@ sub run_menu_action ( $action_str, $descr, $menuname, $menu_path, $win, $es,
         }
     }
     elsif ( $action eq 'run' ) {
+        log_action_run( $descr, $menuname, $args );
         $es = run_browse( $descr, $args, $menuname, $menu_path,
             scalar( grep { $_ eq 'argv' } @actopts ), $filter );
+        $LOG_REQUESTED = $NO;
         refresh($win);
     }
     elsif ( $action eq 'reload' ) {
@@ -4245,7 +4275,7 @@ sub run_form_init {
     my @res = ();
     my @err = ();
     trace( "init form: executing \"$args\"", $LOG_INITFORM_OUT );
-    exec_command( $args, $form->{path}, \@res, \@err );
+    exec_command( $args, $form->{path}, \@res, \@err, 1 );
     trace( "init form exit status: $ctx->{state}{child_es}",
         $LOG_INITFORM_OUT );
     foreach my $s (@res) {
@@ -4866,8 +4896,19 @@ sub form_tab_cycle {
     my $actval = field_buffer( current_field($cform), 0 );
     $actval =~ s/\s+$//;
     $actval =~ s/^\s+//;
-    my ( $action, $type, $args ) = split /:/, $form->{fields}[$fi]{list_cmd}, 3;
-    $args //= '';
+    my ( $action, $type, $args ) = split /:/,
+      ( $form->{fields}[$fi]{list_cmd} // '' ), 3;
+    $action //= '';
+    $type   //= '';
+    $args   //= '';
+
+    # A json(...) head is a command source, as form_value_list reads it.
+    if ( CCFE::ListJSON::is_json( $form->{fields}[$fi]{list_cmd} ) ) {
+        my ($json_spec) =
+          CCFE::ListJSON::parse_head( $form->{fields}[$fi]{list_cmd} );
+        ( $action, $type ) =
+          $json_spec ? ( 'command', $json_spec->{type} ) : ( 'json-error', '' );
+    }
 
     if ( lc($action) eq 'const' and lc($type) eq 'single-val' ) {
         $args =~ s/^ *"//;
@@ -4905,6 +4946,11 @@ sub form_tab_cycle {
         form_driver( $cform, REQ_END_FIELD );
         $check_val_changes->();
     }
+    elsif ( lc($action) eq 'command' or lc($action) eq 'json-error' ) {
+
+        # A list that has to be run is picked with the list key, not cycled.
+        trace("list_cmd of type \"$action\" is not cycled with the Tab key");
+    }
     else {
         trace("unknown list_cmd action/type \"$action\"/\"$type\"");
         beep();
@@ -4926,6 +4972,8 @@ sub form_value_list {
           $form->{fields}[$ci]{list_cmd}, 3;
         $args //= '';
         my $json_spec;
+        my $reported = $FALSE;    # an error was shown: no empty-list notice
+
         if ( CCFE::ListJSON::is_json( $form->{fields}[$ci]{list_cmd} ) ) {
 
             # json(...):[LIST-TYPE:]COMMAND runs like a command: source; its
@@ -4940,7 +4988,8 @@ sub form_value_list {
             else {
                 trace( $jerr, $LOG_LIST_CMD );
                 ($es) = do_list( $win, 'Error', 'display', [$jerr], undef );
-                $action = 'json-error';
+                $action   = 'json-error';
+                $reported = $TRUE;
             }
         }
         if ( lc($action) eq 'command' ) {
@@ -4975,6 +5024,7 @@ sub form_value_list {
                 $LOG_LIST_CMD );
 
             unless ( exec_command( $args, $form->{path}, \@list, \@err, 1 ) ) {
+                $reported = $TRUE;
                 trace( "error generating list:",             $LOG_LIST_CMD );
                 trace( "\"" . join( "\"\n\"", @err ) . "\"", $LOG_LIST_CMD );
                 if (@err) {
@@ -4997,7 +5047,8 @@ sub form_value_list {
                 else {
                     trace( $jerr, $LOG_LIST_CMD );
                     ($es) = do_list( $win, 'Error', 'display', [$jerr], undef );
-                    @list = ();
+                    @list     = ();
+                    $reported = $TRUE;
                 }
             }
             close_wait_msg( $wpan, $wwin, $win );
@@ -5028,7 +5079,7 @@ sub form_value_list {
                 return ( $es, $TRUE );
             }
         }
-        else {
+        elsif ( !$reported ) {
             trace( "empty list by list_cmd", $LOG_LIST_CMD );
             disp_msg( $win, $EMPTY_LIST_MSG, $EMPTY_LIST_TITLE );
         }
@@ -5178,19 +5229,7 @@ sub run_form_submit {
         if ( $action eq 'run' ) {
             $prepare_action->( \$args );
 
-            trace("action: \"$action\":\n");
-            trace( "\n\n" . '-' x 80, $LOG_ACTION_CMD + $LOG_NORMAL );
-            my ( $ss, $mm, $hh, $dd, $mt, $yy ) = localtime(time);
-            trace(
-                "DATE  : "
-                  . sprintf( "%02d/%02d/%d, %02d:%02d:%02d\n",
-                    $dd, ++$mt, 1900 + $yy, $hh, $mm, $ss )
-                  . "SCREEN: $title  [$formname]\n"
-                  . "DESCR : Action executed",
-                $LOG_ACTION_CMD + $LOG_NORMAL
-            );
-            trace( '-' x 80, $LOG_ACTION_CMD + $LOG_NORMAL );
-            trace( $args,    $LOG_ACTION_CMD + $LOG_NORMAL );
+            log_action_run( $title, $formname, $args );
             $es =
               run_browse( $title, $args, $formname, $form->{path},
                 scalar( grep { $_ eq 'argv' } @actopts ),
@@ -6322,8 +6361,7 @@ sub run_browse {
         $ENV{PATH} = restricted_child_path($extra_path);
     }
     else {
-        $ENV{PATH} = sprintf "%s%s:.", $MAIN_PATH,
-          $MAIN_PATH ? ":$ctx->{cfg}{PATH}" : '';
+        $ENV{PATH} = ccfe_path() . ':.';
         if ($extra_path) {
             my @dirs = split /:/, $extra_path;
             foreach $i ( 0 .. $#dirs ) {
@@ -7025,7 +7063,13 @@ sub list_shortcuts {
         ( $name, $dir, undef ) = fileparse( $s, ( $MENUEXT, $FORMEXT ) );
         push @buff, $name;
         $sc_descrs{$name} = $val;
-        $sc_priv{$name}   = ( $dir =~ /^$PRIV_DIR/ );
+        $sc_priv{$name} =
+          (
+                 $dir =~ m{^\Q$PRIV_DIR\E(?:/|\z)}
+              or $dir =~ m{^\Q$LEGACY_DIR\E(?:/|\z)}
+          )
+          ? 1
+          : 0;
     }
 
     @sc_names = sort @buff;
@@ -7514,6 +7558,9 @@ if ( $shcut_type = get_shortcut($shcut) ) {
     clear();
     refresh();
     endwin();
+
+    # A menu that ends by choosing an exec: item leaves no status.
+    $es //= $ES_NO_ERR;
     system("clear") if $es == $ES_NO_ERR or $es >= $ES_USER_REQ;
     if ( defined( $ctx->{state}{exec_args} ) ) {
         my $exec_args = $ctx->{state}{exec_args};
@@ -7539,6 +7586,10 @@ if ( $shcut_type = get_shortcut($shcut) ) {
                 exit 127;
             };
         }
+
+        # The same PATH system: and run: get, so a program found only through
+        # the configuration's `path` runs here too.
+        $ENV{PATH} = ccfe_path();
 
         # exec() only returns on failure, and curses is already torn down here,
         # so report on STDERR rather than leaving the terminal cleared with no

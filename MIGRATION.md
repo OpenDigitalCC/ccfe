@@ -128,6 +128,12 @@ A field that may be empty and must then add no argument needs an `option`
   without a shell, with the output browser as usual. Use it when field values
   are part of the command. Plain `run:` outside restricted mode still goes
   through the shell.
+- A form's `init { }` block and a field's `default = command:` are run the same
+  way under restricted mode: as a program from the allowlist, never through a
+  shell. One that uses shell syntax or names a program that is not in
+  `restricted_allow` is refused: for `init`, the restricted message is shown
+  and the form is not posted; for a default, the field is left as `ERROR!`.
+  Move such logic into an allowlisted wrapper script.
 
 ## Instances and configuration
 
@@ -185,6 +191,23 @@ A field that may be empty and must then add no argument needs an `option`
   logged, including the command line logged after substitution.
 - `permit_debug` defaults to `NO` under restricted mode (`YES` otherwise); a
   trusted configuration file can still set it.
+- A menu item with `run(log):` now writes the same record a form does (date,
+  menu and command). Before, a menu item's `log` option wrote nothing.
+
+## Menus, shortcuts and pick-lists
+
+- `exec:` now gets the same `PATH` as `system:` and `run:` (the system
+  directories, then the `path` setting of the configuration), instead of the
+  `PATH` ccfe was started with. A program that `exec:` found only because of
+  the caller's `PATH` must be given its directory in `path` or be named in full.
+- `ccfe -s` marks a shortcut found under the legacy `~/.ccfe` with `~`, as it
+  already did for `~/.local/share/ccfe`.
+- A pick-list command that fails, or answers invalid JSON, shows its error and
+  nothing more; the "Nothing to choose from yet" notice is kept for a list that
+  is really empty.
+- The Tab key on a field whose `list_cmd` is a `json(...)` source (or any
+  `command:` source) does nothing, without a beep. Tab cycles through values
+  only for `const:` lists, BOOLEAN and NULLBOOLEAN fields.
 
 ## ccfe-build
 
