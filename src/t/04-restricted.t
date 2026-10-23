@@ -95,7 +95,7 @@ like(
 );
 like(
     $code,
-    qr/\$ENV\{"CCFE_FIELD_\$id"\}/,
+    qr/CCFE::Subst::export_env\(\s*\\%ENV/,
     'field values are exported as CCFE_FIELD_* for injection-safe commands'
 );
 like(
