@@ -39,7 +39,7 @@ my $prefix = tempdir( CLEANUP => 1 );
       unless $? == 0 && -x "$prefix/bin/ccfe-web";
 }
 
-plan tests => 8;
+plan tests => 10;
 
 my $web = "$prefix/bin/ccfe-web";
 
@@ -49,6 +49,9 @@ isnt( $? >> 8, 0, 'a start-up key on an address other than loopback is refused' 
 like( $out, qr/loopback address only/, 'and the message says why' );
 $out = `"$web" --auth none 2>&1`;
 isnt( $? >> 8, 0, 'an unknown --auth is refused' );
+$out = `"$web" --users somebody 2>&1`;
+isnt( $? >> 8, 0, '--users is refused when an ordinary account runs the server' );
+like( $out, qr/when root runs the server/, 'and the message says why' );
 
 # ---- https on loopback ----
 my $port = do {

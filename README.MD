@@ -189,14 +189,19 @@ shell key hand the terminal to a program; the page then shows a terminal pane
 (xterm.js, Debian package `libjs-xterm`) and returns to the menu when the
 program ends.
 
-- **Login** is the system password of the account that runs `ccfe-web`,
-  checked through PAM (`libauthen-pam-perl`). Without that module a one-time
-  key is printed at start, on a loopback address only.
+- **Login** is a system password, checked through PAM
+  (`libauthen-pam-perl`). Started by an ordinary account, `ccfe-web` serves
+  that account alone. Started by root, any account but root may log in (or
+  only those in `--users`), and each gets its own session, run as that
+  account. Without the PAM module an ordinary account gets a one-time key
+  printed at start, on a loopback address only.
 - **https** is used on any address other than loopback, with a self-signed
   certificate made on first use (`libio-socket-ssl-perl`, `openssl`), or your
   own with `--cert` and `--key`.
-- **At boot**, on Debian: `systemctl enable --now ccfe-web@ACCOUNT`, with the
-  arguments in `/etc/ccfe/web/ACCOUNT.conf` as `CCFE_WEB_ARGS=...`.
+- **At boot**, on Debian: `systemctl enable --now ccfe-web` for every
+  account (run by root, arguments in `/etc/ccfe/web.conf`), or
+  `systemctl enable --now ccfe-web@ACCOUNT` for one account (arguments in
+  `/etc/ccfe/web/ACCOUNT.conf`). Either file holds `CCFE_WEB_ARGS=...`.
 - **An assistant** can work beside the person: the Assistant button makes a
   key, and a program that presents it shares the same session through a Model
   Context Protocol endpoint (`/mcp`) or plain JSON (`/screen`, `/input`).

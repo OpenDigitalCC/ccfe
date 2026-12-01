@@ -39,9 +39,24 @@ screen as a console user sees it.
 are passed to it, for example \fB-R\fP for the restricted mode or the name of
 a menu to start in.
 .PP
-There is one session for each \fBccfe-web\fP: every browser tab and every
-paired assistant sees and drives the same screen.
+An account has one session: every browser tab of the account and every
+assistant it has paired sees and drives the same screen.
 When the session ends the page offers to start it again.
+.SH WHO MAY LOG IN
+\fBccfe-web\fP works in one of two ways, decided by who starts it.
+.TP
+\fBStarted by an ordinary account\fP
+It serves that account alone: only it may log in, and the menus run as it,
+as they do when it uses a console.
+.TP
+\fBStarted by root\fP
+It serves the accounts of the system.
+Any account but root may log in with its system password, or only the
+accounts named with \fB--users\fP.
+Each account gets a session of its own, started at its first login and run
+as that account: with its user, group and groups, in its home directory, and
+with an environment that carries nothing of root's.
+This way of running needs \fB--auth pam\fP.
 .SH OPTIONS
 .TP
 \fB--listen\fP \fIADDR\fP:\fIPORT\fP
@@ -58,6 +73,9 @@ With \fBkey\fP a one-time key is printed at start as part of the address to
 open; it is offered on a loopback address only.
 The default is \fBpam\fP when the module is installed and \fBkey\fP when it is
 not.
+.TP
+\fB--users\fP \fILIST\fP
+Started by root: only the accounts in this comma-separated list may log in.
 .TP
 \fB--tls\fP
 Serve https on a loopback address as well.
@@ -76,21 +94,28 @@ The size of the terminal \fBccfe\fP runs on, 100 by 30 when left out.
 The modules for a login and for https are loaded only when the chosen way of
 running needs them.
 .SH RUNNING AT BOOT
-The Debian package installs a systemd template, one instance per account:
+The Debian package installs two systemd units; neither is enabled by the
+package.
+.PP
+For every account of the system, run by root:
+.PP
+.nf
+    systemctl enable --now ccfe-web
+.fi
+.PP
+with its arguments in \fI/etc/ccfe/web.conf\fP.
+For one account alone, run as that account:
 .PP
 .nf
     systemctl enable --now ccfe-web@alice
 .fi
 .PP
-The arguments for an account are read from
-\fI/etc/ccfe/web/\fP\fIACCOUNT\fP\fI.conf\fP, a file with one line:
+with its arguments in \fI/etc/ccfe/web/\fP\fIACCOUNT\fP\fI.conf\fP.
+Either file holds one line:
 .PP
 .nf
     CCFE_WEB_ARGS=--listen 0.0.0.0:8017 ce-ops -R
 .fi
-.PP
-\fBccfe-web\fP refuses to run as root: the commands of a menu run as the
-account that owns the session, as they do on a console.
 .SH AN ASSISTANT BESIDE THE PERSON
 The \fBAssistant\fP button on the page makes a key.
 A program that presents it as \fBAuthorization: Bearer\fP \fIKEY\fP shares the
@@ -119,6 +144,11 @@ The keys made for assistants are forgotten when \fBccfe-web\fP stops.
 \fBccfe-web\fP gives whoever logs in what a console login of that account
 running the same instance would give, and no more: under \fB-R\fP every action
 is held to the restricted allowlist by \fBccfe\fP itself.
+Started by root, the server itself stays root, since it must start sessions
+for other accounts; each session gives up root before \fBccfe\fP is run and
+cannot take it back.
+The reason a login was refused is written to the server's standard error,
+never to the page.
 A request that changes anything must carry the header \fBX-CCFE\fP, which a
 page of another site cannot add, and the login cookie is not sent across
 sites.
@@ -128,8 +158,11 @@ Five failed logins from one address close the login to it for five minutes.
 \fIBIN_DIR_PLACEHOLDER/ccfe-web\fP
 The program.
 .TP
+\fI/etc/ccfe/web.conf\fP
+Arguments for the boot-time service run by root.
+.TP
 \fI/etc/ccfe/web/\fP\fIACCOUNT\fP\fI.conf\fP
-Arguments for the boot-time service of an account.
+Arguments for the boot-time service of one account.
 .TP
 \fI~/.local/state/ccfe/web/cert.pem\fP, \fIkey.pem\fP
 The self-signed certificate.

@@ -14,8 +14,12 @@ ccfe (3.1) unstable; urgency=medium
   * An assistant can share the person's session: a key made on the page gives
     a Model Context Protocol endpoint (/mcp) and a JSON interface (/screen,
     /input) onto the same screen.
-  * A systemd template, ccfe-web@ACCOUNT, runs it at boot; arguments in
-    /etc/ccfe/web/ACCOUNT.conf.
+  * Started by an ordinary account it serves that account alone; started by
+    root it serves every account but root (or those in --users), each in a
+    session of its own run as that account.
+  * Two systemd units run it at boot, neither enabled by the package:
+    ccfe-web (root, arguments in /etc/ccfe/web.conf) and ccfe-web@ACCOUNT
+    (one account, arguments in /etc/ccfe/web/ACCOUNT.conf).
   * ccfe: with CCFE_MIRROR_FD set by the process that starts it, each screen
     is described as a line of JSON on that descriptor, and that process may
     choose an item or fill in fields. Without it nothing changes.

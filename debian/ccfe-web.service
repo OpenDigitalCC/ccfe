@@ -1,0 +1,18 @@
+[Unit]
+Description=CCFE in a browser for the accounts of this system
+Documentation=man:ccfe-web(1)
+After=network.target
+
+[Service]
+# Run by root, ccfe-web lets any account log in with its system password and
+# runs that account's session as the account.  One line in the file below,
+# CCFE_WEB_ARGS=..., gives the arguments; without it the default instance is
+# served on 127.0.0.1:8017.
+Environment=CCFE_WEB_ARGS=
+EnvironmentFile=-/etc/ccfe/web.conf
+ExecStart=/usr/bin/ccfe-web $CCFE_WEB_ARGS
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
