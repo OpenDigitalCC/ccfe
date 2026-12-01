@@ -624,8 +624,13 @@ sub new_login () {
 # administrator has written one, the "login" service otherwise.  The account
 # must exist and be the one this server runs as.
 sub pam_ok ( $user, $pass ) {
-    return 0 unless defined $user and defined $pass and length $pass;
-    return 0 unless $user eq $USERNAME and defined getpwnam($user);
+    return ( 0, 'no user or no password given' )
+      unless defined $user
+      and defined $pass
+      and length $pass;
+    return ( 0,
+        "only the account $USERNAME, which runs this server, may log in" )
+      unless $user eq $USERNAME and defined getpwnam($user);
     my $service = -e '/etc/pam.d/ccfe-web' ? 'ccfe-web' : 'login';
     my $conv    = sub (@msgs) {
         my @res;
@@ -640,10 +645,13 @@ sub pam_ok ( $user, $pass ) {
         return ( @res, Authen::PAM::PAM_SUCCESS() );
     };
     my $pamh = Authen::PAM->new( $service, $user, $conv );
-    return 0 unless ref $pamh;
-    return 0 unless $pamh->pam_authenticate == Authen::PAM::PAM_SUCCESS();
-    return 0 unless $pamh->pam_acct_mgmt == Authen::PAM::PAM_SUCCESS();
-    return 1;
+    return ( 0, "PAM service $service could not be started" ) unless ref $pamh;
+    for my $step (qw(pam_authenticate pam_acct_mgmt)) {
+        my $rc = $pamh->$step;
+        return ( 0, "$service: $step: " . $pamh->pam_strerror($rc) )
+          unless $rc == Authen::PAM::PAM_SUCCESS();
+    }
+    return (1);
 }
 
 sub form_fields ($body) {
@@ -869,9 +877,13 @@ sub handle ( $c, $req ) {
             'Too many failed logins. Wait five minutes.' )
           if too_many_fails( $c->{peer} );
         my $f = form_fields( $req->{body} );
-        if ( pam_ok( $f->{user}, $f->{password} ) ) {
-            return redirect( $c, '/', cookie_line( new_login() ) );
-        }
+        my ( $ok, $why ) = pam_ok( $f->{user}, $f->{password} );
+        return redirect( $c, '/', cookie_line( new_login() ) ) if $ok;
+
+        # The reason goes to the server's log, never to the page.
+        my $tried = ( $f->{user} // '' ) =~ s/[^\w.@-]/?/gr;
+        print STDERR
+          "$ME: login refused for \"$tried\" from $c->{peer}: $why\n";
         push @{ $fails{ $c->{peer} } }, time;
         return login_page( $c, 401, 'Login refused.' );
     }
