@@ -1,0 +1,44 @@
+Format: 1.8
+Date: Tue, 01 Dec 2026 18:00:00 +0000
+Source: ccfe
+Binary: ccfe
+Architecture: all
+Version: 3.2
+Distribution: unstable
+Urgency: medium
+Maintainer: CCFE maintainers <ccfedevel@gmail.com>
+Changed-By: CCFE maintainers <ccfedevel@gmail.com>
+Description:
+ ccfe       - Curses Command Front-end
+Changes:
+ ccfe (3.2) unstable; urgency=medium
+ .
+   * ccfe-gen tools writes a menu, and a form for each tool that takes input,
+     from a JSON description of tools: the words of each command, a JSON
+     Schema of its inputs and the order they go on the command line. It is
+     the general form of ccfe-gen ctrl-exec and follows the same rules: every
+     value is one quoted word, the command runs without a shell, and a tool
+     that cannot be written safely is left out with a warning.
+   * ccfe-gen mcp does the same for the tools of a Model Context Protocol
+     server, asked over http or https. The generated actions run ccfe-gen
+     mcp-call, which calls one tool and prints its answer; the bearer token
+     stays in a file of its own.
+   * ccfe-build install-instance installs the instance's own configuration:
+     --conf FILE, else NAME.conf in the tree, else the minimal one as before.
+     The file and the command must agree about restricted mode.
+   * ccfe-build test-instance NAME --from DIR --in DIR makes a private copy of
+     the program tree with the instance installed in it as --system would, so
+     the test suite of a menu tree can run a real restricted session as an
+     ordinary account.
+   * ccfe-web marks its screen tool read-only for MCP clients.
+   * The hosted CI, its image and scripts/ci-local are removed; the gate is
+     make check, run before a push.
+Checksums-Sha1:
+ 34a6f50c161dbc27cd808d2b3c3a558775bc18a9 210592 ccfe_3.2_all.deb
+ 03f9c62a30160df7cda01f2d81203367fb3b7c2c 5265 ccfe_3.2_amd64.buildinfo
+Checksums-Sha256:
+ 7537c796cc89f7fbd58f67f7b3db6f9aab08cebaa17c61f62c9da1d7c935e4b2 210592 ccfe_3.2_all.deb
+ 2cb87420c009a4f2690587cc678bcc29b2d9b24d63f9f7c851775f751e07c5bf 5265 ccfe_3.2_amd64.buildinfo
+Files:
+ a7b93e0ffc419327f37bdd303f2eed96 210592 admin optional ccfe_3.2_all.deb
+ e1f25eb49db79cce390525f42cc77b8c 5265 admin optional ccfe_3.2_amd64.buildinfo
