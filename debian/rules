@@ -26,6 +26,10 @@ override_dh_auto_install:
 	mkdir -p $(CURDIR)/debian/ccfe/etc/ccfe
 	mv $(DESTTREE)/etc/ccfe.conf $(CURDIR)/debian/ccfe/etc/ccfe/ccfe.conf
 	ln -s /etc/ccfe/ccfe.conf $(DESTTREE)/etc/ccfe.conf
+	# The boot-time service is a template (ccfe-web@ACCOUNT): it is installed
+	# and left alone, since enabling it takes an account name.
+	install -D -m 644 debian/ccfe-web@.service \
+	    $(CURDIR)/debian/ccfe/usr/lib/systemd/system/ccfe-web@.service
 
 override_dh_auto_clean:
 	rm -rf debian/ccfe
