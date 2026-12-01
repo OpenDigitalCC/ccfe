@@ -77,7 +77,8 @@ deb:
 	mv ../ccfe_$(VERSION)_*.deb ../ccfe_$(VERSION)_*.buildinfo \
 	   ../ccfe_$(VERSION)_*.changes dist/
 	rm -rf debian/ccfe debian/.debhelper debian/debhelper-build-stamp \
-	       debian/files debian/*.substvars debian/*.debhelper.log
+	       debian/files debian/*.substvars debian/*.debhelper.log \
+	       debian/*.debhelper
 	@echo "Packages in dist/:" && ls dist/ccfe_$(VERSION)_*
 
 # Build the .rpm from the committed tree via the bundled spec and collect it in
