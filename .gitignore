@@ -19,3 +19,6 @@ FEATURE-REQUESTS.md
 
 # Local scratch (commit messages, one-off diagnostics)
 tmp/
+
+# Briefs and handovers from other sessions (local only)
+inbox/
