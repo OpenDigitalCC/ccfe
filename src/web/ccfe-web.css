@@ -1,0 +1,143 @@
+/* ccfe-web: the CCFE screen as a page.  The colours are the console's:
+   a dark ground, light text, the selected line and the key names reversed. */
+:root {
+  --bg: #10151b;
+  --fg: #d5dbe2;
+  --dim: #8a96a3;
+  --rule: #4b5866;
+  --sel-bg: #d5dbe2;
+  --sel-fg: #10151b;
+  --err: #ff8a80;
+  --info: #7fc8f8;
+  --ok: #8fd694;
+  --mono: ui-monospace, "DejaVu Sans Mono", "Liberation Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: 15px/1.45 var(--mono);
+}
+#app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: 0 0.75rem;
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.4rem 0;
+  color: var(--dim);
+  border-bottom: 1px solid var(--rule);
+}
+button, input, select {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  padding: 0.15rem 0.6rem;
+}
+button { cursor: pointer; }
+button:hover, button:focus-visible { background: var(--sel-bg); color: var(--sel-fg); outline: none; }
+#tools button { margin-left: 0.4rem; }
+#tools button.on { background: var(--sel-bg); color: var(--sel-fg); }
+
+#page { flex: 1; padding: 0.8rem 0; }
+#title {
+  margin: 0 0 0.6rem;
+  font-size: 1rem;
+  font-weight: bold;
+  text-align: center;
+}
+#top { color: var(--dim); white-space: pre-wrap; margin-bottom: 0.9rem; }
+
+ul.menu { list-style: none; margin: 0 auto; padding: 0; width: fit-content; max-width: 100%; }
+ul.menu li button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  padding: 0.2rem 0.8rem;
+  white-space: pre-wrap;
+}
+ul.menu li.sel button { background: var(--sel-bg); color: var(--sel-fg); }
+ul.menu li.noact button { color: var(--dim); }
+
+.status { background: var(--sel-bg); color: var(--sel-fg); padding: 0 0.5rem; white-space: pre-wrap; }
+pre.out {
+  margin: 0.5rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+pre.out .E { color: var(--err); }
+pre.out .C { color: var(--info); }
+
+.ended { text-align: center; margin-top: 3rem; }
+.ended button { margin-top: 1rem; }
+
+#console { flex: 1; padding: 0.8rem 0; overflow-x: auto; }
+#noterm { color: var(--err); }
+
+footer#keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  padding: 0.5rem 0 0.8rem;
+  border-top: 1px solid var(--rule);
+}
+footer#keys button { border: 0; padding: 0; }
+footer#keys button b { background: var(--sel-bg); color: var(--sel-fg); font-weight: normal; padding: 0 0.25rem; }
+footer#keys button:hover, footer#keys button:focus-visible { background: transparent; color: var(--fg); text-decoration: underline; }
+
+#modal {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+#modal[hidden] { display: none; }
+.box {
+  background: var(--bg);
+  border: 1px solid var(--fg);
+  padding: 0.9rem 1.4rem 1.1rem;
+  max-width: 44rem;
+  text-align: center;
+}
+.box h1, .box h2 { margin: 0 0 0.6rem; font-size: 1rem; }
+.box p { margin: 0 0 0.9rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.box p.note { color: var(--err); }
+.box code { user-select: all; overflow-wrap: anywhere; }
+
+.login form { margin: 3rem auto 0; }
+.login label { display: block; margin: 0.5rem 0; text-align: left; }
+.login input { display: block; width: 18rem; max-width: 100%; margin-top: 0.15rem; }
+.login button { margin-top: 0.8rem; }
+
+form.fields { max-width: 46rem; margin: 0 auto; }
+.field { display: flex; align-items: baseline; gap: 0.6rem; margin: 0.15rem 0; }
+.field .name { flex: 0 1 22rem; }
+.field input, .field select { flex: 1 1 12rem; min-width: 6rem; border: 0; border-bottom: 1px solid var(--rule); padding: 0.05rem 0.3rem; }
+.field input:focus, .field select:focus { outline: none; background: var(--sel-bg); color: var(--sel-fg); }
+.field input:disabled, .field select:disabled { color: var(--dim); border-bottom-style: dotted; }
+.field select option { background: var(--bg); color: var(--fg); }
+.field.changed .name { font-weight: bold; }
+.field input.uc { text-transform: uppercase; }
+.field button.list { flex: 0 0 auto; }
+.sep { margin: 0.7rem 0 0.3rem; color: var(--dim); border-bottom: 1px solid var(--rule); }
+button.go { display: block; margin: 1rem auto 0; }
+ul.list .line { display: block; padding: 0 0.8rem; white-space: pre-wrap; }
+ul.list .pick { display: block; padding: 0.1rem 0.8rem; cursor: pointer; }
+@media (max-width: 40rem) {
+  .field { flex-wrap: wrap; }
+  .field .name { flex-basis: 100%; }
+}

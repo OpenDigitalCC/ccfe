@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CCFE</title>
+<link rel="stylesheet" href="/xterm/xterm.css">
+<link rel="stylesheet" href="/ccfe-web.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <span id="where"></span>
+    <span id="tools">
+      <button type="button" id="b-view">Console</button>
+      <button type="button" id="b-pair">Assistant</button>
+    </span>
+  </header>
+  <section id="page">
+    <h1 id="title"></h1>
+    <div id="top"></div>
+    <div id="body"></div>
+  </section>
+  <section id="console" hidden>
+    <div id="term"></div>
+    <p id="noterm" hidden>The terminal pane needs xterm.js (Debian package libjs-xterm) on the server.</p>
+  </section>
+  <footer id="keys"></footer>
+</div>
+<div id="modal" hidden><div class="box"><h2 id="m-title"></h2><p id="m-text"></p><button type="button" id="m-ok"></button></div></div>
+<script src="/xterm/xterm.js"></script>
+<script src="/ccfe-web.js"></script>
+</body>
+</html>

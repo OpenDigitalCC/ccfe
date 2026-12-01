@@ -29,7 +29,7 @@
 SRC = src
 
 # Everything held to the perltidy house style: the modules and the main script.
-TIDY_FILES = $(SRC)/lib/CCFE/*.pm $(SRC)/lib/CCFE/*/*.pm $(SRC)/ccfe.pl $(SRC)/tools/ccfe-gen
+TIDY_FILES = $(SRC)/lib/CCFE/*.pm $(SRC)/lib/CCFE/*/*.pm $(SRC)/ccfe.pl $(SRC)/tools/ccfe-gen $(SRC)/tools/ccfe-web
 
 # Package version, read from debian/changelog.
 VERSION = $(shell dpkg-parsechangelog -SVersion 2>/dev/null)
@@ -45,7 +45,7 @@ test:
 
 critic:
 	perlcritic --profile .perlcriticrc $(SRC)/lib $(SRC)/t/lib $(SRC)/tools/ccfe-gen
-	perlcritic --profile .perlcriticrc-ccfe $(SRC)/ccfe.pl
+	perlcritic --profile .perlcriticrc-ccfe $(SRC)/ccfe.pl $(SRC)/tools/ccfe-web
 
 tidy:
 	perltidy --profile=.perltidyrc -b $(TIDY_FILES)
@@ -61,9 +61,9 @@ tidy-check:
 	done; \
 	exit $$status
 
-# ccfe-gen is Perl, checked by critic and tidy-check.
+# ccfe-gen and ccfe-web are Perl, checked by critic and tidy-check.
 shellcheck:
-	shellcheck $(filter-out $(SRC)/tools/ccfe-gen,$(wildcard $(SRC)/tools/*)) \
+	shellcheck $(filter-out $(SRC)/tools/ccfe-gen $(SRC)/tools/ccfe-web,$(wildcard $(SRC)/tools/*)) \
 	  $(wildcard scripts/*) docker/ci/ci-run
 
 check: test critic tidy-check shellcheck

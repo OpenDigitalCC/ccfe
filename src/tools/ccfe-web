@@ -1,0 +1,1156 @@
+#!/usr/bin/env perl
+#
+#  ccfe-web - CCFE in a browser, and beside it an interface for an assistant
+#
+#  This program is free software; you can redistribute it and/or modify
+#  it under the terms of the GNU General Public License as published by
+#  the Free Software Foundation; either version 2 of the License, or
+#  (at your option) any later version.
+#
+#  It runs the ordinary curses program on a pseudo-terminal and reads the
+#  description each screen publishes (see CCFE::Mirror).  A page draws that
+#  description in the CCFE style and sends back the keys a person would
+#  press; a program run by system: or exec: is shown in a terminal pane fed
+#  from the same pseudo-terminal.  There is one ccfe behind every view, so a
+#  menu or form behaves here exactly as it does on a console.
+#
+#  One session per ccfe-web: every browser tab and every paired assistant
+#  sees and drives the same screen.
+
+use v5.36;
+use Cwd            qw(abs_path);
+use Errno          ();
+use File::Basename qw(dirname basename);
+use File::Path     qw(make_path);
+use Getopt::Long   qw(GetOptions);
+use IO::Select     ();
+use IO::Socket::IP ();
+use JSON::PP       ();
+use MIME::Base64   qw(encode_base64 decode_base64);
+use POSIX          qw(WNOHANG);
+use Sys::Hostname  qw(hostname);
+use Time::HiRes    ();
+
+use lib do {
+    my $d = dirname( abs_path(__FILE__) );
+    ( "$d/../lib", "$d/../lib/perl5" );
+};
+use CCFE::Pty ();
+
+our $VERSION = '3.1';
+
+my $HERE     = dirname( abs_path(__FILE__) );
+my $ME       = basename($0);
+my $USERNAME = ( getpwuid($>) )[0];
+my $JSON     = JSON::PP->new->utf8->canonical;
+
+my $TERM_KEEP   = 256 * 1024;         # terminal bytes replayed to a new view
+my $OUT_LIMIT   = 8 * 1024 * 1024;    # a view this far behind is dropped
+my $BODY_LIMIT  = 256 * 1024;
+my $LOGIN_IDLE  = 12 * 3600;
+my $FAIL_WINDOW = 300;
+my $FAIL_LIMIT  = 5;
+my $SETTLE_SECS = 1.5;                # how long an action waits for a screen
+my @XTERM_DIRS  = qw(
+  /usr/share/javascript/xterm
+  /usr/share/javascript/xterm.js
+  /usr/share/nodejs/xterm/lib
+  /usr/share/nodejs/xterm/css
+  /usr/share/nodejs/@xterm/xterm/lib
+  /usr/share/nodejs/@xterm/xterm/css
+);
+my %CTYPE = (
+    html => 'text/html; charset=utf-8',
+    css  => 'text/css; charset=utf-8',
+    js   => 'text/javascript; charset=utf-8',
+    json => 'application/json',
+);
+
+# What a terminal of type xterm-256color sends for each key, which is the
+# type ccfe is started with here.
+my $KEY_TERM = 'xterm-256color';
+my %KEY_SEQ  = (
+    Up        => "\eOA",
+    Down      => "\eOB",
+    Right     => "\eOC",
+    Left      => "\eOD",
+    Home      => "\eOH",
+    End       => "\eOF",
+    PageUp    => "\e[5~",
+    PageDown  => "\e[6~",
+    Insert    => "\e[2~",
+    Delete    => "\e[3~",
+    Enter     => "\r",
+    Tab       => "\t",
+    Backspace => "\x7f",
+    Esc       => "\e",
+    F1        => "\eOP",
+    F2        => "\eOQ",
+    F3        => "\eOR",
+    F4        => "\eOS",
+    F5        => "\e[15~",
+    F6        => "\e[17~",
+    F7        => "\e[18~",
+    F8        => "\e[19~",
+    F9        => "\e[20~",
+    F10       => "\e[21~",
+    F11       => "\e[23~",
+    F12       => "\e[24~",
+);
+
+my %opt = ( listen => '127.0.0.1:8017', cols => 100, rows => 30 );
+
+sub usage ($rc) {
+    print <<"EOT";
+Usage: $ME [options] [NAME [ARGS...]]
+
+  NAME            the ccfe instance to run (default: ccfe)
+  ARGS            passed to it (for example -R, or a menu name)
+
+  --listen ADDR   address and port (default 127.0.0.1:8017)
+  --auth MODE     pam: login with this account's system password
+                  key: a one-time key printed at start (loopback only)
+                  default: pam when Authen::PAM is installed, else key
+  --tls           serve https on a loopback address too
+  --cert FILE     certificate (default: a self-signed one, made on first use)
+  --key FILE      its private key
+  --cols N        terminal width  (default 100)
+  --rows N        terminal height (default 30)
+  --help          this text
+
+Any address other than loopback is served over https only.
+EOT
+    exit $rc;
+}
+
+GetOptions(
+    \%opt,    'listen=s', 'auth=s', 'tls', 'cert=s', 'key=s',
+    'cols=i', 'rows=i',   'help',
+) or usage(2);
+usage(0) if $opt{help};
+
+sub fail ($msg) {
+    print STDERR "$ME: $msg\n";
+    exit 1;
+}
+
+# Run a command with its messages thrown away; returns its wait status.
+sub quiet_system (@cmd) {
+    my $pid = fork() // return -1;
+    if ( $pid == 0 ) {
+        open( STDOUT, '>', '/dev/null' );
+        open( STDERR, '>', '/dev/null' );
+        exec { $cmd[0] } @cmd or POSIX::_exit(127);
+    }
+    waitpid( $pid, 0 );
+    return $?;
+}
+
+# ---- what to run, where to listen, how to log in -------------------------
+
+my $name      = @ARGV ? shift @ARGV : 'ccfe';
+my @prog_args = @ARGV;
+my $program;
+if ( $name =~ m{/} ) {
+    $program = $name;
+}
+else {
+    ($program) = grep { -x and !-d } ( "$HERE/$name",
+        ( $name eq 'ccfe' ? "$HERE/../ccfe.pl" : () ) );
+}
+fail("cannot find the program for \"$name\"")
+  unless defined $program and -x $program;
+fail('no pseudo-terminal on this system') unless CCFE::Pty::available();
+
+my ($web_dir) =
+  grep { -f "$_/index.html" } ( "$HERE/../web", "$HERE/../share/ccfe/web" );
+fail('the page files (web/index.html) are not installed')
+  unless defined $web_dir;
+
+my ( $host, $port ) = $opt{listen} =~ /^(.*):([0-9]+)$/
+  or fail("--listen wants ADDRESS:PORT, not \"$opt{listen}\"");
+$host =~ s/^\[(.*)\]$/$1/;
+my $loopback = $host =~ /^(?:127\.|::1$|localhost$)/ ? 1 : 0;
+my $tls      = ( $opt{tls} or !$loopback ) ? 1 : 0;
+
+for my $n (qw(cols rows)) {
+    my ( $lo, $hi ) = $n eq 'cols' ? ( 80, 300 ) : ( 24, 100 );
+    $opt{$n} = $lo if $opt{$n} < $lo;
+    $opt{$n} = $hi if $opt{$n} > $hi;
+}
+
+# The modules for a login and for https are loaded here, only when the
+# chosen way of running needs them.
+my $have_pam = eval { require Authen::PAM; 1 } ? 1 : 0;
+my $auth     = $opt{auth} // ( $have_pam ? 'pam' : 'key' );
+fail("--auth is pam or key, not \"$auth\"") unless $auth =~ /^(?:pam|key)$/;
+fail('--auth pam needs the Perl module Authen::PAM (libauthen-pam-perl)')
+  if $auth eq 'pam' and !$have_pam;
+fail('a start-up key is for a loopback address only; use --auth pam')
+  if $auth eq 'key' and !$loopback;
+fail('root may not run this: start it as the account that uses the menus')
+  if $> == 0;
+
+my %tls_args;
+if ($tls) {
+    eval { require IO::Socket::SSL; 1 }
+      or fail(
+        'https needs the Perl module IO::Socket::SSL (libio-socket-ssl-perl)');
+    my ( $cert, $key ) = ( $opt{cert}, $opt{key} );
+    fail('--cert and --key go together') if defined $cert xor defined $key;
+    if ( !defined $cert ) {
+        my $dir =
+          ( $ENV{XDG_STATE_HOME} || "$ENV{HOME}/.local/state" ) . '/ccfe/web';
+        ( $cert, $key ) = ( "$dir/cert.pem", "$dir/key.pem" );
+        if ( !-s $cert or !-s $key ) {
+            my $old = umask 0077;
+            make_path($dir);
+            my $cn = hostname();
+            quiet_system(
+                'openssl', 'req',   '-x509', '-newkey', 'rsa:2048',
+                '-nodes',  '-days', '3650',  '-subj',   "/CN=$cn",
+                '-keyout', $key,    '-out',  $cert,     '-batch',
+                '-addext', "subjectAltName=DNS:$cn,DNS:localhost,IP:127.0.0.1",
+              ) == 0
+              or fail('could not make a self-signed certificate with openssl');
+            umask $old;
+        }
+    }
+    %tls_args = (
+        SSL_server         => 1,
+        SSL_cert_file      => $cert,
+        SSL_key_file       => $key,
+        SSL_startHandshake => 0,
+    );
+}
+
+sub random_token ( $bytes = 24 ) {
+    open( my $r, '<:raw', '/dev/urandom' ) or fail("/dev/urandom: $!");
+    read( $r, my $buf, $bytes ) == $bytes or fail('short read of /dev/urandom');
+    close $r;
+    return unpack 'H*', $buf;
+}
+
+my %logins;    # cookie value -> { user, seen }
+my %pairs;     # assistant key -> { made }
+my %fails;     # peer address -> [ times of failed logins ]
+my $start_key = $auth eq 'key' ? random_token() : undef;
+
+my $listener = IO::Socket::IP->new(
+    LocalHost => $host,
+    LocalPort => $port,
+    Listen    => 32,
+    ReuseAddr => 1,
+) or fail("cannot listen on $opt{listen}: $@");
+$listener->blocking(0);
+
+# ---- the session ---------------------------------------------------------
+
+my %S = ( state => 'none' );    # master, mirror, pid, screen, lines, ...
+my %clients;                    # fileno -> client
+my $sel = IO::Select->new($listener);
+
+sub session_start () {
+    pipe( my $rd, my $wr ) or fail("pipe: $!");
+    my ( $master, $pid ) = eval {
+        CCFE::Pty::spawn(
+            cols => $opt{cols},
+            rows => $opt{rows},
+            keep => [$wr],
+            env  => { TERM => $KEY_TERM, CCFE_MIRROR_FD => fileno($wr) },
+            argv => [ $program, @prog_args ],
+        );
+    };
+    fail("cannot start $program: $@") unless defined $pid;
+    close $wr;
+    $master->blocking(0);
+    $rd->blocking(0);
+    %S = (
+        state  => 'running',
+        master => $master,
+        mirror => $rd,
+        pid    => $pid,
+        mbuf   => '',
+        term   => '',
+        inq    => '',
+        lines  => [],
+        screen => { screen => 'console', what => 'starting' },
+        serial => ( $S{serial} // 0 ) + 1,
+    );
+    $sel->add( $master, $rd );
+    broadcast( 'reset',  {} );
+    broadcast( 'screen', $S{screen} );
+    return;
+}
+
+sub session_end () {
+    return unless $S{state} eq 'running';
+    for my $fh ( grep { defined } @S{qw(master mirror)} ) {
+        $sel->remove($fh);
+        close $fh;
+    }
+    my $status = 0;
+    for ( 1 .. 20 ) {
+        my $got = waitpid( $S{pid}, WNOHANG );
+        if ( $got == $S{pid} ) { $status = $?; last }
+        last if $got == -1;
+        Time::HiRes::sleep(0.05);
+    }
+    delete @S{qw(master mirror)};
+    $S{state}  = 'ended';
+    $S{lines}  = [];
+    $S{screen} = {
+        screen => 'ended',
+        exit   => $status >> 8,
+        signal => $status & 127,
+    };
+    new_screen();
+    return;
+}
+
+# A new screen description: tell every view, and answer the requests that
+# were waiting to see what their action led to.
+sub new_screen () {
+    $S{serial}++;
+    broadcast( 'screen', $S{screen} );
+    for my $c ( values %clients ) {
+        finish_wait($c) if $c->{wait};
+    }
+    return;
+}
+
+sub mirror_line ($line) {
+    my $msg = eval { $JSON->decode($line) };
+    return unless ref $msg eq 'HASH';
+    if ( ( $msg->{event} // '' ) eq 'line' ) {
+        push @{ $S{lines} }, [ $msg->{src}, $msg->{text} ];
+        broadcast( 'line', $msg );
+        return;
+    }
+    return unless defined $msg->{screen};
+    $S{lines}  = [] if $msg->{screen} eq 'running';
+    $S{screen} = $msg;
+    new_screen();
+    return;
+}
+
+sub session_readable ($fh) {
+    my $n = sysread( $fh, my $buf, 65536 );
+    if ( !defined $n ) {
+        return if $!{EAGAIN} or $!{EINTR};
+        $n = 0;    # EIO: the program closed the terminal
+    }
+    if ( $fh == $S{master} ) {
+        return session_end() if $n == 0;
+        $S{term} .= $buf;
+        substr( $S{term}, 0, length( $S{term} ) - $TERM_KEEP ) = ''
+          if length( $S{term} ) > $TERM_KEEP;
+        broadcast_raw(
+            "event: term\ndata: " . encode_base64( $buf, '' ) . "\n\n" );
+        return;
+    }
+    if ( $n == 0 ) {
+
+        # The descriptions have stopped while the terminal lives on: ccfe has
+        # become another program (exec:).  The terminal pane shows it.
+        $sel->remove($fh);
+        close $fh;
+        delete $S{mirror};
+        if ( ( $S{screen}{screen} // '' ) ne 'console' ) {
+            $S{screen} = { screen => 'console', what => 'exec' };
+            new_screen();
+        }
+        return;
+    }
+    $S{mbuf} .= $buf;
+    mirror_line($1) while $S{mbuf} =~ s/^([^\n]*)\n//;
+    return;
+}
+
+sub pty_flush () {
+    return unless $S{state} eq 'running' and length $S{inq};
+    my $n = syswrite( $S{master}, $S{inq} );
+    substr( $S{inq}, 0, $n ) = '' if $n;
+    return;
+}
+
+sub pty_send ($bytes) {
+    return 0 unless $S{state} eq 'running';
+    $S{inq} .= $bytes;
+    pty_flush();
+    return 1;
+}
+
+# One key name as the bytes the terminal would send: a named key, F1..F12,
+# ^X, M-x, or a single printable character.
+sub key_bytes ($k) {
+    return undef unless defined $k and !ref $k;
+    return $KEY_SEQ{$k}             if exists $KEY_SEQ{$k};
+    return chr( ord( uc $1 ) - 64 ) if $k =~ /^\^([A-Za-z])$/;
+    return "\e" . $1                if $k =~ /^M-(\S)$/;
+    return $k if length($k) == 1 and $k   =~ /^[[:print:]]$/;
+    return undef;
+}
+
+# Carry out one input request.  Returns ( ok, error text ).
+sub do_input ($in) {
+    return ( 0, 'the request is not a JSON object' ) unless ref $in eq 'HASH';
+    if ( $in->{restart} ) {
+        return ( 0, 'the session is still running' ) if $S{state} eq 'running';
+        session_start();
+        return (1);
+    }
+    return ( 0, 'the session has ended' ) unless $S{state} eq 'running';
+    if ( ref $in->{resize} eq 'HASH' ) {
+        my ( $c, $r ) =
+          map { int( $_ // 0 ) } @{ $in->{resize} }{qw(cols rows)};
+        return ( 0, 'resize wants cols 80 to 300 and rows 24 to 100' )
+          if $c < 80
+          or $c > 300
+          or $r < 24
+          or $r > 100;
+        @opt{qw(cols rows)} = ( $c, $r );
+        CCFE::Pty::resize( $S{master}, $c, $r );
+        broadcast( 'size', { cols => $c, rows => $r } );
+        return (1);
+    }
+    if ( defined $in->{raw} and !ref $in->{raw} ) {
+        pty_send( decode_base64( $in->{raw} ) );
+        return (1);
+    }
+
+    # One request may choose or fill in, and then press keys: the parts are
+    # put together and sent as one, so nothing can come between them.
+    my $scr   = $S{screen};
+    my $kind  = $scr->{screen} // '';
+    my $bytes = '';
+    if ( defined $in->{select} ) {
+        return ( 0, 'there is no menu or list on the screen' )
+          unless $kind eq 'menu'
+          or ( $kind eq 'list' and $scr->{type} ne 'multi-val' );
+        return ( 0, 'no such item' )
+          unless !ref $in->{select}
+          and $in->{select} =~ /^[0-9]+$/
+          and $in->{select} < @{ $scr->{items} };
+        $bytes .= command_bytes( { select => $in->{select} + 0 } );
+    }
+    elsif ( ref $in->{pick} eq 'ARRAY' ) {
+        return ( 0, 'there is no multiple-choice list on the screen' )
+          unless $kind eq 'list' and $scr->{type} eq 'multi-val';
+        $bytes .= command_bytes( { pick => $in->{pick} } );
+    }
+    elsif ( ref $in->{form} eq 'HASH' ) {
+        return ( 0, 'there is no form on the screen' ) unless $kind eq 'form';
+        my ( $cmd, $err ) = form_command( $scr, $in->{form} );
+        return ( 0, $err ) unless $cmd;
+        $bytes .= command_bytes($cmd);
+    }
+    elsif ( defined $in->{answer} and !ref $in->{answer} ) {
+        return ( 0, 'there is no question on the screen' )
+          unless $kind eq 'prompt';
+        my $t = $in->{answer};
+        utf8::encode($t);
+        return ( 0, 'the answer holds a control character' )
+          if $t =~ /[\x00-\x1f\x7f]/;
+        $bytes .=
+            $KEY_SEQ{Backspace} x length( $scr->{value} // '' )
+          . $t
+          . $KEY_SEQ{Enter};
+    }
+    my @keys =
+        ref $in->{keys} eq 'ARRAY' ? @{ $in->{keys} }
+      : defined $in->{key}         ? ( $in->{key} )
+      :                              ();
+    if (@keys) {
+        my @b = map { key_bytes($_) } @keys;
+        return ( 0, 'unknown key name' ) if grep { !defined } @b;
+        $bytes .= join '', @b;
+    }
+    if ( defined $in->{text} and !ref $in->{text} ) {
+        my $t = $in->{text};
+        utf8::encode($t);
+        return ( 0, 'text holds a control character; send keys for those' )
+          if $t =~ /[\x00-\x1f\x7f]/;
+        $bytes .= $t;
+    }
+    return ( 0,
+        'nothing to do: give select, pick, form, answer, key, keys, text, resize or restart'
+    ) unless length $bytes;
+    pty_send($bytes);
+    return (1);
+}
+
+# A command for ccfe itself, as it reads one from the terminal (see
+# mirror_read_command in ccfe).
+sub command_bytes ($cmd) {
+    return "\e]ccfe;" . encode_base64( $JSON->encode($cmd), '' ) . "\a";
+}
+
+# { set => { FIELD => value }, focus => FIELD } with each FIELD a position in
+# the form or a field id, turned into the positions ccfe wants.
+sub form_command ( $scr, $want ) {
+    my @fields = @{ $scr->{fields} // [] };
+    my $find   = sub ($ref) {
+        return undef if !defined $ref or ref $ref;
+        my ($i) = grep { defined $fields[$_]{id} and $fields[$_]{id} eq $ref }
+          0 .. $#fields;
+        return $i if defined $i;
+        return $ref =~ /^[0-9]+$/ && $ref < @fields ? $ref + 0 : undef;
+    };
+    my %cmd = ( set => {} );
+    for my $ref ( keys %{ ref $want->{set} eq 'HASH' ? $want->{set} : {} } ) {
+        my $i = $find->($ref);
+        return ( undef, "no field \"$ref\" in this form" ) unless defined $i;
+        return ( undef, "field \"$ref\" cannot be changed" )
+          if $fields[$i]{sep}
+          or !$fields[$i]{enabled};
+        my $v = $want->{set}{$ref};
+        return ( undef, "the value of \"$ref\" is not text" ) if ref $v;
+        $cmd{set}{$i} = defined $v ? "$v" : '';
+    }
+    if ( defined $want->{focus} ) {
+        my $i = $find->( $want->{focus} );
+        return ( undef, "no field \"$want->{focus}\" in this form" )
+          unless defined $i;
+        $cmd{focus} = $i;
+    }
+    return ( \%cmd );
+}
+
+# What an assistant, or a page that has just opened, is told about now.
+sub state_doc () {
+    my %doc = (
+        %{ $S{screen} },
+        state  => $S{state},
+        serial => $S{serial},
+        cols   => $opt{cols},
+        rows   => $opt{rows},
+    );
+    $doc{lines} = $S{lines}
+      if ( $S{screen}{screen} // '' ) eq 'running' and !$doc{lines};
+    return \%doc;
+}
+
+# ---- http ----------------------------------------------------------------
+
+sub broadcast_raw ($text) {
+    for my $c ( values %clients ) {
+        next unless $c->{sse};
+        $c->{out} .= $text;
+    }
+    return;
+}
+
+sub broadcast ( $event, $data ) {
+    return broadcast_raw(
+        "event: $event\ndata: " . $JSON->encode($data) . "\n\n" );
+}
+
+sub drop ($c) {
+    $sel->remove( $c->{sock} );
+    delete $clients{ $c->{id} };
+    close $c->{sock};
+    return;
+}
+
+my %STATUS = (
+    200 => 'OK',
+    202 => 'Accepted',
+    303 => 'See Other',
+    400 => 'Bad Request',
+    401 => 'Unauthorized',
+    403 => 'Forbidden',
+    404 => 'Not Found',
+    405 => 'Method Not Allowed',
+    413 => 'Payload Too Large',
+    429 => 'Too Many Requests',
+);
+
+sub respond ( $c, $code, $ctype, $body, @extra ) {
+    my @h = (
+        "HTTP/1.1 $code $STATUS{$code}",
+        "Content-Type: $ctype",
+        'Content-Length: ' . length($body),
+        'Cache-Control: no-store',
+        'X-Content-Type-Options: nosniff',
+        'X-Frame-Options: DENY',
+        'Referrer-Policy: no-referrer',
+        "Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
+        @extra,
+    );
+    $c->{out} .= join( "\r\n", @h, '', '' ) . $body;
+    return;
+}
+
+sub respond_json ( $c, $code, $data, @extra ) {
+    return respond( $c, $code, $CTYPE{json}, $JSON->encode($data), @extra );
+}
+
+sub redirect ( $c, $to, @extra ) {
+    return respond( $c, 303, 'text/plain', '', "Location: $to", @extra );
+}
+
+sub cookie_line ($value) {
+    return "Set-Cookie: ccfe_sid=$value; Path=/; HttpOnly; SameSite=Strict"
+      . ( $tls ? '; Secure' : '' );
+}
+
+# Who is asking: 'person' with a login cookie, 'assistant' with a pairing
+# key, or nothing.
+sub who ($req) {
+    my $now = time;
+    if ( ( $req->{hdr}{cookie} // '' ) =~ /(?:^|;\s*)ccfe_sid=([0-9a-f]{48})/ )
+    {
+        my $l = $logins{$1};
+        if ( $l and $now - $l->{seen} < $LOGIN_IDLE ) {
+            $l->{seen} = $now;
+            return 'person';
+        }
+        delete $logins{$1};
+    }
+    if ( ( $req->{hdr}{authorization} // '' ) =~ /^Bearer\s+([0-9a-f]{48})$/ ) {
+        return 'assistant' if $pairs{$1};
+    }
+    return '';
+}
+
+sub new_login () {
+    my $sid = random_token();
+    $logins{$sid} = { user => $USERNAME, seen => time };
+    return $sid;
+}
+
+# The system login configuration decides: the PAM service "ccfe-web" when the
+# administrator has written one, the "login" service otherwise.  The account
+# must exist and be the one this server runs as.
+sub pam_ok ( $user, $pass ) {
+    return 0 unless defined $user and defined $pass and length $pass;
+    return 0 unless $user eq $USERNAME and defined getpwnam($user);
+    my $service = -e '/etc/pam.d/ccfe-web' ? 'ccfe-web' : 'login';
+    my $conv    = sub (@msgs) {
+        my @res;
+        while (@msgs) {
+            my ( $code, $msg ) = splice @msgs, 0, 2;
+            my $ans =
+                $code == Authen::PAM::PAM_PROMPT_ECHO_OFF() ? $pass
+              : $code == Authen::PAM::PAM_PROMPT_ECHO_ON()  ? $user
+              :                                               '';
+            push @res, Authen::PAM::PAM_SUCCESS(), $ans;
+        }
+        return ( @res, Authen::PAM::PAM_SUCCESS() );
+    };
+    my $pamh = Authen::PAM->new( $service, $user, $conv );
+    return 0 unless ref $pamh;
+    return 0 unless $pamh->pam_authenticate == Authen::PAM::PAM_SUCCESS();
+    return 0 unless $pamh->pam_acct_mgmt == Authen::PAM::PAM_SUCCESS();
+    return 1;
+}
+
+sub form_fields ($body) {
+    my %f;
+    for my $pair ( split /&/, $body // '' ) {
+        my ( $k, $v ) = map { tr/+/ /; s/%([0-9A-Fa-f]{2})/chr hex $1/ger }
+          split /=/, $pair, 2;
+        $f{$k} = $v // '' if defined $k;
+    }
+    return \%f;
+}
+
+sub html_escape ($s) {
+    return $s =~ s/&/&amp;/gr =~ s/</&lt;/gr =~ s/>/&gt;/gr =~ s/"/&quot;/gr;
+}
+
+sub login_page ( $c, $code, $note ) {
+    my $n    = $note ? '<p class="note">' . html_escape($note) . '</p>' : '';
+    my $who  = html_escape($USERNAME);
+    my $on   = html_escape( hostname() );
+    my $page = <<"EOT";
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CCFE login</title><link rel="stylesheet" href="/ccfe-web.css"></head>
+<body><div id="app" class="login"><header><span>$who\@$on</span></header>
+<form method="post" action="/login"><div class="box">
+<h1>Login</h1>$n
+<label>User <input name="user" value="$who" autocomplete="username"></label>
+<label>Password <input name="password" type="password" autocomplete="current-password" autofocus></label>
+<button type="submit">Enter=Login</button>
+</div></form></div></body></html>
+EOT
+    return respond( $c, $code, $CTYPE{html}, $page );
+}
+
+sub send_file ( $c, $path, $ext ) {
+    open( my $fh, '<:raw', $path )
+      or return respond( $c, 404, 'text/plain', "not found\n" );
+    local $/ = undef;
+    my $data = <$fh>;
+    close $fh;
+    return respond( $c, 200, $CTYPE{$ext}, $data );
+}
+
+# An action is answered once the screen it leads to is known, or after a
+# short wait when it leads to none.
+sub start_wait ( $c, $build ) {
+    $c->{wait} = { until => time + $SETTLE_SECS, build => $build };
+    return;
+}
+
+sub finish_wait ($c) {
+    my $w = delete $c->{wait} or return;
+    $w->{build}->();
+    return;
+}
+
+# ---- the assistant's interface (Model Context Protocol over HTTP) --------
+
+my @MCP_TOOLS = (
+    {
+        name        => 'screen',
+        description =>
+          'Read the screen the person and you are both looking at: '
+          . 'a menu (items, the selected one), a form (fields and their values), a '
+          . 'list to choose from, a question, a message, the output of a command, '
+          . 'or "console" when a program has the terminal.',
+        inputSchema => { type => 'object', properties => {} },
+    },
+    {
+        name        => 'fill',
+        description =>
+          'Fill in fields of the form on the screen, by field id, and '
+          . 'optionally submit it. A boolean field takes YES or NO. Nothing runs '
+          . 'until the form is submitted. Returns the screen afterwards.',
+        inputSchema => {
+            type       => 'object',
+            properties => {
+                values => {
+                    type                 => 'object',
+                    additionalProperties => { type => 'string' }
+                },
+                submit => { type => 'boolean' },
+            },
+            required => ['values'],
+        },
+    },
+    {
+        name        => 'select',
+        description =>
+          'Choose item number INDEX (from 0) of the menu or list on the screen, '
+          . 'as if the person moved to it and pressed Enter. Returns the next screen.',
+        inputSchema => {
+            type       => 'object',
+            properties => { index => { type => 'integer', minimum => 0 } },
+            required   => ['index'],
+        },
+    },
+    {
+        name        => 'press',
+        description =>
+          'Press keys, in order. Names: Enter, Tab, Up, Down, Left, Right, '
+          . 'Home, End, PageUp, PageDown, Backspace, Delete, F1..F12, ^C, M-x, or one '
+          . 'character. The key bar of each screen says what its keys do. Returns the next screen.',
+        inputSchema => {
+            type       => 'object',
+            properties =>
+              { keys => { type => 'array', items => { type => 'string' } } },
+            required => ['keys'],
+        },
+    },
+    {
+        name        => 'type',
+        description =>
+          'Type text into the field the cursor is in. Returns the screen afterwards.',
+        inputSchema => {
+            type       => 'object',
+            properties => { text => { type => 'string' } },
+            required   => ['text'],
+        },
+    },
+);
+
+sub mcp_result ( $c, $id, $result ) {
+    return respond_json( $c, 200,
+        { jsonrpc => '2.0', id => $id, result => $result } );
+}
+
+sub mcp_tool_text ( $c, $id, $text, $is_error = 0 ) {
+    return mcp_result(
+        $c, $id,
+        {
+            content => [ { type => 'text', text => $text } ],
+            isError => $is_error ? JSON::PP::true : JSON::PP::false,
+        }
+    );
+}
+
+sub mcp ( $c, $req ) {
+    my $msg = eval { $JSON->decode( $req->{body} ) };
+    return respond_json(
+        $c, 400,
+        {
+            jsonrpc => '2.0',
+            id      => undef,
+            error   => { code => -32700, message => 'not a JSON-RPC request' }
+        }
+    ) unless ref $msg eq 'HASH';
+    my ( $id, $method ) = ( $msg->{id}, $msg->{method} // '' );
+    return respond( $c, 202, 'text/plain', '' ) unless defined $id;
+
+    if ( $method eq 'initialize' ) {
+        return mcp_result(
+            $c, $id,
+            {
+                protocolVersion => $msg->{params}{protocolVersion}
+                  // '2025-03-26',
+                capabilities => { tools => {} },
+                serverInfo   => { name  => 'ccfe-web', version => $VERSION },
+                instructions =>
+                  'You share one CCFE session with a person: menus '
+                  . 'and forms that run commands on this machine. Read the screen '
+                  . 'before you act, and act as the person asks.',
+            }
+        );
+    }
+    return mcp_result( $c, $id, {} ) if $method eq 'ping';
+    return mcp_result( $c, $id, { tools => \@MCP_TOOLS } )
+      if $method eq 'tools/list';
+    if ( $method eq 'tools/call' ) {
+        my $tool = $msg->{params}{name} // '';
+        my $args = $msg->{params}{arguments};
+        $args = {} unless ref $args eq 'HASH';
+        my $show =
+          sub { mcp_tool_text( $c, $id, $JSON->encode( state_doc() ) ) };
+        return $show->() if $tool eq 'screen';
+        my $in =
+            $tool eq 'select' ? { select => $args->{index} }
+          : $tool eq 'press'  ? { keys => $args->{keys} }
+          : $tool eq 'type'   ? { text => $args->{text} }
+          : $tool eq 'fill'   ? {
+            form => { set => $args->{values} },
+            ( $args->{submit} ? ( key => 'Enter' ) : () )
+          }
+          : undef;
+        return mcp_tool_text( $c, $id, "no tool named \"$tool\"", 1 )
+          unless $in;
+        my ( $ok, $err ) = do_input($in);
+        return mcp_tool_text( $c, $id, $err, 1 ) unless $ok;
+        return start_wait( $c, $show );
+    }
+    return respond_json(
+        $c, 200,
+        {
+            jsonrpc => '2.0',
+            id      => $id,
+            error   => { code => -32601, message => "no method \"$method\"" }
+        }
+    );
+}
+
+# ---- routes --------------------------------------------------------------
+
+sub too_many_fails ($peer) {
+    my $now = time;
+    my $f   = $fails{$peer} //= [];
+    @{$f} = grep { $now - $_ < $FAIL_WINDOW } @{$f};
+    return @{$f} >= $FAIL_LIMIT ? 1 : 0;
+}
+
+sub handle ( $c, $req ) {
+    my ( $m, $path ) = @{$req}{qw(method path)};
+
+    # Open to anyone: the stylesheet (the login page uses it) and the login.
+    return send_file( $c, "$web_dir/ccfe-web.css", 'css' )
+      if $m eq 'GET' and $path eq '/ccfe-web.css';
+    if ( $path eq '/login' ) {
+        return redirect( $c, '/' )       if $auth ne 'pam';
+        return login_page( $c, 200, '' ) if $m eq 'GET';
+        return respond( $c, 405, 'text/plain', '' ) unless $m eq 'POST';
+        return login_page( $c, 429,
+            'Too many failed logins. Wait five minutes.' )
+          if too_many_fails( $c->{peer} );
+        my $f = form_fields( $req->{body} );
+        if ( pam_ok( $f->{user}, $f->{password} ) ) {
+            return redirect( $c, '/', cookie_line( new_login() ) );
+        }
+        push @{ $fails{ $c->{peer} } }, time;
+        return login_page( $c, 401, 'Login refused.' );
+    }
+    if (    $auth eq 'key'
+        and $m eq 'GET'
+        and $path eq '/'
+        and ( $req->{query} // '' ) =~ /(?:^|&)key=([0-9a-f]+)/ )
+    {
+        return respond( $c, 403, 'text/plain', "wrong key\n" )
+          unless $1 eq $start_key;
+        return redirect( $c, '/', cookie_line( new_login() ) );
+    }
+
+    my $who = who($req);
+    if ( !$who ) {
+        return redirect( $c, '/login' )
+          if $auth eq 'pam'
+          and $m eq 'GET'
+          and $path eq '/';
+        return respond( $c, 401, 'text/plain',
+            $auth eq 'key'
+            ? "open the address with the key printed when $ME started\n"
+            : "log in first\n" );
+    }
+
+    if ( $m eq 'GET' ) {
+        return send_file( $c, "$web_dir/index.html",  'html' ) if $path eq '/';
+        return send_file( $c, "$web_dir/ccfe-web.js", 'js' )
+          if $path eq '/ccfe-web.js';
+        if ( $path =~ m{^/xterm/(xterm\.(js|css))$} ) {
+            my ( $file, $ext ) = ( $1, $2 );
+            my ($found) = grep { -f } map { "$_/$file" } @XTERM_DIRS;
+            return $found
+              ? send_file( $c, $found, $ext )
+              : respond( $c, 404, 'text/plain', "xterm.js is not installed\n" );
+        }
+        return respond_json( $c, 200, state_doc() ) if $path eq '/screen';
+        if ( $path eq '/events' ) {
+            $c->{sse} = 1;
+            $c->{out} .= join "\r\n",
+              'HTTP/1.1 200 OK',
+              'Content-Type: text/event-stream',
+              'Cache-Control: no-store',
+              'X-Accel-Buffering: no',
+              'Connection: close', '', '';
+            my $hello = {
+                user     => $USERNAME,
+                host     => hostname(),
+                instance => $name,
+                cols     => $opt{cols},
+                rows     => $opt{rows},
+            };
+            $c->{out} .=
+              "event: hello\ndata: " . $JSON->encode($hello) . "\n\n";
+            $c->{out} .=
+              "event: term\ndata: " . encode_base64( $S{term}, '' ) . "\n\n"
+              if length( $S{term} // '' );
+            $c->{out} .=
+              "event: screen\ndata: " . $JSON->encode( state_doc() ) . "\n\n";
+            return;
+        }
+        return respond( $c, 404, 'text/plain', "not found\n" );
+    }
+    return respond( $c, 405, 'text/plain', '' ) unless $m eq 'POST';
+
+    # A page of another site cannot set this header on a request it makes a
+    # browser send here, so a person's login cannot be borrowed.
+    return respond( $c, 403, 'text/plain', "missing X-CCFE header\n" )
+      if $who eq 'person' and !defined $req->{hdr}{'x-ccfe'};
+
+    if ( $path eq '/input' ) {
+        my $in = eval { $JSON->decode( $req->{body} ) };
+        my ( $ok, $err ) = do_input($in);
+        return respond_json( $c, 400, { ok => JSON::PP::false, error => $err } )
+          unless $ok;
+        my $done = sub { respond_json( $c, 200, state_doc() ) };
+        return ref $in eq 'HASH'
+          && $in->{wait} ? start_wait( $c, $done ) : $done->();
+    }
+    return mcp( $c, $req ) if $path eq '/mcp';
+    if ( $path eq '/pair' and $who eq 'person' ) {
+        my $key = random_token();
+        $pairs{$key} = { made => time };
+        return respond_json( $c, 200, { key => $key } );
+    }
+    if ( $path eq '/unpair' and $who eq 'person' ) {
+        %pairs = ();
+        return respond_json( $c, 200, { ok => JSON::PP::true } );
+    }
+    return respond( $c, 404, 'text/plain', "not found\n" );
+}
+
+# Take complete requests out of what a connection has sent so far.
+sub parse_requests ($c) {
+    while ( !$c->{sse} and !$c->{wait} ) {
+        my $end = index( $c->{in}, "\r\n\r\n" );
+        if ( $end < 0 ) {
+            return drop($c) if length( $c->{in} ) > 65536;
+            return;
+        }
+        my ( $first, @hl ) = split /\r\n/, substr( $c->{in}, 0, $end );
+        my ( $method, $target ) =
+          ( $first // '' ) =~ m{^([A-Z]+) (/\S*) HTTP/1\.[01]$}
+          or return drop($c);
+        my %hdr;
+        for (@hl) {
+            my ( $k, $v ) = /^([^:\s]+):\s*(.*)$/ or next;
+            $hdr{ lc $k } = $v;
+        }
+        my $len = $hdr{'content-length'} // 0;
+        return drop($c) unless $len =~ /^[0-9]+$/;
+        if ( $len > $BODY_LIMIT ) {
+            respond( $c, 413, 'text/plain', '' );
+            $c->{closing} = 1;
+            return;
+        }
+        return if length( $c->{in} ) < $end + 4 + $len;
+        my $body = substr( $c->{in}, $end + 4, $len );
+        substr( $c->{in}, 0, $end + 4 + $len ) = '';
+        my ( $path, $query ) = split /\?/, $target, 2;
+        handle(
+            $c,
+            {
+                method => $method,
+                path   => $path,
+                query  => $query,
+                hdr    => \%hdr,
+                body   => $body
+            }
+        );
+    }
+    return;
+}
+
+sub tls_want ($dir) {
+    no warnings 'once';
+    return $IO::Socket::SSL::SSL_ERROR == (
+        $dir eq 'read'
+        ? IO::Socket::SSL::SSL_WANT_READ()
+        : IO::Socket::SSL::SSL_WANT_WRITE()
+    );
+}
+
+sub client_accept () {
+    my $sock = $listener->accept or return;
+    $sock->blocking(0);
+    my $c = {
+        sock => $sock,
+        id   => fileno($sock),
+        in   => '',
+        out  => '',
+        peer => eval { $sock->peerhost } // '?',
+    };
+    if ($tls) {
+        IO::Socket::SSL->start_SSL( $sock, %tls_args ) or return close $sock;
+        $c->{handshake} = 1;
+    }
+    $clients{ $c->{id} } = $c;
+    $sel->add($sock);
+    return;
+}
+
+sub client_handshake ($c) {
+    if ( $c->{sock}->accept_SSL ) {
+        delete $c->{handshake};
+        delete $c->{hs_write};
+        return;
+    }
+    return ( $c->{hs_write} = 0 ) if tls_want('read');
+    return ( $c->{hs_write} = 1 ) if tls_want('write');
+    return drop($c);
+}
+
+sub client_readable ($c) {
+    return client_handshake($c) if $c->{handshake};
+    while (1) {
+        my $n = sysread( $c->{sock}, my $buf, 65536 );
+        if ( !defined $n ) {
+            return
+                 if $!{EAGAIN}
+              or $!{EINTR}
+              or ( $tls and ( tls_want('read') or tls_want('write') ) );
+            return drop($c);
+        }
+        return drop($c) if $n == 0;
+        $c->{in} .= $buf;
+        last unless $tls and $c->{sock}->pending;
+    }
+    return parse_requests($c);
+}
+
+sub client_writable ($c) {
+    return client_handshake($c) if $c->{handshake};
+    return unless length $c->{out};
+    my $n = syswrite( $c->{sock}, $c->{out} );
+    if ( !defined $n ) {
+        return
+             if $!{EAGAIN}
+          or $!{EINTR}
+          or ( $tls and ( tls_want('read') or tls_want('write') ) );
+        return drop($c);
+    }
+    substr( $c->{out}, 0, $n ) = '';
+    return drop($c) if !length $c->{out} and $c->{closing};
+    return;
+}
+
+# ---- main loop -----------------------------------------------------------
+
+$SIG{PIPE} = 'IGNORE';
+my $stop = 0;
+$SIG{INT} = $SIG{TERM} = sub { $stop = 1 };
+
+session_start();
+
+my $scheme = $tls         ? 'https'   : 'http';
+my $shown  = $host =~ /:/ ? "[$host]" : $host;
+print "$ME: \"$name\" for $USERNAME at $scheme://$shown:$port/"
+  . ( defined $start_key ? "?key=$start_key" : '' ) . "\n";
+print "$ME: login with the system password of $USERNAME\n" if $auth eq 'pam';
+STDOUT->flush;
+
+while ( !$stop ) {
+    my $wsel = IO::Select->new(
+        (
+            map  { $_->{sock} }
+            grep { length $_->{out} or $_->{hs_write} } values %clients
+        ),
+        ( $S{state} eq 'running' && length $S{inq} ? $S{master} : () ),
+    );
+    my ( $rd, $wr ) = IO::Select->select( $sel, $wsel, undef, 0.5 );
+    for my $fh ( @{ $wr // [] } ) {
+        if ( $S{state} eq 'running' and $fh == $S{master} ) {
+            pty_flush();
+            next;
+        }
+        my $c = $clients{ fileno($fh) // -1 } or next;
+        client_writable($c);
+    }
+    for my $fh ( @{ $rd // [] } ) {
+        if ( $fh == $listener ) { client_accept(); next }
+        if ( $S{state} eq 'running'
+            and grep { defined and $fh == $_ } @S{qw(master mirror)} )
+        {
+            session_readable($fh);
+            next;
+        }
+        my $c = $clients{ fileno($fh) // -1 } or next;
+        client_readable($c);
+    }
+    my $now = time;
+    for my $c ( values %clients ) {
+        finish_wait($c)    if $c->{wait} and $now >= $c->{wait}{until};
+        parse_requests($c) if length $c->{in} and !$c->{wait} and !$c->{sse};
+        drop($c)           if length( $c->{out} ) > $OUT_LIMIT;
+    }
+}
+
+if ( $S{state} eq 'running' ) {
+    kill 'HUP', $S{pid};
+    waitpid( $S{pid}, 0 );
+}
+exit 0;
+
+__END__
+
+=head1 NAME
+
+ccfe-web - CCFE in a browser, with an interface for an assistant
+
+=head1 SYNOPSIS
+
+    ccfe-web [--listen ADDR:PORT] [--auth pam|key] [NAME [ARGS...]]
+
+=head1 DESCRIPTION
+
+Runs the CCFE instance C<NAME> on a pseudo-terminal and serves it as a page.
+Menus, forms and command output are drawn from the description each screen
+publishes; a program that takes the terminal is shown in a terminal pane.
+See L<ccfe-web(1)>.
+
+=cut

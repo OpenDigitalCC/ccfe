@@ -17,7 +17,7 @@ package CCFE::Lint;
 use v5.36;
 use CCFE::Action ();
 
-our $VERSION = '3.0';
+our $VERSION = '3.1';
 
 # The sources a list_cmd may name (json(...) has its own check in the parser).
 my %LIST_SOURCE = map { $_ => 1 } qw( command const );

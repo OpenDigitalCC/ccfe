@@ -18,7 +18,7 @@ package CCFE::Capture;
 
 use v5.36;
 
-our $VERSION = '3.0';
+our $VERSION = '3.1';
 
 # feed($carry, $chunk) -> (\@lines, $carry)
 # $carry is the unfinished line so far ('' when there is none).

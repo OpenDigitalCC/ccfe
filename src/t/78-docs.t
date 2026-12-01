@@ -145,8 +145,8 @@ is_deeply( \@missing, [], 'every path the README names exists' )
 SKIP: {
     my $groff = `command -v groff 2>/dev/null`;
     chomp $groff;
-    skip 'groff is not installed', 6 unless $groff;
-    for my $page (qw(ccfe.1 ccfe-gen.1 ccfe.conf.5 ccfe_form.5 ccfe_menu.5 ccfe_help.5))
+    skip 'groff is not installed', 7 unless $groff;
+    for my $page (qw(ccfe.1 ccfe-gen.1 ccfe-web.1 ccfe.conf.5 ccfe_form.5 ccfe_menu.5 ccfe_help.5))
     {
         my $out = `groff -t -man -ww -Tutf8 -z "$src/man/$page" 2>&1`;
         is( $out, '', "$page renders without a groff warning" );

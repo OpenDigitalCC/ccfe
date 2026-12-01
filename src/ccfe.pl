@@ -70,6 +70,7 @@ use CCFE::Context  ();    # explicit run-state container
 use CCFE::Capture  ();    # pure line assembly + wait-status decoding
 use CCFE::Filter   ();    # run: output filter (json built-in, or a command)
 use CCFE::SaveFile ();    # the output browser's symlink-safe save
+use CCFE::Mirror   ();    # each screen described as JSON for ccfe-web
 use FindBin ();    # to locate the program at runtime (see the path block below)
 
 # This legacy script predates `use strict`.  Its package
@@ -203,8 +204,8 @@ our $HAVE_CHARWIDTH = eval { require Text::CharWidth; 1 };
 # rather than scattered package globals; see docs/history/M7-CTX-PLAN.md.
 our $ctx = CCFE::Context::new();
 
-$VERSION      = '3.0';
-$VERSION_DATE = '12/06/2026';
+$VERSION      = '3.1';
+$VERSION_DATE = '01/12/2026';
 $VERSION_YEAR = '2009, 2026';
 
 # Install paths are resolved at runtime from this program's own location, so
@@ -369,6 +370,10 @@ $SR_BUFF_SIZE = 512;
 # read_key() has translated the chord.  Well above every
 # real ncurses keycode (KEY_MAX is ~0777) so it can never collide.
 $SYNTH_KEY_BASE = 0x10000000;
+
+# What read_key returns when the follower of a mirrored session (ccfe-web) has
+# sent a command in place of keys: choose this item, set these fields.
+our $MIRROR_KEY = $SYNTH_KEY_BASE + 0x1000;
 
 # Menus/forms: system objects dir, then the user's XDG data dir, then the
 # legacy ~/.ccfe.  Config: system etc, then XDG config, then legacy.
@@ -1382,9 +1387,134 @@ sub init_footer {
     }
 }
 
+# ---- screen mirror (see CCFE::Mirror) ------------------------------------
+#
+# Each screen describes itself before it waits for a key.  These helpers build
+# the parts every screen shares; they cost nothing when no mirror is open.
+
+# The key bar of a screen: the functions that have a key and a label, as the
+# footer shows them.
+sub mirror_keys (@fns) {
+    my @bar;
+    for my $fn (@fns) {
+        my $k = $ctx->{cfg}{keys}{$fn};
+        next unless ref $k eq 'HASH' and $k->{label} and $k->{key};
+        push @bar, { fn => $fn, key => $k->{key}, label => $k->{label} };
+    }
+    return \@bar;
+}
+
+# Publish one screen description.
+sub mirror_screen ( $kind, %data ) {
+    return unless CCFE::Mirror::active();
+    $ctx->{state}{mirror_last} = $kind;
+
+    # Menu lines carry the padding the curses layout draws them with.
+    $data{title} =~ s/^\s+|\s+$//g if defined $data{title};
+    CCFE::Mirror::publish(
+        {
+            screen     => $kind,
+            instance   => $CALLNAME,
+            restricted => $ctx->{cfg}{RESTRICTED} ? 1 : 0,
+            %data
+        }
+    );
+    return;
+}
+
+# The terminal is handed to something a description cannot cover: a program
+# run by system: or exec:, the shell, or a screen that has no description yet.
+sub mirror_console ($what) {
+    return mirror_screen( 'console', what => $what );
+}
+
+# A command from the follower arrives on the terminal as ESC ] ccfe ; BASE64
+# BEL, the base64 being a JSON object.  It is accepted only while a mirror is
+# open, which only the process that started this one can arrange.  The object
+# is kept for the screen loop that asked for a key, and that loop is told by
+# the key code it gets back.  Anything malformed is an empty command.
+sub mirror_read_command ($win) {
+    my $buf = '';
+    while ( length($buf) < 1_000_000 ) {
+        my $c = getch($win);
+        last       if !defined $c or "$c" eq "\a" or "$c" eq '-1';
+        $buf .= $c if length("$c") == 1;
+    }
+    my $cmd;
+    if ( $buf =~ /^ccfe;([A-Za-z0-9+\/=]*)$/ ) {
+        require MIME::Base64;
+        require JSON::PP;
+        $cmd =
+          eval { JSON::PP->new->decode( MIME::Base64::decode_base64($1) ) };
+    }
+    $ctx->{state}{mirror_cmd} = ref $cmd eq 'HASH' ? $cmd : {};
+    return $MIRROR_KEY;
+}
+
+sub mirror_taken () {
+    return delete( $ctx->{state}{mirror_cmd} ) // {};
+}
+
+# A whole number below $count, or nothing.
+sub mirror_index ( $n, $count ) {
+    return undef
+      unless defined $n
+      and !ref $n
+      and $n =~ /^[0-9]+$/
+      and $n < $count;
+    return $n + 0;
+}
+
+# One form field as the mirror describes it.  The value of a hidden field
+# (a password) is never sent.
+sub mirror_field ($f) {
+    my $label = ( $f->{label} // '' ) =~ s/^\s+|\s+$//gr;
+    return { sep => 1, label => $label } if ( $f->{type} // 0 ) & $SEPARATOR;
+    my $v = ( field_buffer( $f->{ptr}, 0 ) // '' ) =~ s/\s+$//r;
+    $v =~ s/^\s+// if $f->{type} & $BOOLEAN;
+    return {
+        id       => $f->{id},
+        label    => $label,
+        type     => field_type_name( $f->{type} ),
+        nullable => $f->{type} == $NULLBOOLEAN ? 1     : 0,
+        value    => $f->{hidden}               ? undef : $v,
+        hidden   => $f->{hidden}               ? 1     : 0,
+        enabled  => $f->{enabled}              ? 1     : 0,
+        required => $f->{required}             ? 1     : 0,
+        changed  => $f->{changed}              ? 1     : 0,
+        list     => $f->{list_cmd}             ? 1     : 0,
+        len      => $f->{len},
+    };
+}
+
+# The value a follower set for a field, held to what the keyboard would have
+# let into it: the characters the field's type takes, upper case for an
+# upper-case field, YES or NO for a boolean.  Returns undef for a value the
+# field cannot hold at all.
+sub mirror_field_value ( $f, $v ) {
+    return undef if !defined $v or ref $v;
+    my $t = $f->{type};
+    if ( $t & $BOOLEAN ) {
+        $v = uc( $v =~ s/^\s+|\s+$//gr );
+        return undef
+          unless $v eq $BFIELD_YES
+          or $v eq $BFIELD_NO
+          or ( $v eq $BFIELD_NULL and $t == $NULLBOOLEAN );
+        return ralign( $v, $BOOLEAN_FIELD_SIZE );
+    }
+    $v =~ s/[^\x20-\x7e]//g;
+    if    ( $t == $UCSTRING ) { $v = uc $v }
+    elsif ( $t == $NUMERIC )  { $v =~ s/[^0-9\-+,.]//g }
+    elsif ( $t == $INTEGER ) {
+        $v = ( $v =~ /^\s*(-?)/ )[0] . ( $v =~ s/[^0-9]//gr );
+    }
+    return $v;
+}
+
 sub call_shell {
     my ( $prompt, $prev_cwd );
 
+    mirror_console('shell');
     $prev_cwd = getcwd();
     chdir $ENV{HOME};
     $prompt = sprintf( "%s%s ", $CALLNAME, $> ? '$' : '#' );
@@ -1401,6 +1531,7 @@ sub call_system {
     my ( $wait_key, $cmd ) = @_;
 
     my ($res);
+    mirror_console('system');
     def_prog_mode();
     endwin();
     my $prev_path = $ENV{PATH};
@@ -1481,6 +1612,12 @@ sub disp_msg {
         $MSG_WIN_BMSG );
     chgat( $win, 3, 1, $width + 2, $bottom_attr, 0, 0 );
     refresh($win);
+    mirror_screen(
+        'message',
+        title => $title,
+        text  => $msg,
+        hint  => $MSG_WIN_BMSG
+    );
     $ch = getch($win);
     del_panel($panel);
     delwin($win);
@@ -1612,6 +1749,13 @@ sub ask_string {
 
     curs_set($ON) if $ctx->{cfg}{HIDE_CURSOR};
     while (1) {
+        mirror_screen(
+            'prompt',
+            title  => $title,
+            prompt => $prompt,
+            value  => ( field_buffer( $fp[1], 0 ) // '' ) =~ s/\s+$//r,
+            keys   => mirror_keys(qw(back exit do)),
+        ) if CCFE::Mirror::active();
         $ch = getch($win);
         if ( $ch == KEY_LEFT ) {
             form_driver( $cform, REQ_LEFT_CHAR );
@@ -3090,6 +3234,10 @@ sub read_key ($win) {
         nodelay( $win, 1 );
         my $n = getch($win);
         nodelay( $win, 0 );
+        return mirror_read_command($win)
+          if defined $n
+          and "$n" eq ']'
+          and CCFE::Mirror::active();
         if (    defined $n
             and "$n" ne '-1'
             and length("$n") == 1
@@ -3720,7 +3868,36 @@ sub do_menu {
             disp_page( $win, item_index( current_item($cmenu) ) + 1,
                 item_count($cmenu), 'menu', $menuname );
 
+            mirror_screen(
+                'menu',
+                name  => $menuname,
+                title => $title,
+                top   => [ @{ $menu{top} } ],
+                sel   => item_index( current_item($cmenu) ),
+                keys  => mirror_keys(@MSKeys),
+                items => [
+                    map {
+                        {
+                            id    => $_->{id},
+                            descr => $_->{descr} =~ s/^\s+|\s+$//gr,
+                            verb  => $_->{action}
+                            ? CCFE::Action::parse( $_->{action} )->{verb}
+                            : undef,
+                        }
+                    } @{ $menu{items} }
+                ],
+            ) if CCFE::Mirror::active();
+
             $ch = read_key($win);
+            if ( $ch == $MIRROR_KEY ) {
+
+                # The follower chose an item: go to it and act as Enter does.
+                my $n = mirror_index( mirror_taken()->{select},
+                    scalar @{ $menu{items} } );
+                next unless defined $n;
+                set_current_item( $cmenu, $menu{items}[$n]{ptr} );
+                $ch = "\r";
+            }
             if ( $MOUSE_ON and $ch == KEY_MOUSE ) {
 
                 # Point at a menu item: a left click moves the selection to the
@@ -4114,7 +4291,45 @@ sub do_list {
         addstr( $mwin, $title_y + 1, $LW_COLS - length($pos_msg) - 1,
             $pos_msg );
         move( $mwin, $saveY, $saveX );
+        mirror_screen(
+            'list',
+            title => $title,
+            type  => $type,
+            top   => [@top_msg],
+            cur   => $cur_idx,
+            keys  => mirror_keys(@lw_keys),
+            items => [
+                map {
+                    {
+                        name  => $items[$_]{name},
+                        descr => $items[$_]{descr} // '',
+                        on    => item_value( $il[$_] ) ? 1 : 0,
+                    }
+                } 0 .. $#il
+            ],
+        ) if CCFE::Mirror::active();
         my $ch = read_key($mwin);
+        if ( $ch == $MIRROR_KEY ) {
+
+            # The follower chose: one item of a single-value or display list,
+            # or the whole set of marked items of a multi-value one.  Either
+            # way the list then closes as Enter closes it.
+            my $cmd = mirror_taken();
+            if ( $type eq 'multi-val' ) {
+                next unless ref $cmd->{pick} eq 'ARRAY';
+                my %want = map { $_ => 1 }
+                  grep { defined }
+                  map { mirror_index( $_, scalar @il ) } @{ $cmd->{pick} };
+                set_item_value( $il[$_], $want{$_} ? $YES : $NO ) for 0 .. $#il;
+                $nselected = scalar keys %want;
+            }
+            else {
+                my $n = mirror_index( $cmd->{select}, scalar @il );
+                next unless defined $n;
+                set_current_item( $cmenu, $il[$n] );
+            }
+            $ch = "\r";
+        }
 
         if ( $ch == KEY_UP ) {
             menu_driver( $cmenu, REQ_UP_ITEM );
@@ -5689,7 +5904,60 @@ sub do_form {
                     0, $ctx->{cfg}{fval_delim}[1] );
             }
 
+            mirror_screen(
+                'form',
+                name   => $formname,
+                title  => $title,
+                top    => [ @{ $form{top} } ],
+                page   => form_page($cform) + 1,
+                pages  => $npages,
+                cur    => int( field_index( current_field($cform) ) / 7 ),
+                keys   => mirror_keys(@FSKeys),
+                fields => [ map { mirror_field($_) } @{ $form{fields} } ],
+            ) if CCFE::Mirror::active();
             $ch = read_key($win);
+            if ( $ch == $MIRROR_KEY ) {
+
+                # The follower filled fields in.  Each value goes into its
+                # field as if it had been typed there: the field becomes the
+                # current one, takes the value, and is checked for a change.
+                # `focus` then names the field to stand on, so that a key sent
+                # next (the list key, Enter) applies to it.
+                my $cmd = mirror_taken();
+                my $set = ref $cmd->{set} eq 'HASH' ? $cmd->{set} : {};
+                my $n   = scalar @{ $form{fields} };
+                my $go  = sub ($i) {
+                    $set_field_attr->();
+                    set_current_field( $cform, $form{fields}[$i]{ptr} );
+                    $set_field_active_attr->();
+                    return;
+                };
+                for my $i (
+                    sort { $a <=> $b }
+                    grep { defined } map { mirror_index( $_, $n ) } keys %{$set}
+                  )
+                {
+                    my $f = $form{fields}[$i];
+                    next if !$f->{enabled} or $f->{type} & $SEPARATOR;
+                    my $v = mirror_field_value( $f, $set->{$i} );
+                    next unless defined $v;
+                    $go->($i);
+                    set_field_buffer( $f->{ptr}, 0, $v );
+                    $check_val_changes->();
+                }
+                my $focus = mirror_index( $cmd->{focus}, $n );
+                $go->($focus)
+                  if defined $focus
+                  and $form{fields}[$focus]{enabled}
+                  and !( $form{fields}[$focus]{type} & $SEPARATOR );
+                form_driver( $cform, REQ_END_LINE );
+                redraw_form_page( $cform, $win );
+                disp_page( $win, form_page($cform) + 1,
+                    $npages, 'form', $formname );
+                touchwin($win);
+                refresh($win);
+                next;
+            }
 
             if ( $ch == KEY_UP or $ch == KEY_DOWN ) {
                 $set_field_attr->();
@@ -6210,6 +6478,8 @@ sub capture_output ( $cmd, $mwin, $argv_wanted = 0 ) {
         $ctx->{state}{pad_lines} +=
           length($s) ? round( length($s) / $COLS + .5 ) : 1;
         print $tmpfh "$src:$s\n";
+        CCFE::Mirror::publish( { event => 'line', src => $src, text => $s } )
+          if CCFE::Mirror::active();
         trace( "$src:$s", $LOG_ACTION_OUT );
         $count{$src}++;
         return;
@@ -6434,6 +6704,12 @@ sub run_browse {
     my $save_crsr = curs_set($OFF);
     curs_set($ON);
 
+    mirror_screen(
+        'running',
+        title  => $title,
+        status => $RB_RUNNING_MSG,
+        keys   => mirror_keys('int')
+    );
     ( $out_lines, $err_lines, $start_time, $end_time ) =
       capture_output( $cmd, $mwin, $argv_wanted );
     $exec_time = $end_time - $start_time;
@@ -6543,7 +6819,39 @@ sub run_browse {
     $npages        = round( $ctx->{state}{pad_lines} / $mwinr +
           ( $ctx->{state}{pad_lines} % $mwinr ? .5 : 0 ) );
     $py = 0;
+
+    # The whole of a view goes to the mirror once, when it is first shown and
+    # again when the other view is chosen; moving about in it sends nothing.
+    my $mirrored      = '';
+    my $mirror_output = sub {
+        return unless CCFE::Mirror::active();
+        return
+          if $mirrored eq $shown
+          and ( $ctx->{state}{mirror_last} // '' ) eq 'output';
+        $mirrored = $shown;
+        my @out;
+        seek( $tmpfh, 0, 0 );
+        while ( defined( my $l = <$tmpfh> ) ) {
+            chomp $l;
+            push @out, [ split /:/, $l, 2 ];
+        }
+        mirror_screen(
+            'output',
+            title  => $title,
+            status => rb_status_text(),
+            es     => $ctx->{state}{child_es},
+            stdout => $out_lines,
+            stderr => $err_lines,
+            time   => sprintf( '%02d:%02d:%02d', $exec_hh, $exec_mm, $exec_ss ),
+            view   => $shown,
+            filtered => $views{filtered} ? 1 : 0,
+            lines    => \@out,
+            keys     => mirror_keys(@rs_keys),
+        );
+        return;
+    };
     while (1) {
+        $mirror_output->();
         $pg = round( ( $py + 1 ) / $mwinr + ( ( $py + 1 ) % $mwinr ? .5 : 0 ) );
         disp_page( $hwin, $pg, $npages, 'browser', '' );
         refresh($hwin);
@@ -7328,6 +7636,10 @@ $ENV{ESCDELAY} = '25' unless defined $ENV{ESCDELAY} and $ENV{ESCDELAY} ne '';
 initscr;
 $CURSES_ACTIVE = $YES;
 
+# A parent that follows the session (ccfe-web) passed a descriptor for the
+# screen descriptions; without one this does nothing.
+CCFE::Mirror::open_from_env();
+
 # Once curses owns the screen, route Perl warnings to the log file rather than
 # STDERR, where they would print over the display.  (`use warnings` surfaces uninitialized-value notices on edge paths; they are
 # harmless to behaviour but must not corrupt the TUI.)  Before initscr / in the headless
@@ -7597,6 +7909,7 @@ if ( $shcut_type = get_shortcut($shcut) ) {
         chdir "$ctx->{state}{SCREEN_DIR}";
         trace( "Changed CWD from $from_wdir to " . getcwd() );
         trace("exec \"$exec_args\"");
+        mirror_console('exec');
         if ( $ctx->{cfg}{RESTRICTED} ) {
 
             # Argv exec only: an empty argv, a refused program or a failed

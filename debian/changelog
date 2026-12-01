@@ -1,3 +1,27 @@
+ccfe (3.1) unstable; urgency=medium
+
+  * ccfe-web serves an instance as a web page: a menu is a list to click, a
+    form a page of fields, a pick-list a list to choose from, and the output
+    of a command scrolls with its exit status. It runs the ordinary ccfe on a
+    pseudo-terminal and draws the description each screen publishes, so every
+    action, the restricted mode and the log behave as on a console. system:,
+    exec: and the shell key are shown in a terminal pane (needs libjs-xterm).
+  * Login is the system password of the account, through PAM
+    (libauthen-pam-perl); any address but loopback is served over https only,
+    with a self-signed certificate made on first use (libio-socket-ssl-perl,
+    openssl). These are Recommends and are loaded only when ccfe-web needs
+    them.
+  * An assistant can share the person's session: a key made on the page gives
+    a Model Context Protocol endpoint (/mcp) and a JSON interface (/screen,
+    /input) onto the same screen.
+  * A systemd template, ccfe-web@ACCOUNT, runs it at boot; arguments in
+    /etc/ccfe/web/ACCOUNT.conf.
+  * ccfe: with CCFE_MIRROR_FD set by the process that starts it, each screen
+    is described as a line of JSON on that descriptor, and that process may
+    choose an item or fill in fields. Without it nothing changes.
+
+ -- CCFE maintainers <ccfedevel@gmail.com>  Tue, 01 Dec 2026 12:00:00 +0000
+
 ccfe (3.0) unstable; urgency=medium
 
   * Field values are shell-safe by default: %{ID} is substituted as one

@@ -8,7 +8,7 @@
 #   rpmbuild -ba packaging/rpm/ccfe.spec   # after placing a source tarball
 
 Name:           ccfe
-Version:        3.0
+Version:        3.1
 Release:        1%{?dist}
 Summary:        Curses Command Front-end
 License:        GPLv2+
@@ -19,6 +19,8 @@ BuildRequires:  perl
 Requires:       perl >= 5.36.0
 Requires:       perl-Curses
 Recommends:     perl(Text::CharWidth)
+Recommends:     perl(Authen::PAM)
+Recommends:     perl(IO::Socket::SSL)
 
 %description
 CCFE puts an interactive, screen-oriented front-end on command-line scripts
@@ -40,11 +42,13 @@ ln -sf ../lib/ccfe/bin/ccfe %{buildroot}%{_bindir}/ccfe
 ln -sf ../lib/ccfe/bin/ccfe-build %{buildroot}%{_bindir}/ccfe-build
 ln -sf ../lib/ccfe/bin/ccfe-login %{buildroot}%{_bindir}/ccfe-login
 ln -sf ../lib/ccfe/bin/ccfe-gen %{buildroot}%{_bindir}/ccfe-gen
+ln -sf ../lib/ccfe/bin/ccfe-web %{buildroot}%{_bindir}/ccfe-web
 # Man pages on the MANPATH.  Copied, not symlinked: rpm's man-page compression
 # would otherwise leave a dangling link to an uncompressed target.
 mkdir -p %{buildroot}%{_mandir}/man1 %{buildroot}%{_mandir}/man5
 cp %{buildroot}%{_prefix}/lib/ccfe/man/man1/ccfe.1 \
    %{buildroot}%{_prefix}/lib/ccfe/man/man1/ccfe-gen.1 \
+   %{buildroot}%{_prefix}/lib/ccfe/man/man1/ccfe-web.1 \
    %{buildroot}%{_mandir}/man1/
 cp %{buildroot}%{_prefix}/lib/ccfe/man/man5/ccfe.conf.5 \
    %{buildroot}%{_prefix}/lib/ccfe/man/man5/ccfe_form.5 \
@@ -63,8 +67,10 @@ ln -sf /etc/ccfe/ccfe.conf %{buildroot}%{_prefix}/lib/ccfe/etc/ccfe.conf
 %{_bindir}/ccfe-build
 %{_bindir}/ccfe-login
 %{_bindir}/ccfe-gen
+%{_bindir}/ccfe-web
 %{_mandir}/man1/ccfe.1*
 %{_mandir}/man1/ccfe-gen.1*
+%{_mandir}/man1/ccfe-web.1*
 %{_mandir}/man5/ccfe.conf.5*
 %{_mandir}/man5/ccfe_form.5*
 %{_mandir}/man5/ccfe_menu.5*
@@ -75,6 +81,12 @@ ln -sf /etc/ccfe/ccfe.conf %{buildroot}%{_prefix}/lib/ccfe/etc/ccfe.conf
 %doc README.MD
 
 %changelog
+* Tue Dec 01 2026 CCFE maintainers <ccfedevel@gmail.com> - 3.1-1
+- CCFE 3.1: ccfe-web serves an instance as a web page (menus, forms, lists
+  and command output as HTML, a terminal pane for system: and exec:), with a
+  system login, https and an interface for an assistant. ccfe publishes each
+  screen as JSON for it.
+
 * Fri Oct 23 2026 CCFE maintainers <ccfedevel@gmail.com> - 3.0-1
 - CCFE 3.0: shell-safe field substitution by default (%%r{} for raw),
   shell-free run(argv) and a restricted mode that is a real boundary, a

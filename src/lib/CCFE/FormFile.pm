@@ -29,7 +29,7 @@ use v5.36;
 use Text::Balanced qw(extract_bracketed);
 use CCFE::ListJSON ();
 
-our $VERSION = '3.0';
+our $VERSION = '3.1';
 
 my %SCALAR_BLOCK = (
     title  => 'title',

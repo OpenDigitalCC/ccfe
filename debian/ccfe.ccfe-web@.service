@@ -1,0 +1,18 @@
+[Unit]
+Description=CCFE in a browser for %i
+Documentation=man:ccfe-web(1)
+After=network.target
+
+[Service]
+User=%i
+WorkingDirectory=~
+# One line, CCFE_WEB_ARGS=..., with the arguments for this account; without
+# the file ccfe-web serves the default instance on 127.0.0.1:8017.
+Environment=CCFE_WEB_ARGS=
+EnvironmentFile=-/etc/ccfe/web/%i.conf
+ExecStart=/usr/bin/ccfe-web $CCFE_WEB_ARGS
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

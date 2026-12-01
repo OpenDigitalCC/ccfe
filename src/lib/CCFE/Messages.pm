@@ -11,7 +11,7 @@ package CCFE::Messages;
 
 use v5.36;
 
-our $VERSION = '3.0';
+our $VERSION = '3.1';
 
 # ID = "text" [# comment]: the text is non-quote, non-backslash characters or
 # a backslash plus any character.

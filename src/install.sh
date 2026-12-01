@@ -153,6 +153,12 @@ install ()
   chmod 755 $BINDIR/ccfe-login
   cp tools/ccfe-gen $BINDIR/ccfe-gen
   chmod 755 $BINDIR/ccfe-gen
+  cp tools/ccfe-web $BINDIR/ccfe-web
+  chmod 755 $BINDIR/ccfe-web
+
+  # The page ccfe-web serves; it finds them at bin/../share/ccfe/web.
+  mkdir -p $PREFIX/share/ccfe/web
+  cp web/index.html web/ccfe-web.css web/ccfe-web.js $PREFIX/share/ccfe/web/
 
   # CCFE's own Perl modules; ccfe finds them at bin/../lib/perl5 (see the
   # `use lib` in ccfe.pl).  Refreshed on update too, like the program itself.
@@ -206,7 +212,7 @@ install ()
   fi
 
   echo "Creating manpages..."
-  for mp in ccfe.1 ccfe-gen.1 ccfe_form.5 ccfe_menu.5 ccfe_help.5 ccfe.conf.5
+  for mp in ccfe.1 ccfe-gen.1 ccfe-web.1 ccfe_form.5 ccfe_menu.5 ccfe_help.5 ccfe.conf.5
   do
     mk_manpage $mp
   done

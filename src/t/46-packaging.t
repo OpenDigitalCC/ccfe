@@ -100,7 +100,7 @@ like( $owmk,  qr{\$\(LN\) \Q$conf\E }, 'OpenWrt leaves a symlink from the progra
 
 # ---- man pages reach the MANPATH in the rpm as well as the deb -----------
 
-for my $m (qw(man1/ccfe.1 man1/ccfe-gen.1 man5/ccfe.conf.5 man5/ccfe_form.5 man5/ccfe_menu.5 man5/ccfe_help.5)) {
+for my $m (qw(man1/ccfe.1 man1/ccfe-gen.1 man1/ccfe-web.1 man5/ccfe.conf.5 man5/ccfe_form.5 man5/ccfe_menu.5 man5/ccfe_help.5)) {
     like( $links, qr{^usr/lib/ccfe/man/\Q$m\E usr/share/man/\Q$m\E$}m, "deb links $m" );
     like( $spec, qr{\Q$m\E}, "rpm provides $m" );
 }

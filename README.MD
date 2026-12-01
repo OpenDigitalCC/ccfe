@@ -62,8 +62,8 @@ so you can just type `ccfe`. The tree under the prefix holds `bin/`, `etc/`,
 
 **From a package.** The `.deb`, the `.rpm`, the Alpine package and the OpenWrt
 package (recipes in `packaging/`, built packages in `dist/`) all stage the same
-tree under `/usr/lib/ccfe` and link `ccfe`, `ccfe-build`, `ccfe-gen` and
-`ccfe-login` into `/usr/bin` and the man pages into the man path. The system
+tree under `/usr/lib/ccfe` and link `ccfe`, `ccfe-build`, `ccfe-gen`,
+`ccfe-login` and `ccfe-web` into `/usr/bin` and the man pages into the man path. The system
 configuration is a real config file, `/etc/ccfe/ccfe.conf`, which upgrades leave
 alone (`/usr/lib/ccfe/etc/ccfe.conf` is a link to it); the system menus and
 forms are in `/usr/lib/ccfe/share/ccfe/objects/`.
@@ -168,6 +168,41 @@ made and nothing else: the paths are recorded in `NAME.instance` next to the
 config file, and the command refuses a record that names anything other than
 the instance's own paths. An object directory, config file or link that is
 already there and was not installed this way is never overwritten.
+
+## In a browser
+
+`ccfe-web` serves an instance as a web page, for people who do not use a
+console. A menu is a list to click, a form is a page of fields, a pick-list is
+a list to choose from, and the output of a command scrolls on the page with its
+exit status. It uses the same menu and form files, the same configuration and
+the same scripts; nothing is written twice.
+
+```sh
+ccfe-web                                   # the default instance, on 127.0.0.1:8017
+ccfe-web --listen 0.0.0.0:8017 ce-ops -R   # instance ce-ops, restricted, over https
+```
+
+It runs the ordinary `ccfe` on a pseudo-terminal and draws the description each
+screen publishes of itself, so every action does what it does on a console,
+restricted mode and the log included. A `system:` or `exec:` action and the
+shell key hand the terminal to a program; the page then shows a terminal pane
+(xterm.js, Debian package `libjs-xterm`) and returns to the menu when the
+program ends.
+
+- **Login** is the system password of the account that runs `ccfe-web`,
+  checked through PAM (`libauthen-pam-perl`). Without that module a one-time
+  key is printed at start, on a loopback address only.
+- **https** is used on any address other than loopback, with a self-signed
+  certificate made on first use (`libio-socket-ssl-perl`, `openssl`), or your
+  own with `--cert` and `--key`.
+- **At boot**, on Debian: `systemctl enable --now ccfe-web@ACCOUNT`, with the
+  arguments in `/etc/ccfe/web/ACCOUNT.conf` as `CCFE_WEB_ARGS=...`.
+- **An assistant** can work beside the person: the Assistant button makes a
+  key, and a program that presents it shares the same session through a Model
+  Context Protocol endpoint (`/mcp`) or plain JSON (`/screen`, `/input`).
+
+The modules for login and https are loaded only when `ccfe-web` needs them;
+`ccfe` itself still depends only on Perl and Curses. See `ccfe-web(1)`.
 
 ## Restricted mode
 

@@ -1,0 +1,137 @@
+.\" Copyright (C) 2026 CCFE contributors
+.\"
+.\" This is free documentation; you can redistribute it and/or modify
+.\" it under the terms of the GNU General Public License as published by
+.\" the Free Software Foundation; either version 2 of the License, or
+.\" (at your option) any later version.
+.\"
+.TH CCFE-WEB 1 "December 2026" "ccfe 3.1" "User Commands"
+.SH NAME
+ccfe-web \- CCFE menus and forms in a browser, with an interface for an assistant
+.SH SYNOPSIS
+\fBccfe-web\fP [\fB--listen\fP \fIADDR\fP:\fIPORT\fP] [\fB--auth\fP \fBpam\fP|\fBkey\fP]
+[\fB--tls\fP] [\fB--cert\fP \fIFILE\fP \fB--key\fP \fIFILE\fP]
+[\fB--cols\fP \fIN\fP] [\fB--rows\fP \fIN\fP] [\fINAME\fP [\fIARGS\fP...]]
+.SH DESCRIPTION
+\fBccfe-web\fP serves a CCFE instance as a web page.
+A menu is a list to click, a form is a page of fields, the output of a command
+scrolls on the page with its exit status, and a pick-list is a list to choose
+from.
+The same menu and form files, the same configuration and the same scripts are
+used as on a console; nothing is written twice.
+.PP
+It does this by running the ordinary \fBccfe\fP(1) on a pseudo-terminal, where
+it behaves as it does for a person at a console, and reading the description
+that each screen publishes of itself.
+The page draws that description and sends back what the person does.
+Every action therefore does here exactly what it does on a console, the
+restricted mode and the log included.
+.PP
+A \fBsystem:\fP or \fBexec:\fP action, and the shell key, hand the terminal to
+a program.
+The page then shows a terminal pane connected to that program, and returns to
+the menu when the program ends.
+The pane needs xterm.js on the server (Debian: \fBlibjs-xterm\fP).
+The \fBConsole\fP button shows the same pane at any time, with the curses
+screen as a console user sees it.
+.PP
+\fINAME\fP is the instance to run, \fBccfe\fP when it is left out; \fIARGS\fP
+are passed to it, for example \fB-R\fP for the restricted mode or the name of
+a menu to start in.
+.PP
+There is one session for each \fBccfe-web\fP: every browser tab and every
+paired assistant sees and drives the same screen.
+When the session ends the page offers to start it again.
+.SH OPTIONS
+.TP
+\fB--listen\fP \fIADDR\fP:\fIPORT\fP
+The address and port to serve on; \fB127.0.0.1:8017\fP when left out.
+Any address other than loopback is served over https only.
+.TP
+\fB--auth\fP \fBpam\fP|\fBkey\fP
+How a person proves who they are.
+With \fBpam\fP the page asks for the system password of the account that runs
+\fBccfe-web\fP, checked through PAM: the service \fBccfe-web\fP when
+\fI/etc/pam.d/ccfe-web\fP exists, the service \fBlogin\fP otherwise.
+It needs the Perl module Authen::PAM (Debian: \fBlibauthen-pam-perl\fP).
+With \fBkey\fP a one-time key is printed at start as part of the address to
+open; it is offered on a loopback address only.
+The default is \fBpam\fP when the module is installed and \fBkey\fP when it is
+not.
+.TP
+\fB--tls\fP
+Serve https on a loopback address as well.
+.TP
+\fB--cert\fP \fIFILE\fP, \fB--key\fP \fIFILE\fP
+The certificate and its private key.
+Without them a self-signed certificate is made with \fBopenssl\fP(1) on first
+use and kept in \fI~/.local/state/ccfe/web\fP; a browser then asks once to
+accept it.
+https needs the Perl module IO::Socket::SSL (Debian:
+\fBlibio-socket-ssl-perl\fP).
+.TP
+\fB--cols\fP \fIN\fP, \fB--rows\fP \fIN\fP
+The size of the terminal \fBccfe\fP runs on, 100 by 30 when left out.
+.PP
+The modules for a login and for https are loaded only when the chosen way of
+running needs them.
+.SH RUNNING AT BOOT
+The Debian package installs a systemd template, one instance per account:
+.PP
+.nf
+    systemctl enable --now ccfe-web@alice
+.fi
+.PP
+The arguments for an account are read from
+\fI/etc/ccfe/web/\fP\fIACCOUNT\fP\fI.conf\fP, a file with one line:
+.PP
+.nf
+    CCFE_WEB_ARGS=--listen 0.0.0.0:8017 ce-ops -R
+.fi
+.PP
+\fBccfe-web\fP refuses to run as root: the commands of a menu run as the
+account that owns the session, as they do on a console.
+.SH AN ASSISTANT BESIDE THE PERSON
+The \fBAssistant\fP button on the page makes a key.
+A program that presents it as \fBAuthorization: Bearer\fP \fIKEY\fP shares the
+person's session: it reads the screen the person sees and its actions appear
+on the person's page.
+.TP
+\fBPOST /mcp\fP
+A Model Context Protocol server (JSON-RPC over HTTP) with the tools
+\fBscreen\fP, \fBselect\fP, \fBfill\fP, \fBpress\fP and \fBtype\fP.
+.TP
+\fBGET /screen\fP
+The current screen as JSON: \fBscreen\fP is \fBmenu\fP, \fBform\fP,
+\fBlist\fP, \fBprompt\fP, \fBmessage\fP, \fBrunning\fP, \fBoutput\fP,
+\fBconsole\fP or \fBended\fP, with the items, fields, lines and key bar that
+go with it.
+.TP
+\fBPOST /input\fP
+One action as JSON: \fBselect\fP (an item number), \fBpick\fP (item numbers of
+a multiple-choice list), \fBform\fP (\fBset\fP: values by field id,
+\fBfocus\fP: a field id), \fBanswer\fP (the reply to a question), \fBkey\fP or
+\fBkeys\fP (key names as the key bar shows them), \fBtext\fP, \fBrestart\fP.
+With \fBwait\fP the reply is the screen the action led to.
+.PP
+The keys made for assistants are forgotten when \fBccfe-web\fP stops.
+.SH SECURITY
+\fBccfe-web\fP gives whoever logs in what a console login of that account
+running the same instance would give, and no more: under \fB-R\fP every action
+is held to the restricted allowlist by \fBccfe\fP itself.
+A request that changes anything must carry the header \fBX-CCFE\fP, which a
+page of another site cannot add, and the login cookie is not sent across
+sites.
+Five failed logins from one address close the login to it for five minutes.
+.SH FILES
+.TP
+\fIBIN_DIR_PLACEHOLDER/ccfe-web\fP
+The program.
+.TP
+\fI/etc/ccfe/web/\fP\fIACCOUNT\fP\fI.conf\fP
+Arguments for the boot-time service of an account.
+.TP
+\fI~/.local/state/ccfe/web/cert.pem\fP, \fIkey.pem\fP
+The self-signed certificate.
+.SH SEE ALSO
+\fBccfe\fP(1), \fBccfe.conf\fP(5), \fBccfe_menu\fP(5), \fBccfe_form\fP(5)

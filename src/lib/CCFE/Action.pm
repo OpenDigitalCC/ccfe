@@ -23,7 +23,7 @@ package CCFE::Action;
 
 use v5.36;
 
-our $VERSION = '3.0';
+our $VERSION = '3.1';
 
 # The action grammar in one table, read by `ccfe -k` (CCFE::Lint).  `where`
 # lists the object kinds the verb dispatches in (do_menu and do_form do not

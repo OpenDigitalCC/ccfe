@@ -16,7 +16,7 @@ package CCFE::Layout;
 
 use v5.36;
 
-our $VERSION = '3.0';
+our $VERSION = '3.1';
 
 # field_geometry(\%in) -> \%out : the value column, the (possibly wrapped)
 # label box and the four marker/delimiter columns for one logical field.

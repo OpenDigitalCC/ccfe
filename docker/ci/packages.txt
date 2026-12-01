@@ -7,3 +7,5 @@ libperl-critic-perl
 perltidy
 shellcheck
 groff-base
+libio-socket-ssl-perl
+openssl

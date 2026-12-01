@@ -22,7 +22,7 @@ use JSON::PP       ();
 use CCFE::Generate ();
 use CCFE::Subst    ();
 
-our $VERSION = '3.0';
+our $VERSION = '3.1';
 
 my $NAME_RE  = qr/\A[A-Za-z0-9][A-Za-z0-9._-]{0,63}\z/;
 my $HOST_RE  = qr/\A[A-Za-z0-9][A-Za-z0-9._:-]{0,254}\z/;
