@@ -12,7 +12,7 @@
   <header>
     <span id="where"></span>
     <span id="tools">
-      <button type="button" id="b-view">Console</button>
+      <span id="views" role="group" aria-label="View"><button type="button" id="b-page" title="Menus and forms as a web page">Page</button><button type="button" id="b-term" title="The same session as a console shows it">Terminal</button></span>
       <button type="button" id="b-pair">Assistant</button>
     </span>
   </header>
@@ -22,6 +22,7 @@
     <div id="body"></div>
   </section>
   <section id="console" hidden>
+    <p id="termnote" hidden>A program has the terminal. The page view returns when it ends.</p>
     <div id="term"></div>
     <p id="noterm" hidden>The terminal pane needs xterm.js (Debian package libjs-xterm) on the server.</p>
   </section>

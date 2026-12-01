@@ -141,3 +141,12 @@ ul.list .pick { display: block; padding: 0.1rem 0.8rem; cursor: pointer; }
   .field { flex-wrap: wrap; }
   .field .name { flex-basis: 100%; }
 }
+
+/* The view switch: two joined buttons, the one in use reversed. */
+#views { display: inline-flex; margin-left: 0.4rem; }
+#views button { margin-left: 0; }
+#views button + button { border-left: 0; }
+#views button.on { background: var(--sel-bg); color: var(--sel-fg); }
+#views button:disabled { color: var(--dim); cursor: default; background: transparent; }
+#termnote { color: var(--dim); margin: 0 0 0.6rem; }
+pre.out .C { display: block; text-align: center; }

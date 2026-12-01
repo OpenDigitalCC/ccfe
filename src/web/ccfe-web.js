@@ -76,7 +76,15 @@
     $('page').hidden = con;
     $('keys').hidden = con;
     $('noterm').hidden = !!window.Terminal;
-    $('b-view').classList.toggle('on', wantConsole);
+    // The switch shows the view that is on.  While a program has the
+    // terminal there is no page to go to, and the switch says so.
+    var held = !!(screen && screen.screen === 'console');
+    $('b-page').classList.toggle('on', !con);
+    $('b-term').classList.toggle('on', con);
+    $('b-page').setAttribute('aria-pressed', con ? 'false' : 'true');
+    $('b-term').setAttribute('aria-pressed', con ? 'true' : 'false');
+    $('b-page').disabled = held;
+    $('termnote').hidden = !held;
     if (con && term) { term.focus(); }
   }
 
@@ -95,6 +103,9 @@
   }
 
   function outLine(pre, src, text) {
+    // An information line (the end marker) is centred for a console of a
+    // fixed width; here the page centres it.
+    if (src === 'C') { text = (text || '').replace(/^\s+|\s+$/g, ''); }
     pre.appendChild(el('span', src, text + '\n'));
   }
 
@@ -307,8 +318,12 @@
   });
 
   $('m-ok').addEventListener('click', function () { send({ key: 'Enter' }); });
-  $('b-view').addEventListener('click', function () {
-    wantConsole = !wantConsole;
+  $('b-page').addEventListener('click', function () {
+    wantConsole = false;
+    layout();
+  });
+  $('b-term').addEventListener('click', function () {
+    wantConsole = true;
     layout();
   });
   $('b-pair').addEventListener('click', function () {
