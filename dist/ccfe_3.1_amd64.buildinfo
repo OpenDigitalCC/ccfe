@@ -2,16 +2,16 @@ Format: 1.0
 Source: ccfe
 Binary: ccfe
 Architecture: all
-Version: 3.0
+Version: 3.1
 Checksums-Md5:
- 7efee2bc81426535bb361639a1f07bd4 175880 ccfe_3.0_all.deb
+ 5f676cbe70057c0edb627e5f9b760d5c 202056 ccfe_3.1_all.deb
 Checksums-Sha1:
- eb46254ccc6a2f602d2e5080a8aa33868269985f 175880 ccfe_3.0_all.deb
+ 3e97dac740d965feedb625fa463411bab2d3d13b 202056 ccfe_3.1_all.deb
 Checksums-Sha256:
- 67e35b63da62e45f4f6b03ae6936a9f730a99710c1075dacb3af31515302c9f2 175880 ccfe_3.0_all.deb
+ c4e006bdd2df44fe0792bb99185fef8cc7346aee95097cc9decc8667be11d4de 202056 ccfe_3.1_all.deb
 Build-Origin: Debian
 Build-Architecture: amd64
-Build-Date: Fri, 23 Oct 2026 14:59:50 +0100
+Build-Date: Tue, 01 Dec 2026 14:28:25 +0000
 Build-Tainted-By:
  usr-local-has-programs
 Installed-Build-Depends:
@@ -181,4 +181,4 @@ Environment:
  DEB_BUILD_OPTIONS="parallel=8"
  LANG="en_GB.UTF-8"
  MAKEFLAGS=""
- SOURCE_DATE_EPOCH="1792756800"
+ SOURCE_DATE_EPOCH="1796126400"
