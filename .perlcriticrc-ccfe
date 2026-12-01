@@ -2,14 +2,14 @@
 #
 # src/lib/CCFE/ is modern code held to severity 3 by .perlcriticrc.  ccfe.pl is
 # the original single-file program: it predates `use strict`, was de-globalised
-# and broken up into smaller subs, and is now perltidy-clean and in the CI gate.
+# and broken up into smaller subs, and is now perltidy-clean and in the gate.
 # Linting it at src/lib's severity 3 would bury the signal under deliberate
 # legacy idioms, so it has its own profile here: severity 5 ("gentle") with the
 # documented legacy idiom classes exempted.  The point is to *hold the line* --
 # catch any NEW high-severity problem -- without churning the legacy idioms or
 # weakening the strict gate on the modules.
 #
-# CI runs:  perlcritic --profile .perlcriticrc-ccfe src/ccfe.pl
+# The gate runs:  perlcritic --profile .perlcriticrc-ccfe src/ccfe.pl
 # To see what tightening would flag:  perlcritic --severity 4 src/ccfe.pl
 
 severity = 5

@@ -1,11 +1,8 @@
-# CCFE developer tasks.  Standard Debian/Ubuntu packages only, listed in
-# docker/ci/packages.txt (the same list CI installs).
+# CCFE developer tasks.  Standard Debian/Ubuntu packages only, listed in the
+# Tests section of README.MD.
 #
-#   make check       THE GATE: test + critic + tidy-check + shellcheck.  CI runs
-#                    exactly this.  A different perlcritic/PPI/perltidy can
-#                    still disagree with the local one: ./scripts/ci-local runs
-#                    the gate on CI's toolchain (an ubuntu:latest image, no
-#                    network) before you push.  It sets
+#   make check       THE GATE: test + critic + tidy-check + shellcheck.  Run it
+#                    before every push; there is no other check.  It sets
 #                    CCFE_REQUIRE_PTY=1, so a test that would skip (no pty, no
 #                    Curses, no installer, failed install, root) fails instead:
 #                    a green gate never means "skipped quietly".
@@ -17,7 +14,7 @@
 #   make tidy-check  fail if the modules or ccfe.pl are not tidy (same file list
 #                    as `make tidy`)
 #   make shellcheck  shellcheck src/tools/* (POSIX sh; ccfe-gen is Perl and left
-#                    out), scripts/* and the CI image's entry point
+#                    out) and scripts/*
 #   make deb         build the .deb and store it (with .buildinfo/.changes)
 #                    under dist/, which is tracked in git
 #   make rpm         build the .rpm (needs rpmbuild) and store it under dist/
@@ -50,9 +47,10 @@ critic:
 tidy:
 	perltidy --profile=.perltidyrc -b $(TIDY_FILES)
 
-# CI installs Ubuntu's perltidy, which can differ from a developer's: a diff
-# that only CI reports means the two versions format differently; reformat with
-# the CI version (or loosen .perltidyrc) rather than hand-editing around it.
+# A perltidy of another version can format differently: a diff that only one
+# machine reports means the two versions disagree; reformat with the version
+# the gate is run with (or loosen .perltidyrc) rather than hand-editing around
+# it.
 tidy-check:
 	@status=0; \
 	for f in $(TIDY_FILES); do \
@@ -64,7 +62,7 @@ tidy-check:
 # ccfe-gen and ccfe-web are Perl, checked by critic and tidy-check.
 shellcheck:
 	shellcheck $(filter-out $(SRC)/tools/ccfe-gen $(SRC)/tools/ccfe-web,$(wildcard $(SRC)/tools/*)) \
-	  $(wildcard scripts/*) docker/ci/ci-run
+	  $(wildcard scripts/*)
 
 check: test critic tidy-check shellcheck
 

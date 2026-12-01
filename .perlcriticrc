@@ -4,7 +4,7 @@
 # aiming for 2 over time.  The legacy single file src/ccfe.pl is NOT linted
 # here yet -- it predates use strict and would bury the signal; it is brought
 # under the gate incrementally as it is de-globalised (see docs/history/REFACTOR.md sec 3-4).
-# CI therefore runs:  perlcritic src/lib
+# The gate therefore runs:  perlcritic src/lib
 #
 # Run with the default severity from this file:
 #   perlcritic src/lib
@@ -31,7 +31,7 @@ severity = 3
 # ($name)` and `sub pair_for ($fg, $bg = undef)` -- not C-style prototypes.
 # The signatures are load-bearing (the bodies use the named params directly)
 # and are the deliberate modern idiom here (see the ProhibitVersionStrings note
-# above).  Older Perl::Critic / PPI -- as shipped in the CI image -- predates
+# above).  Older Perl::Critic / PPI -- as shipped by some distributions -- predates
 # signature awareness and reports every signature as a prototype, so exempt the
 # policy rather than abandon signatures.  (We do not use real prototypes
 # anywhere; a newer Perl::Critic already passes these files clean.)

@@ -705,32 +705,20 @@ make check          # the gate: tests + perlcritic + perltidy + shellcheck
 make test           # the tests only
 ```
 
-`make check` is what CI runs. It sets `CCFE_REQUIRE_PTY=1`, so a test that
+`make check` is the one check there is: run it before every push. It sets
+`CCFE_REQUIRE_PTY=1`, so a test that
 would skip fails instead: no pseudo-terminal, no `Curses`, no installer, a
 failed install, a missing tool or running as root all count as failures, and
 a green gate never means "skipped quietly". The one skip that stays a skip is
 a run-time optional module (`Text::CharWidth`), whose TAP line names it.
 Without that variable (plain `make test`, or `prove -lr t/` from `src/`) such
-tests skip, which suits a build sandbox with no `/dev/pts`. The packages the
-whole gate needs are listed in `docker/ci/packages.txt`.
+tests skip, which suits a build sandbox with no `/dev/pts`.
 
-A perlcritic, PPI or perltidy of another version than your own can disagree
-with your local gate. CI runs the gate in a container image, and you can run
-the same image locally, without pushing:
-
-```sh
-docker build -t ccfe-ci docker/ci    # once, and to pick up a newer Ubuntu
-./scripts/ci-local                   # make check in that image, no network
-```
-
-`ci-local` checks the working tree as it is (committed or not) in a
-temporary copy, as an unprivileged user with your uid. To compare another
-toolchain, build the image from another base and point `ci-local` at it:
-
-```sh
-docker build --build-arg BASE=ubuntu:24.04 -t ccfe-ci:24.04 docker/ci
-CCFE_CI_IMAGE=ccfe-ci:24.04 ./scripts/ci-local
-```
+The whole gate needs these Debian or Ubuntu packages: `make`, `perl`,
+`libcurses-perl`, `ncurses-base`, `ncurses-term`, `libperl-critic-perl`,
+`perltidy`, `shellcheck`, `groff-base`, `libio-socket-ssl-perl` and `openssl`.
+A perlcritic, PPI or perltidy of another version can disagree with yours; the
+gate is the one run on the machine the push is made from.
 
 The suite (400+ tests) covers: that the program compiles; that the `.menu` /
 `.form` / `.item` plugin file formats still parse against the demo and `sysmon`

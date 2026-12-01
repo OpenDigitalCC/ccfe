@@ -67,6 +67,5 @@ recursion keeps the old `local`-scoped semantics. See `docs/history/M7-CTX-PLAN.
   clearly-named effectful function (as `Theme::init_standard_pairs` does).
 - Add POD (`=head1 NAME/SYNOPSIS/DESCRIPTION/FUNCTIONS/SEE ALSO`).
 - Add a `t/NN-<name>.t` that drives the pure functions directly.
-- The CI gate covers `src/lib` (but **not** `ccfe.pl`): `perl -c`,
-  `prove -lr t/`, `perlcritic --profile .perlcriticrc src/lib`, and perltidy on
-  `src/lib`. Keep all four green.
+- The gate is `make check`: the tests, perlcritic (severity 3 on `src/lib`),
+  perltidy and shellcheck. Keep it green before every push.
