@@ -22,7 +22,7 @@ use JSON::PP       ();
 use CCFE::Generate ();
 use CCFE::Subst    ();
 
-our $VERSION = '3.1';
+our $VERSION = '3.2';
 
 my $NAME_RE  = qr/\A[A-Za-z0-9][A-Za-z0-9._-]{0,63}\z/;
 my $HOST_RE  = qr/\A[A-Za-z0-9][A-Za-z0-9._:-]{0,254}\z/;
@@ -31,6 +31,10 @@ my $FLAG_RE  = qr/\A--?[A-Za-z0-9][A-Za-z0-9_.-]*=?\z/;
 my $PLAIN_RE = qr/\A[^[:cntrl:]{}]*\z/;
 
 my $JSON = JSON::PP->new->utf8->canonical;
+
+# What a schema describes, as a warning names it.  CCFE::Generate::Tools sets
+# it to "tool" for the time it uses the mapping below (see schema_fields).
+our $WHAT = 'script';
 
 # parse_discovery($text) -> ($doc, $error)
 sub parse_discovery ($text) {
@@ -544,7 +548,7 @@ sub _default_text ( $prop, $arg, $key, $warn ) {
     }
     return $text if defined $text && $text =~ $PLAIN_RE;
     push @{$warn},
-        "script $key: the default of "
+        "$WHAT $key: the default of "
       . _show($arg)
       . ' cannot be written and is dropped';
     return;
@@ -565,7 +569,7 @@ sub _enum_list ( $enum, $repeat, $arg, $key, $warn ) {
     my $list = _const_list( $repeat ? 'multi-val' : 'single-val', @{$enum} );
     if ( !defined $list ) {
         push @{$warn},
-            "script $key: the choices of "
+            "$WHAT $key: the choices of "
           . _show($arg)
           . ' cannot all be written; typed values only';
         return;
@@ -770,6 +774,42 @@ sub _status_form ($cli) {
     };
 }
 
+# --- shared with CCFE::Generate::Tools -----------------------------------------
+#
+# How a schema becomes form fields does not depend on what the schema
+# describes, so the other generator uses the mapping above through these.
+
+# schema_fields( { arguments => .., argv => .. }, $name, \@warn, what => 'tool' )
+#   -> ( \@fields, \@command_words, { implicit => 0|1, unused => [..] } )
+#   or ( undef, $reason ) when no form can be made safely.
+sub schema_fields ( $schema, $key, $warn, %opt ) {
+    local $WHAT = $opt{what} // $WHAT;
+    my ( $argv, $props, $required, $implicit, $generic ) =
+      _schema_inputs($schema);
+    return ( undef, $props ) if !ref $argv;
+    my ( $fields, $tokens, $field_id ) =
+      _argv_fields( $argv, $props, $required, $key, $warn );
+    return ( undef, $tokens ) if !$fields;
+    my @unused =
+      ( !$implicit && ref $schema->{argv} eq 'ARRAY' )
+      ? sort grep { !$field_id->{$_} } keys %{$props}
+      : ();
+    my @f = @{$fields};
+    my @w = @{$tokens};
+
+    if ($generic) {
+        push @f, _generic_args_fields();
+        push @w, '%{ARGS}';
+    }
+    return ( \@f, \@w, { implicit => $implicit, unused => \@unused } );
+}
+
+sub program_word   ($program)       { return _program($program) }
+sub first_sentence ( $text, $max )  { return _sentence( $text, $max ) }
+sub cut_text       ( $text, $max )  { return _cut( $text, $max ) }
+sub shown          ($text)          { return _show($text) }
+sub risk_line ( $read_only, $harm ) { return _risk_line( $read_only, $harm ) }
+
 # files(\%tree, header => $text)
 #   -> { 'NAME.menu' => text, 'NAME.d/FORM.form' => text }
 sub files ( $tree, %opt ) {
@@ -898,6 +938,12 @@ C<NAME@VERSION>.
 C<$tree> is C<< { menu, forms => { KEY => form }, name } >>, ready for
 L<CCFE::Generate>. C<$warnings> lists what was skipped and why. Dies on a
 C<cli> or C<name> that cannot be written safely.
+
+=head2 schema_fields, program_word, first_sentence, cut_text, shown, risk_line
+
+The mapping from a schema to form fields and the text helpers, for
+L<CCFE::Generate::Tools>, which makes forms from other tool descriptions by
+the same rules.
 
 =head2 files
 

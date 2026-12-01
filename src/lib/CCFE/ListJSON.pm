@@ -22,7 +22,7 @@ package CCFE::ListJSON;
 use v5.36;
 use JSON::PP ();
 
-our $VERSION = '3.1';
+our $VERSION = '3.2';
 
 my %KNOWN_OPT = map { $_ => 1 } qw(value descr path);
 

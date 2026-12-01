@@ -525,6 +525,29 @@ menus written by hand next to them are never touched. Run the command again when
 the scripts of the fleet change. ccfe runs `ctrl-exec-cli` by name from its own
 path plus the `path` of `ccfe.conf`; add the program's directory there (or
 give `--cli` an absolute path), and under `-R` list it in `restricted_allow`.
+`ccfe-gen` has two more generators, for interfaces that describe themselves in
+other ways:
+
+```sh
+ccfe-gen tools --from site-tools.json --out ~/.local/share/ccfe/ccfe
+ccfe-gen mcp --url https://host:8017/mcp --token-file ~/.config/site/token \
+             --out ~/.local/share/ccfe/ccfe
+```
+
+- **`tools`** reads a JSON description of commands with named inputs (the
+  program and its fixed words, a JSON Schema of the inputs, and the order
+  they go on the command line) and writes `NAME.menu` with a form for each
+  tool that takes input. It is the general form of what `ctrl-exec` does: any
+  CLI you can describe this way gets a menu, and a script can produce the
+  description from an OpenAPI document, a `--help` text or its own tables.
+- **`mcp`** asks a Model Context Protocol server for its tools and writes the
+  same kind of menu. Each action runs `ccfe-gen mcp-call`, which calls one
+  tool and prints its answer; the bearer token stays in a file of its own and
+  is never written into a menu.
+
+In both, a field value is one quoted word and the command runs without a
+shell; a tool that cannot be written safely is left out with a warning.
+
 See `ccfe-gen(1)`.
 
 ## Calling an external CLI

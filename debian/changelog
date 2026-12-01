@@ -1,3 +1,28 @@
+ccfe (3.2) unstable; urgency=medium
+
+  * ccfe-gen tools writes a menu, and a form for each tool that takes input,
+    from a JSON description of tools: the words of each command, a JSON
+    Schema of its inputs and the order they go on the command line. It is
+    the general form of ccfe-gen ctrl-exec and follows the same rules: every
+    value is one quoted word, the command runs without a shell, and a tool
+    that cannot be written safely is left out with a warning.
+  * ccfe-gen mcp does the same for the tools of a Model Context Protocol
+    server, asked over http or https. The generated actions run ccfe-gen
+    mcp-call, which calls one tool and prints its answer; the bearer token
+    stays in a file of its own.
+  * ccfe-build install-instance installs the instance's own configuration:
+    --conf FILE, else NAME.conf in the tree, else the minimal one as before.
+    The file and the command must agree about restricted mode.
+  * ccfe-build test-instance NAME --from DIR --in DIR makes a private copy of
+    the program tree with the instance installed in it as --system would, so
+    the test suite of a menu tree can run a real restricted session as an
+    ordinary account.
+  * ccfe-web marks its screen tool read-only for MCP clients.
+  * The hosted CI, its image and scripts/ci-local are removed; the gate is
+    make check, run before a push.
+
+ -- CCFE maintainers <ccfedevel@gmail.com>  Tue, 01 Dec 2026 18:00:00 +0000
+
 ccfe (3.1) unstable; urgency=medium
 
   * ccfe-web serves an instance as a web page: a menu is a list to click, a

@@ -20,7 +20,7 @@ package CCFE::Mirror;
 use v5.36;
 use Fcntl qw(F_GETFD F_SETFD FD_CLOEXEC);
 
-our $VERSION = '3.1';
+our $VERSION = '3.2';
 
 my ( $fh, $json );
 

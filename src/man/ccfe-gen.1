@@ -5,12 +5,24 @@
 .\" the Free Software Foundation; either version 2 of the License, or
 .\" (at your option) any later version.
 .\"
-.TH CCFE-GEN 1 "October 2026" "ccfe 3.1" "User Commands"
+.TH CCFE-GEN 1 "October 2026" "ccfe 3.2" "User Commands"
 .SH NAME
 ccfe-gen \- generate CCFE menus and forms from a machine-readable interface
 .SH SYNOPSIS
 \fBccfe-gen ctrl-exec\fP [\fB--from\fP \fIFILE\fP|\fB-\fP] [\fB--cli\fP \fIPATH\fP]
 [\fB--ccfe\fP \fIPATH\fP] [\fB--force\fP] \fB--out\fP \fIDIR\fP
+.br
+\fBccfe-gen tools\fP \fB--from\fP \fIFILE\fP|\fB-\fP [\fB--name\fP \fINAME\fP]
+[\fB--ccfe\fP \fIPATH\fP] [\fB--force\fP] \fB--out\fP \fIDIR\fP
+.br
+\fBccfe-gen mcp\fP \fB--url\fP \fIURL\fP [\fB--from\fP \fIFILE\fP|\fB-\fP]
+[\fB--token-file\fP \fIFILE\fP] [\fB--insecure\fP] [\fB--name\fP \fINAME\fP]
+[\fB--caller\fP \fIPATH\fP] [\fB--ccfe\fP \fIPATH\fP] [\fB--force\fP]
+\fB--out\fP \fIDIR\fP
+.br
+\fBccfe-gen mcp-call\fP \fB--url\fP \fIURL\fP [\fB--token-file\fP \fIFILE\fP]
+[\fB--insecure\fP] \fB--tool\fP \fINAME\fP \fB--\fP
+[\fB--\fP\fIINPUT\fP\fB=\fP\fIVALUE\fP | \fB--\fP\fIINPUT\fP]...
 .SH DESCRIPTION
 \fBccfe-gen\fP writes a tree of CCFE menu and form files from the description
 of an interface that a program can print, so that a new item of that interface
@@ -91,6 +103,74 @@ When two agents report the same script with the same declared schema version
 but different schemas, that is an error in the schemas: a warning is printed
 and each agent gets its own form, \fINAME\fB@\fIHOST\fR. Agents that report
 different versions get one form per version, \fINAME\fB@\fIVERSION\fR.
+.SH TOOLS
+\fBccfe-gen tools\fP reads a description of tools, a JSON object:
+.PP
+.nf
+    { "name": "site", "title": "Site tools",
+      "tools": [
+        { "name": "pages",
+          "description": "List the pages of a site.",
+          "command": [ "sitectl", "pages" ],
+          "arguments": { "type": "object",
+                         "properties": { "site":  { "type": "string" },
+                                         "limit": { "type": "integer" } },
+                         "required": [ "site" ] },
+          "argv": [ { "arg": "site" },
+                    { "arg": "limit", "flag": "--limit" } ],
+          "read_only": true,
+          "filter": "json" } ] }
+.fi
+.PP
+\fBcommand\fP is the program and its fixed words.
+\fBarguments\fP is a JSON Schema of the named inputs and \fBargv\fP the order
+they go on the command line; both mean what they mean in a ctrl-exec schema,
+and each type becomes a field by the rules given under CTRL-EXEC above.
+.PP
+It writes \fIDIR\fP/\fINAME\fP\fB.menu\fP, with one item per tool, and
+\fIDIR\fP/\fINAME\fP\fB.d/\fP with a form for each tool that takes input.
+A tool that takes none is an item that runs its command.
+The action is \fBrun(argv)\fP: the command is run without a shell and every
+value is one word.
+\fBconfirm\fP is added unless the tool says \fBread_only\fP, and always when
+it says \fBdestructive\fP.
+\fINAME\fP is \fB--name\fP, else the \fBname\fP of the description, else
+\fBtools\fP.
+.PP
+A tool whose name is not a plain word, whose command holds a word that is not
+plain, or which has an input of type \fBobject\fP is left out, with a warning.
+.SH MCP
+\fBccfe-gen mcp\fP asks a Model Context Protocol server at \fIURL\fP (over
+http or https) for its tools and writes the same kind of menu, \fBmcp.menu\fP
+unless \fB--name\fP says otherwise.
+With \fB--from\fP the tool list is read from a saved \fBtools/list\fP answer
+and the server is not contacted; \fB--url\fP is still needed, for the
+generated actions.
+.PP
+Each tool is run as
+.PP
+.nf
+    ccfe-gen mcp-call --url URL --tool NAME -- --INPUT=VALUE ...
+.fi
+.PP
+A boolean input is a bare \fB--\fP\fIINPUT\fP, and an array is one flag for
+each value.
+The tool's \fBreadOnlyHint\fP and \fBdestructiveHint\fP annotations decide
+\fBconfirm\fP; a tool that carries neither is confirmed.
+.PP
+\fBccfe-gen mcp-call\fP calls one tool and prints the text of its answer.
+It asks the server for the tool's schema first and converts each value to the
+type the schema names, refusing one that does not fit before anything is
+called.
+The exit status is 1 when the tool reports an error.
+.PP
+The bearer token for the server is the first line of the file named by
+\fB--token-file\fP, else the environment variable \fBCCFE_MCP_TOKEN\fP.
+It is never written into a menu or a form: a generated action carries the
+path of the token file, which should be readable only by those who may use
+the menu.
+Under restricted mode the instance must allow \fBccfe-gen\fP in
+\fBrestricted_allow\fP.
 .SH OPTIONS
 .TP
 \fB--from \fIFILE\fR
@@ -111,8 +191,27 @@ An objects directory of CCFE, for example \fI~/.local/share/ccfe/ccfe\fP (see
 \fBccfe\fP(1)). Required.
 .TP
 \fB--force\fR
-Replace a \fBctrl-exec.menu\fP or \fBctrl-exec.d\fP that \fBccfe-gen\fP did not
-write.
+Replace a menu or a form directory that \fBccfe-gen\fP did not write.
+.TP
+\fB--name \fINAME\fR
+(\fBtools\fP, \fBmcp\fP) The menu to write.
+.TP
+\fB--url \fIURL\fR
+(\fBmcp\fP, \fBmcp-call\fP) The MCP server.
+.TP
+\fB--token-file \fIFILE\fR
+(\fBmcp\fP, \fBmcp-call\fP) A file whose first line is the bearer token.
+.TP
+\fB--insecure\fR
+(\fBmcp\fP, \fBmcp-call\fP) Accept a certificate that cannot be verified, such
+as the self-signed one of \fBccfe-web\fP(1).
+.TP
+\fB--caller \fIPATH\fR
+(\fBmcp\fP) The \fBccfe-gen\fP the generated actions run. Default:
+\fBccfe-gen\fP, found on the path.
+.TP
+\fB--tool \fINAME\fR
+(\fBmcp-call\fP) The tool to call.
 .SH SAFETY
 The tree is built in a scratch directory inside \fIDIR\fP, every file is checked
 with \fBccfe -k\fP, and only then are the two paths renamed into place. If any

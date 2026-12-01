@@ -23,7 +23,7 @@ use Fcntl      qw(O_WRONLY O_CREAT O_EXCL O_NOFOLLOW);
 use File::Path ();
 use POSIX      ();
 
-our $VERSION = '3.1';
+our $VERSION = '3.2';
 
 # The longest name accepted (a file name component is at most 255 bytes; leave
 # room for the temp-file prefix).

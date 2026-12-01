@@ -39,7 +39,7 @@ use lib do {
 };
 use CCFE::Pty ();
 
-our $VERSION = '3.1';
+our $VERSION = '3.2';
 
 my $HERE     = dirname( abs_path(__FILE__) );
 my $ME       = basename($0);
@@ -779,7 +779,8 @@ my @MCP_TOOLS = (
           . 'a menu (items, the selected one), a form (fields and their values), a '
           . 'list to choose from, a question, a message, the output of a command, '
           . 'or "console" when a program has the terminal.',
-        inputSchema => { type => 'object', properties => {} },
+        inputSchema => { type         => 'object', properties => {} },
+        annotations => { readOnlyHint => JSON::PP::true },
     },
     {
         name        => 'fill',

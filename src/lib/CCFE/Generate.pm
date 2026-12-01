@@ -16,7 +16,7 @@ package CCFE::Generate;
 use v5.36;
 use Carp qw(croak);
 
-our $VERSION = '3.1';
+our $VERSION = '3.2';
 
 my $ID_RE = qr/\A[A-Za-z0-9_-]+\z/;
 

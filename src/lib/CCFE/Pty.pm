@@ -11,7 +11,7 @@ use Fcntl   qw(F_GETFD F_SETFD FD_CLOEXEC);
 use POSIX   ();
 use English qw(-no_match_vars);
 
-our $VERSION = '3.1';
+our $VERSION = '3.2';
 
 my $TIOCSPTLCK = 0x40045431;    # lock/unlock the pty slave
 my $TIOCGPTN   = 0x80045430;    # get the pty number

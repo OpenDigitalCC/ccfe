@@ -18,7 +18,7 @@ use File::Spec       ();
 use Cwd              ();
 use Text::ParseWords qw(shellwords);
 
-our $VERSION = '3.1';
+our $VERSION = '3.2';
 
 # True if the interactive shell escape (F7) must be refused.
 sub denies_shell ($restricted) {

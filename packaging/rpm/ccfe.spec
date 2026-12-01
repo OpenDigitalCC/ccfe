@@ -8,7 +8,7 @@
 #   rpmbuild -ba packaging/rpm/ccfe.spec   # after placing a source tarball
 
 Name:           ccfe
-Version:        3.1
+Version:        3.2
 Release:        1%{?dist}
 Summary:        Curses Command Front-end
 License:        GPLv2+
@@ -81,6 +81,13 @@ ln -sf /etc/ccfe/ccfe.conf %{buildroot}%{_prefix}/lib/ccfe/etc/ccfe.conf
 %doc README.MD
 
 %changelog
+* Tue Dec 01 2026 CCFE maintainers <ccfedevel@gmail.com> - 3.2-1
+- CCFE 3.2: ccfe-gen tools and ccfe-gen mcp write menus and forms from a
+  description of tools and from the tools of an MCP server; install-instance
+  installs the instance's own configuration (--conf, or NAME.conf in the
+  tree); test-instance gives an ordinary account a restricted instance to
+  test against.
+
 * Tue Dec 01 2026 CCFE maintainers <ccfedevel@gmail.com> - 3.1-1
 - CCFE 3.1: ccfe-web serves an instance as a web page (menus, forms, lists
   and command output as HTML, a terminal pane for system: and exec:), with a

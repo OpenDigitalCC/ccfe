@@ -25,7 +25,7 @@ package CCFE::Subst;
 use v5.36;
 use Carp qw(croak);
 
-our $VERSION = '3.1';
+our $VERSION = '3.2';
 
 my %KNOWN_OPT = map { $_ => 1 } qw(strip raw);
 
