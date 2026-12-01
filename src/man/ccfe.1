@@ -524,12 +524,23 @@ otherwise from the default set.
 .PP
 .B ccfe-build install-instance
 \fINAME\fR \fB--from\fR \fIDIR\fR [\fB--system\fR|\fB--user\fR]
-[\fB--restricted\fR] [\fB--bin\fR \fIDIR\fR]
+[\fB--restricted\fR] [\fB--conf\fR \fIFILE\fR] [\fB--bin\fR \fIDIR\fR]
 installs a menu tree kept elsewhere as an instance: it checks the tree with
-\fBccfe -k -W\fR, copies it, writes \fINAME\fR.conf and links \fINAME\fR to
-the program. With \fB--system\fR (root only) the tree is root-owned and checked
-against the rule restricted mode applies to object directories.
+\fBccfe -k -W\fR, copies it, installs \fINAME\fR.conf and links \fINAME\fR to
+the program. The configuration is \fIFILE\fR, else a \fINAME\fR.conf in
+\fIDIR\fR, else a minimal one; what it says about restricted mode must agree
+with \fB--restricted\fR. With \fB--system\fR (root only) the tree is
+root-owned and checked against the rule restricted mode applies to object
+directories.
 \fBccfe-build uninstall-instance\fR \fINAME\fR removes what the install made.
+.PP
+.B ccfe-build test-instance
+\fINAME\fR \fB--from\fR \fIDIR\fR \fB--in\fR \fIDIR\fR
+[\fB--restricted\fR] [\fB--conf\fR \fIFILE\fR]
+is for the test suite of a menu tree: it copies the ccfe program tree into an
+empty directory, owned by the caller, and installs the instance in that copy
+as \fB--system\fR would, so that an ordinary account has a real restricted
+session of the instance at \fIDIR\fR/bin/\fINAME\fR.
 See the README for the details.
 
 .SH LOGGING

@@ -232,6 +232,10 @@ A field that may be empty and must then add no argument needs an `option`
   untouched. The user config is written mode 0600.
 - Under restricted mode (`CCFE_RESTRICTED=1`, set by `ccfe -R`) every verb that
   writes is refused.
+- `install-instance` installs the instance's own configuration: `--conf FILE`,
+  else a `NAME.conf` in the tree. An instance that copied its config over the
+  generated one after every install can drop that step. `test-instance` gives
+  an ordinary account a restricted session of a tree to test against (3.2).
 - `install-instance NAME --from DIR` installs a menu tree kept elsewhere as an
   instance, `uninstall-instance NAME` takes it away, and `check-trusted PATH`
   applies the restricted-mode trust rule to a path (see *Running a menu tree as

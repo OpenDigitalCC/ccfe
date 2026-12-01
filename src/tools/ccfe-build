@@ -23,8 +23,9 @@
 #   ccfe-build list-objects                # object names (for a list_cmd)
 #   ccfe-build list-users / list-groups    # local users / groups (for a list_cmd)
 #   ccfe-build install-instance NAME --from DIR [--system|--user] [--restricted]
-#                                    [--bin DIR]
+#                                    [--conf FILE] [--bin DIR]
 #   ccfe-build uninstall-instance NAME [--system|--user]
+#   ccfe-build test-instance NAME --from DIR --in DIR [--restricted] [--conf FILE]
 #   ccfe-build check-trusted PATH...       # would restricted mode read PATH?
 #
 # install-instance installs the menu tree in DIR (a directory of NAME.menu,
@@ -33,13 +34,29 @@
 # fails; copies DIR to the objects directory of instance NAME (--user, the
 # default: ~/.local/share/ccfe/NAME; --system, run by root: the system objects
 # directory, root-owned, modes 0755/0644, checked with the trust rule restricted
-# mode applies); writes NAME.conf next to it (restricted = yes for
-# --restricted, which needs --system: restricted mode reads no per-user
-# directory); and links NAME to the ccfe program (~/.local/bin or
-# /usr/local/bin, or --bin DIR).  The instance starts at NAME.menu (or
-# NAME.form), else ccfe.menu.  Running it again replaces the objects; paths it
-# made are listed in NAME.instance beside the config, and uninstall-instance
-# removes those paths and nothing else.
+# mode applies); installs NAME.conf next to it; and links NAME to the ccfe
+# program (~/.local/bin or /usr/local/bin, or --bin DIR).  The instance starts
+# at NAME.menu (or NAME.form), else ccfe.menu.  Running it again replaces the
+# objects and the config; paths it made are listed in NAME.instance beside the
+# config, and uninstall-instance removes those paths and nothing else.
+#
+# NAME.conf is the instance's own configuration when it has one: the file given
+# with --conf, else a NAME.conf in DIR.  It is installed as it is, and its
+# global { } must agree with the command: restricted = yes there needs
+# --restricted (which needs --system, since restricted mode reads no per-user
+# directory), and --restricted needs restricted = yes there.  With neither, a
+# config holding only the restricted setting is written.
+#
+# test-instance is for the test suite of a menu tree.  Restricted mode trusts
+# only what is owned by root or by the owner of the ccfe program, so an
+# ordinary account cannot try a restricted instance against the system ccfe.
+# test-instance copies the ccfe program tree into DIR (which must not exist or
+# be empty), owned by the caller, and installs the instance in that copy as
+# --system would in the system directories, trust check included.  DIR/bin/NAME
+# is then a real restricted session of the caller's own, to be driven on a
+# pseudo-terminal or by ccfe-web.  DIR and every directory above it must be
+# owned by the caller or root and not writable by group or others (a sticky
+# directory such as /tmp excepted).  Remove DIR when done.
 #
 # MENU, FORM and NAME arguments are plain names (letters, digits, _ . -).  Each
 # change is built beside the target, checked with `ccfe -k`, and only then moved
@@ -196,6 +213,11 @@ instance_paths() {
       fi
       defbin=/usr/local/bin
       ;;
+    sandbox)
+      objroot="$sandbox/share/ccfe/objects"
+      cfgroot="$sandbox/etc"
+      defbin="$sandbox/bin"
+      ;;
     *) die "unknown scope \"$2\"" ;;
   esac
   objdest="$objroot/$1"
@@ -232,6 +254,30 @@ check_trusted() {
       }
       exit $bad;
     ' "$real" "$walk" "$@"
+}
+
+# conf_restricted FILE -- print yes or no: what the global { } of FILE sets
+# restricted to (no when it does not say).  Fails when FILE cannot be read or
+# is not a configuration: text with no section, or an unclosed brace.
+conf_restricted() {
+  prog=$(ccfe_program)
+  real=$(perl -MCwd=abs_path -e 'print abs_path($ARGV[0])' "$prog") || return 1
+  realdir=${real%/*}
+  libdir=$(ccfe_dir LIB_DIR)
+  perl -I"$libdir/perl5" -I"$libdir" -I"$realdir/lib" -I"$realdir/../lib/perl5" \
+    -MCCFE::Config -e '
+      open( my $fh, "<", $ARGV[0] ) or exit 2;
+      my $text = join "", map { s/\s*#.*\n/\n/r } grep { !/^\s*#/ } <$fh>;
+      my ( $sections, $status ) = CCFE::Config::parse($text);
+      exit 2 if $status ne "ok" or !@{$sections};
+      my $r = "no";
+      for my $s ( grep { uc $_->{name} eq "GLOBAL" } @{$sections} ) {
+          for my $line ( split /\n/, $s->{body} ) {
+              $r = lc $1 if $line =~ /^\s*restricted\s*=\s*(\S+)\s*$/i;
+          }
+      }
+      print $r eq "yes" ? "yes" : "no", "\n";
+    ' "$1"
 }
 
 # The objects a tree holds, one name per line: NAME (NAME.menu or NAME.form) and
@@ -274,11 +320,12 @@ install_instance() {
   if [ $# -gt 0 ]; then shift; fi
   valid_name "$name" || die "invalid instance name \"$name\" (use letters, digits, _ . -)"
   [ "$name" != "$realname" ] || die "the instance name cannot be \"$realname\", the default one"
-  from=; scope=user; restricted=no; bindir=
+  from=; scope=${scope_force:-user}; restricted=no; bindir=; conffile=
   while [ $# -gt 0 ]; do
     case "$1" in
       --from) [ $# -ge 2 ] || die "--from needs a directory"; from=$2; shift 2 ;;
       --bin) [ $# -ge 2 ] || die "--bin needs a directory"; bindir=$2; shift 2 ;;
+      --conf) [ $# -ge 2 ] || die "--conf needs a file"; conffile=$2; shift 2 ;;
       --system) scope=system; shift ;;
       --user) scope=user; shift ;;
       --restricted) restricted=yes; shift ;;
@@ -297,6 +344,24 @@ install_instance() {
   [ -n "$bindir" ] || bindir=$defbin
   case "$bindir" in /*) : ;; *) die "--bin must be an absolute directory" ;; esac
   link="$bindir/$name"
+
+  # The instance's own configuration: --conf FILE, else NAME.conf in the tree.
+  # What it says about restricted mode and what the command says must agree,
+  # so that neither can quietly undo the other.
+  if [ -z "$conffile" ] && [ -f "$from/$name.conf" ]; then conffile="$from/$name.conf"; fi
+  if [ -n "$conffile" ]; then
+    if [ ! -f "$conffile" ] || [ -L "$conffile" ]; then
+      die "$conffile: the configuration must be a plain file"
+    fi
+    says=$(conf_restricted "$conffile") \
+      || die "$conffile is not a ccfe configuration (no section, or an unclosed brace); nothing installed"
+    if [ "$says" = yes ] && [ "$restricted" = no ]; then
+      die "$conffile sets restricted = yes: install it with --system --restricted; nothing installed"
+    fi
+    if [ "$says" = no ] && [ "$restricted" = yes ]; then
+      die "--restricted was given but $conffile does not set restricted = yes in global { }; nothing installed"
+    fi
+  fi
 
   # The tree must be plain files and directories: a link could lead out of it.
   odd=$(find "$from" -name .git -prune -o \( -type l -o \( ! -type f ! -type d \) \) -print | sed -n 1p)
@@ -323,11 +388,11 @@ install_instance() {
   elif [ -e "$link" ] && [ ! -L "$link" ]; then
     die "$link is not a symbolic link any more; nothing changed"
   fi
-  if [ "$scope" = system ]; then
+  if [ "$scope" != user ]; then
     # The directories the instance goes into must themselves be trusted.
     d=$objroot; while [ ! -d "$d" ]; do d=${d%/*}; done
     e=$cfgroot; while [ ! -d "$e" ]; do e=${e%/*}; done
-    check_trusted "$d" "$e" || die "the system directories are not trusted; nothing changed"
+    check_trusted "$d" "$e" || die "the directories the instance goes into are not trusted; nothing changed"
   fi
 
   prog=$(ccfe_program)
@@ -340,6 +405,7 @@ install_instance() {
   rm -rf "$stage"
   cp -R "$from" "$stage"
   rm -rf "$stage/.git"
+  rm -f "$stage/$name.conf"    # installed beside the objects, not among them
   find "$stage" -type d -exec chmod 0755 {} +
   find "$stage" -type f -exec chmod 0644 {} +
   if [ "$scope" = system ]; then
@@ -355,13 +421,19 @@ install_instance() {
   stage=
   rm -rf "$old"
 
-  {
-    echo "# Instance \"$name\", written by ccfe-build install-instance."
-    echo "# Running install-instance again rewrites this file."
-    echo "global {"
-    echo "  restricted = $restricted"
-    echo "}"
-  } > "$confdest.tmp.$$"
+  if [ -n "$conffile" ]; then
+    cat "$conffile" > "$confdest.tmp.$$"
+  else
+    {
+      echo "# Instance \"$name\", written by ccfe-build install-instance."
+      echo "# Running install-instance again rewrites this file.  To keep"
+      echo "# settings of your own, give install-instance --conf FILE or put"
+      echo "# $name.conf in the tree it installs."
+      echo "global {"
+      echo "  restricted = $restricted"
+      echo "}"
+    } > "$confdest.tmp.$$"
+  fi
   chmod 0644 "$confdest.tmp.$$"
   mv -f "$confdest.tmp.$$" "$confdest"
 
@@ -383,10 +455,13 @@ install_instance() {
       uninstall_instance "$name" --system || true
       die "the installed tree is not trusted by restricted mode; removed again"
     fi
+  elif [ "$scope" = sandbox ]; then
+    check_trusted -r "$objdest" "$confdest" \
+      || die "the copy in $sandbox is not trusted by restricted mode: it and every directory above it must be owned by you or root and not writable by group or others"
   fi
   echo "Installed instance \"$name\" ($scope): $link -> $prog"
   echo "  objects:   $objdest"
-  echo "  config:    $confdest (restricted = $restricted)"
+  echo "  config:    $confdest (restricted = $restricted${conffile:+, from $conffile})"
   echo "  starts at: $start"
 }
 
@@ -433,13 +508,63 @@ uninstall_instance() {
   done
 }
 
+# test-instance NAME --from DIR --in DIR [--restricted] [--conf FILE]
+# A private copy of the ccfe program tree in DIR, with the instance installed
+# in it as --system would install it.  See the header.
+sandbox=
+scope_force=
+test_instance() {
+  name=${1:-}
+  if [ $# -gt 0 ]; then shift; fi
+  valid_name "$name" || die "invalid instance name \"$name\" (use letters, digits, _ . -)"
+  from=; into=; restricted=no; conffile=
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --from) [ $# -ge 2 ] || die "--from needs a directory"; from=$2; shift 2 ;;
+      --in) [ $# -ge 2 ] || die "--in needs a directory"; into=$2; shift 2 ;;
+      --conf) [ $# -ge 2 ] || die "--conf needs a file"; conffile=$2; shift 2 ;;
+      --restricted) restricted=yes; shift ;;
+      *) die "test-instance: unknown argument \"$1\"" ;;
+    esac
+  done
+  [ -n "$from" ] || die "test-instance needs --from DIR"
+  [ -n "$into" ] || die "test-instance needs --in DIR"
+  case "$into" in /*) : ;; *) die "--in must be an absolute directory" ;; esac
+  [ "$(id -u)" != 0 ] || die "test-instance is for an ordinary account; root has install-instance --system"
+  if [ -e "$into" ]; then
+    [ -d "$into" ] || die "$into is not a directory"
+    [ -z "$(ls -A "$into")" ] || die "$into is not empty; nothing changed"
+  fi
+  libdir=$(ccfe_dir LIB_DIR)
+  tree=${libdir%/lib}
+  if [ -z "$libdir" ] || [ ! -x "$tree/bin/ccfe" ]; then
+    die "cannot find the ccfe program tree from \"$ccfe -c\""
+  fi
+
+  # The copy: plain files of the caller's own (links followed, so the system
+  # configuration becomes a file in the copy), nothing writable by others.
+  mkdir -p "$into"
+  cp -RL "$tree/." "$into/"
+  chmod -R u+rwX,go-w "$into"
+
+  sandbox=$into
+  ccfe="$sandbox/bin/ccfe"
+  scope_force=sandbox
+  set -- "$name" --from "$from"
+  if [ "$restricted" = yes ]; then set -- "$@" --restricted; fi
+  if [ -n "$conffile" ]; then set -- "$@" --conf "$conffile"; fi
+  install_instance "$@"
+  echo "  run it:    $sandbox/bin/$name"
+}
+
 cmd=${1:-}
 [ -n "$cmd" ] || die "no command (try: new-menu, add-item, new-form, add-field, set-action, set-config, list)"
 shift
 
 case "$cmd" in
   new-menu | add-item | edit-item | new-form | add-field | set-action \
-    | set-config | set-var | chown | install-instance | uninstall-instance)
+    | set-config | set-var | chown | install-instance | uninstall-instance \
+    | test-instance)
     refuse_if_restricted
     ;;
 esac
@@ -664,6 +789,10 @@ case "$cmd" in
 
   uninstall-instance)
     uninstall_instance "$@"
+    ;;
+
+  test-instance)
+    test_instance "$@"
     ;;
 
   check-trusted)

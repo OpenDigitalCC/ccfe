@@ -149,8 +149,10 @@ It
   `~/.local/share/ccfe/` (`--user`, the default) or under the system objects
   directory (`--system`, which only root may run), replacing an earlier copy by
   renames;
-- writes `NAME.conf` beside the config (`~/.config/ccfe/` or the system etc
-  directory), with `restricted = yes` for `--restricted`;
+- installs the instance's configuration as `NAME.conf` beside the config
+  (`~/.config/ccfe/` or the system etc directory): the file given with
+  `--conf FILE`, else a `NAME.conf` in the tree, else a minimal one holding
+  only the restricted setting;
 - links `NAME` to the ccfe program, in `~/.local/bin` or `/usr/local/bin`
   (`--bin DIR` chooses another directory).
 
@@ -162,12 +164,45 @@ others); an install that fails the check is removed again. That is why
 `--restricted` needs `--system`: restricted mode reads no per-user directory.
 `ccfe-build check-trusted [-r] PATH...` runs the same check on any path.
 
-Running the command again with a changed tree replaces the objects.
+The instance's configuration is where its theme, `restricted_allow`, `path`,
+keys and variables go; keeping it in the tree as `NAME.conf` means one
+directory holds the whole instance. It is installed as it is, and what it says
+about restricted mode must agree with the command: a file that sets
+`restricted = yes` needs `--restricted`, and `--restricted` needs a file that
+sets it. Neither can quietly undo the other.
+
+Running the command again with a changed tree replaces the objects and the
+configuration.
 `ccfe-build uninstall-instance NAME [--system]` takes away what the install
 made and nothing else: the paths are recorded in `NAME.instance` next to the
 config file, and the command refuses a record that names anything other than
 the instance's own paths. An object directory, config file or link that is
 already there and was not installed this way is never overwritten.
+
+### Testing a restricted instance without root
+
+Restricted mode reads only what root, or the owner of the ccfe program, owns.
+The test suite of a menu tree, run by an ordinary account against the system
+ccfe, therefore cannot start a restricted session of its tree. `test-instance`
+gives it one:
+
+```sh
+dir=$(mktemp -d)
+ccfe-build test-instance ops --from operator-menu --in "$dir/copy" --restricted
+"$dir/copy/bin/ops"            # a real restricted session, as you
+rm -rf "$dir"
+```
+
+It copies the ccfe program tree into the directory, owned by you, and installs
+the instance in that copy exactly as `--system` installs it in the system
+directories, trust check included. Because the copy's ccfe is yours, restricted
+mode trusts the copy's objects and configuration, and everything else is as on
+the host: the allowlist, the shell-free execution and the refusals are ccfe's
+own. Drive the session on a pseudo-terminal, or serve it with
+`"$dir/copy/bin/ccfe-web" --auth key ops` and drive it through `/screen` and
+`/input`. The directory, and every directory above it, must be owned by you or
+root and not writable by group or others (a sticky directory such as `/tmp`
+excepted); `test-instance` refuses one that is not.
 
 ## In a browser
 
